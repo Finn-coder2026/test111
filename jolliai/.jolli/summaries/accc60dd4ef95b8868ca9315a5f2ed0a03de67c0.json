@@ -1,0 +1,162 @@
+{
+	"version": 5,
+	"commitHash": "accc60dd4ef95b8868ca9315a5f2ed0a03de67c0",
+	"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-20T04:55:22.000Z",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-20T06:03:08.548Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 9056,
+		"outputTokens": 3609,
+		"apiLatencyMs": 85980,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 6,
+	"conversationTurns": 3,
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-3a2cca60",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 11,
+			"addedAt": "2026-05-20T03:19:59.600Z",
+			"updatedAt": "2026-05-20T04:55:54.203Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Replace separate vault clone with Memory Bank folder as git working tree",
+			"trigger": "The sync system kept two copies of every file: the user's actual Memory Bank folder and a hidden git clone used for syncing. This doubled disk usage, caused recurring bugs around stale state and pruning, and added unnecessary complexity.",
+			"response": "- `VaultMirror.ts` was deleted and its responsibilities split: `MemoryBankBootstrap.ts` handles lightweight per-round setup (writing `.gitignore`, untracking paths when transcript sync is toggled off), while `LegacyMigration.ts` handles the one-time database-to-git content migration for users upgrading from the old backend. The `SyncEngine` main loop was rewired to call these two new components instead of the old mirror step.\n- `GitVaultClient.ts` was renamed to `GitClient.ts` with its constructor option renamed from `vaultRoot` to `memoryBankRoot`. Two new methods were added: `initRemote` (runs `git init` plus sets the remote origin, used when the Memory Bank folder exists but has no git history yet) and `untrackPathGlob` (stages cached deletions without touching disk files, used when transcript sync is turned off).\n- `RoundContext` was simplified by removing the `userSlug` and `folderRoot` fields, which were artifacts of the old vault-path derivation logic and had no remaining consumers after the mirror was removed.",
+			"decisions": "- **Memory Bank folder as git root over a hidden clone**: The hidden clone approach was chosen originally to avoid touching users' existing folders and to isolate git operations from cloud sync services. However, it caused the majority of recent bugs (stale prune, dirty state, orphan rebase issues) and doubled disk usage. The developer accepted the trade-off of a more invasive setup in exchange for a dramatically simpler sync path, explicitly deciding not to worry about data migration or backward compatibility for this change.\n- **Split migration logic into a dedicated module rather than inlining it**: The one-time database-to-git migration has fundamentally different semantics from the per-round bootstrap — it runs once, writes to a `legacy/` subdirectory, and is skipped if already done. Keeping it in a separate file makes the per-round code path easier to reason about and avoids the bootstrap class accumulating unrelated responsibilities over time.\n- **Rename git wrapper to drop \"vault\" branding**: With no separate vault clone, calling the git wrapper a \"vault client\" was misleading. Renaming to a generic term makes the component's role clearer and avoids confusion for future contributors who would otherwise wonder what distinguished a \"vault\" git operation from a regular one.",
+			"todo": "Acceptance test bodies (four files) still assert the old mirror-based behavior and path layout from before this architectural change. These need to be rewritten to match the new design where the Memory Bank folder is the git working tree — this was explicitly deferred as a separate task.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/LegacyMigration.ts",
+				"cli/src/sync/MemoryBankBootstrap.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncBootstrap.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Per-device config files were being pushed to the shared sync vault",
+			"trigger": "After the vault-mirroring layer was removed, the new catch-all git ignore rule re-enabled all JSON files at every directory depth. This meant local device-specific files — settings and migration-progress markers that should never leave a single machine — were being staged and pushed to the shared remote on every sync round.",
+			"response": "- `MemoryBankBootstrap.ts` was updated to add explicit deny lines to the managed git-ignore template for the two per-device JSON files, overriding the broad JSON allow rule. The deny lines are written into the template on every bootstrap round, so they survive any future template regeneration.\n- A cleanup call was added to the bootstrap sequence that removes these files from the git index on every round using an ignore-unmatch flag, making it safe to call repeatedly. This ensures any copies already committed before this fix was deployed are silently evicted on the next sync.",
+			"decisions": "- **Deny-list over restructuring the allow rule**: Narrowing the broad JSON allow rule to an explicit per-file list would have required enumerating every legitimate JSON file in the vault, creating ongoing maintenance burden as new aggregate files are added. Appending two deny lines after the broad allow is surgical, self-documenting, and leaves the rest of the allow policy untouched.\n- **Idempotent cleanup on every round over a one-time migration**: Running the index-removal call unconditionally on every bootstrap means devices that synced before the fix was deployed will self-heal on their next round without any manual intervention or one-time migration script. The small per-round cost is negligible compared to the operational simplicity of not needing a separate remediation path.",
+			"filesAffected": [
+				"cli/src/sync/MemoryBankBootstrap.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Backend notified of wrong commit hash after push retry with rebase",
+			"trigger": "When a push was rejected by the remote due to a non-fast-forward conflict, the engine rebased locally and retried. The commit hash captured before the rebase was then sent to the backend as confirmation, but that hash no longer existed on the remote — the rebase had rewritten history and the successful push landed a different commit.",
+			"response": "In `SyncEngine.ts`, the commit hash is no longer captured at the point of the local commit call. Instead, after the push succeeds, the engine re-reads the current HEAD from the git client and uses that value when notifying the backend. This ensures the hash sent always matches what actually landed on the remote, regardless of whether a rebase occurred during retry.",
+			"decisions": "**Re-read HEAD after push rather than threading the hash through the retry loop**: Passing the post-rebase hash through the retry helper would have required changing the return type of the push helper and all its call sites. Re-reading HEAD after the push completes is simpler, equally correct, and makes the intent explicit at the call site — a comment in the code explains exactly why the re-read is necessary.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Shared vault index recorded a different folder name than what was written to disk",
+			"trigger": "The shared repository index file — which maps each source repo to a subfolder in the vault — was computing folder names using a hash-based collision suffix, while the local storage layer was computing folder names using a numeric suffix from a separate resolver. The two systems disagreed, so the index could claim content was in one folder while the files were actually in a sibling folder with a different name, causing content to appear missing on peer devices.",
+			"response": "- `SyncBootstrap.ts` was changed so that the folder name recorded in the index is derived from the same resolver the storage layer uses, rather than being computed independently. The two layers now always agree on the folder name because they share the same source of truth.\n- `RepoMapping.ts` was simplified: the allocation function no longer unilaterally renames a folder when it detects a collision. It now records whatever folder name the caller supplies. Cross-device collisions between different source repos claiming the same folder name are still resolved at merge time using a deterministic tiebreak.",
+			"decisions": "- **Local disk is authoritative, index records the decision**: The previous design had the index allocation function acting as a second authority that could override the storage layer's folder choice. Making the index a passive recorder of what the storage layer already decided eliminates the disagreement entirely and is conceptually cleaner — the index exists for cross-device visibility, not to make local layout decisions.\n- **Defer cross-device collision resolution to merge time**: When two devices independently claim the same folder name for different source repos, that conflict is only visible after a pull. Resolving it at allocation time would require the allocator to have knowledge of remote state it doesn't have. The merge step already has that knowledge and already implements a deterministic tiebreak, so that is the right place to handle it.",
+			"filesAffected": [
+				"cli/src/sync/SyncBootstrap.ts",
+				"cli/src/sync/RepoMapping.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix manual sync button doing nothing when auto-sync is disabled",
+			"trigger": "A user who had turned off automatic syncing clicked the sync button in the sidebar and nothing happened — no sync occurred and no error was shown. The button appeared to be completely unresponsive.",
+			"response": "The engine creation logic in `SyncBootstrap.ts` was returning null (treating the user as unauthenticated) whenever the auto-sync setting was off, regardless of whether the user was signed in. The fix removes the auto-sync flag check from engine creation entirely, so the engine is built whenever a valid API key is present. The auto-sync flag now only controls whether the background polling timer is started, which is its intended scope.",
+			"decisions": "**Gate engine creation on sign-in only, not on auto-sync preference**: The auto-sync setting was always intended to control only the polling scheduler, not the availability of on-demand sync. Conflating the two meant that the manual sync command — which should work independently of the polling preference — was silently broken for a common user configuration. Separating these two concerns restores the expected behavior without any new complexity.",
+			"filesAffected": [
+				"cli/src/sync/SyncBootstrap.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Turning on automatic sync mid-session had no effect without reloading the editor",
+			"trigger": "The sync orchestrator was built eagerly when the extension activated. If automatic sync was off at that moment, the orchestrator was built without starting its polling loop. Later, if the user turned automatic sync on in Settings, the cached orchestrator was returned as-is and the polling loop was never started — requiring a full editor window reload to take effect.",
+			"response": "- `VsCodeSyncBootstrap.ts` gained a new public method that re-reads the current config and, if automatic sync is now enabled, calls start on the orchestrator (building it first if needed). The method is guarded by a flag so repeated calls after the first successful start are no-ops.\n- `Extension.ts` was updated to capture the sync activation result and call the new reconcile method from the Settings save callback, so the polling loop starts immediately after the user saves a config change that enables automatic sync.",
+			"decisions": "- **Reconcile on settings save rather than watching config continuously**: A continuous config watcher would add ongoing overhead and complexity for a toggle that changes rarely. Hooking into the existing settings-save callback is simpler, covers the exact moment the user's intent changes, and requires no new infrastructure.\n- **Idempotent guard flag over checking orchestrator state**: Using a boolean flag to prevent double-starts is simpler and more reliable than inspecting the orchestrator's internal running state, which would require exposing additional API surface and could be subject to timing races.",
+			"filesAffected": [
+				"vscode/src/sync/VsCodeSyncBootstrap.ts",
+				"vscode/src/Extension.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Type-checking broken and excluded from the build pipeline",
+			"trigger": "Several type errors had accumulated in test files — a missing browser type library reference, incorrect mock function signatures, and a required field omitted from a test fixture. These were invisible because the type-check step was not included in the main build-and-test pipeline, so they were only discovered when running the type-checker directly.",
+			"response": "- Three type errors in CLI test files were fixed: a browser-specific type was replaced with its equivalent from the standard fetch API types; mock function stubs were given explicit parameter signatures so the compiler could infer the correct tuple type; and a test fixture casting a legacy object shape was updated with an explicit cast to satisfy the now-required field.\n- The type-check step for the CLI package was added to the main pipeline so it runs alongside build, lint, and tests going forward. The VS Code package was excluded because it had 132 pre-existing type errors in test files unrelated to this session's changes.",
+			"decisions": "- **Fix test types rather than loosening compiler settings**: Suppressing the errors via compiler configuration would have hidden real type mismatches. Each error pointed to a genuine gap — a missing DOM lib, an under-specified mock, a stale fixture shape — so fixing them directly improves the accuracy of the test suite as a type-level specification.\n- **Exclude VS Code package from the pipeline addition**: Adding the VS Code package to the type-check pipeline would have immediately broken the build due to 132 pre-existing errors that were out of scope for this session. Limiting the addition to the CLI package restores coverage where it was lost without introducing new failures.",
+			"todo": "The VS Code package has 132 pre-existing type errors in test files that were explicitly left out of scope. These should be addressed in a follow-up session so the VS Code type-check step can also be added to the pipeline.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.test.ts",
+				"cli/src/sync/SyncEngine.test.ts",
+				"cli/src/core/FolderStorage.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		}
+	],
+	"recap": "The most significant change in this batch was a fundamental architectural shift in how Jolli Memory synchronizes notes to GitHub. The sync system previously maintained a hidden git repository that mirrored the user's Memory Bank folder, requiring every file to exist in two places and introducing a class of bugs around stale state, dirty working trees, and orphaned rebases. The Memory Bank folder itself is now the git working tree directly, eliminating the mirror entirely. Supporting components were reorganized to match: a lightweight bootstrap helper handles per-round setup, and a separate one-time migration module handles the upgrade path for existing users.\n\nFive bugs introduced or exposed by that architectural change were then identified and fixed. The most data-sensitive of these was a privacy issue: local device-specific configuration files that should never leave a single machine were being committed and pushed to the shared remote on every sync round. The bootstrap step now explicitly excludes these files and evicts any copies already present in the git index, so affected devices self-heal on their next sync. A second data-correctness fix addressed the backend being notified of a stale commit hash after a push retry — when a non-fast-forward conflict triggered a local rebase, the hash captured before the rebase was sent as confirmation even though the rebase had rewritten it. The engine now re-reads the actual HEAD after a successful push before notifying the backend.\n\nTwo further fixes addressed user-visible sync failures. The manual sync button in the sidebar was completely unresponsive for users who had disabled automatic syncing — the engine was never built for those users, so clicking the button had no effect. Engine creation is now gated only on whether the user is signed in, and the auto-sync preference controls only the background polling timer. Separately, enabling automatic sync from the Settings panel mid-session had no effect until the editor window was reloaded; the polling loop now starts immediately when the user saves that setting change.",
+	"diffStats": {
+		"filesChanged": 27,
+		"insertions": 1381,
+		"deletions": 1403
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "3a2cca6004a80386c2c37fa8709d82f39e85c138",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T04:56:24.081Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 14,
+			"conversationTurns": 7,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 24737,
+				"outputTokens": 1294,
+				"apiLatencyMs": 31444,
+				"stopReason": null,
+				"source": "jolli-proxy"
+			},
+			"stats": {
+				"filesChanged": 21,
+				"insertions": 1074,
+				"deletions": 1346
+			},
+			"diffStats": {
+				"filesChanged": 21,
+				"insertions": 1074,
+				"deletions": 1346
+			}
+		}
+	],
+	"transcripts": [
+		"accc60dd4ef95b8868ca9315a5f2ed0a03de67c0",
+		"3a2cca6004a80386c2c37fa8709d82f39e85c138"
+	]
+}

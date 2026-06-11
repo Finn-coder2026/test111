@@ -1,0 +1,50 @@
+{
+	"version": 5,
+	"commitHash": "ef13c575b5c70c07d371ca804adc40e38bf15806",
+	"commitMessage": "Implement Model 2 passive transcript toggle, throw on git rm errors",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-23T14:48:31.000Z",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-23T14:48:38.169Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 27,
+	"conversationTurns": 14,
+	"llm": {
+		"model": "unknown",
+		"inputTokens": 0,
+		"outputTokens": 0,
+		"apiLatencyMs": 0,
+		"stopReason": "error"
+	},
+	"stats": {
+		"filesChanged": 4,
+		"insertions": 88,
+		"deletions": 79
+	},
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 4,
+		"insertions": 88,
+		"deletions": 79
+	},
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-ef13c575",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 8,
+			"addedAt": "2026-05-23T14:33:07.783Z",
+			"updatedAt": "2026-05-23T14:48:36.764Z"
+		},
+		{
+			"slug": "sync-symlink-quarantine-terminal-ef13c575",
+			"title": "Plan: I6 — promote symlink-sweep failures to terminal `symlink_quarantine_failed`",
+			"editCount": 2,
+			"addedAt": "2026-05-23T10:30:39.684Z",
+			"updatedAt": "2026-05-23T14:48:36.766Z"
+		}
+	],
+	"transcripts": [
+		"ef13c575b5c70c07d371ca804adc40e38bf15806"
+	]
+}

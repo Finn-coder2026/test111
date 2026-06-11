@@ -1,0 +1,156 @@
+{
+	"version": 1,
+	"commitHash": "cffadea0033d48f3514395da0f8703934600fc22",
+	"commitMessage": "Part of JOLLI-1453: Add adopt-or-rename path to new-path push handler",
+	"commitDate": "2026-05-13T07:06:37.000Z",
+	"planSlug": "sync-memory-bank-to-wobbly-sunbeam-cffadea0",
+	"originalSlug": "sync-memory-bank-to-wobbly-sunbeam",
+	"summary": "Developer implemented JOLLI-1453 server-side self-heal for JolliMemory push failures caused by stale/missing docIds, adding adoption-by-path lookup and auto-rename logic to PushRouter with 12 new test scenarios.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "New helper `passesAdoptionGates` to validate whether a path-matched doc can be silently adopted as an update target",
+			"status": "completed",
+			"note": "Implements four gates (same owner, JM source, same docType, strict repoUrl equality). Strict repoUrl check differs from legacy `isValidJolliDoc` semantics to prevent cross-binding upgrades; this design choice was debated and accepted in conversation."
+		},
+		{
+			"id": "2",
+			"description": "New helper `computeLeafPath` to compute the exact path a doc would have using the same sanitization pipeline as `createDoc`",
+			"status": "completed",
+			"note": "Ensures adoption lookup path matches what `createDoc` would write internally (stripPathUnsafeChars → sanitizeTitleForPath → buildTitlePath). Critical to prevent probe/create path divergence; conversation flagged this as the highest-risk implementation detail."
+		},
+		{
+			"id": "3",
+			"description": "New helper `resolveLeafTarget` to decide whether to update/adopt/rename/create based on docId and path lookup",
+			"status": "completed",
+			"note": "Calls `findExistingDoc` first (docId path), then `findDocByPath` for adoption probe. Logs warn-level traces on adoption and gate-failure rename to surface client-state divergence frequency. Conversation clarified this is a client bug (plugin not partitioning docId by origin/tenantId), so server self-heal is transitional."
+		},
+		{
+			"id": "4",
+			"description": "New helper `runRenameLoop` to probe increasing suffixes (2, 3, ..., 100) until finding a free path, then create",
+			"status": "completed",
+			"note": "Uses generic `findDocByPath` (not JM-filtered) so non-JM siblings block the loop correctly. Per-iteration catch on `DuplicateNameError` handles TOCTOU window. Conversation rejected random suffixes in favor of sequential for UX clarity; contention is rare (single-user state divergence, not hot-path race)."
+		},
+		{
+			"id": "5",
+			"description": "Restructure `handleNewPath` to call `resolveLeafTarget`, then dispatch to update/adopt/rename/create branches",
+			"status": "completed",
+			"note": "Adoption and rename are new branches; update/create paths reuse existing logic. Inline try/catch on `DuplicateNameError` (clean-create only) switches to rename loop without re-running adoption lookup. Conversation accepted the edge case where dual-device concurrent same-title push produces 'X' and 'X (2)' instead of converging."
+		},
+		{
+			"id": "6",
+			"description": "Update response shape to include `adopted: true` on adoption, `renamedFrom`/`renamedTo` on rename",
+			"status": "completed",
+			"note": "Allows plugin to detect when its docId was replaced (adoption) or title was changed (rename). Response already included `docId` for plugin self-correction; adoption flag is informational for client-side logging."
+		},
+		{
+			"id": "7",
+			"description": "Add warn-level logs for adoption, auto-rename gate failures, TOCTOU fallback, and loop exhaustion",
+			"status": "completed",
+			"note": "Logs serve as SLO for measuring client-state divergence frequency. Conversation noted these warn lines should drop to zero once plugin fixes its docId partitioning by (origin, tenantId); warn frequency is the signal for safe removal of self-heal code."
+		},
+		{
+			"id": "8",
+			"description": "Test scenario 1: No docId, path leaf exists (JM source), all gates pass → adopt",
+			"status": "completed",
+			"note": "Verifies adoption returns `adopted: true` and updates the doc without creating a new one."
+		},
+		{
+			"id": "9",
+			"description": "Test scenario 2: No docId, path hit (JM source), ownership gate fails → rename",
+			"status": "completed",
+			"note": "Verifies rename loop starts when path collider is owned by different user."
+		},
+		{
+			"id": "10",
+			"description": "Test scenario 3: docType mismatch on path hit → rename",
+			"status": "completed",
+			"note": "Verifies docType gate rejection triggers rename, not silent merge."
+		},
+		{
+			"id": "11",
+			"description": "Test scenario 4: repoUrl mismatch on path hit → rename",
+			"status": "completed",
+			"note": "Verifies binding-level isolation; push to one binding doesn't adopt a doc from another binding's repo."
+		},
+		{
+			"id": "12",
+			"description": "Test scenario 5: Strict-repoUrl gate on bound push with undefined repoUrl on doc → rename",
+			"status": "completed",
+			"note": "Stricter than `isValidJolliDoc` legacy semantics; adoption requires explicit repoUrl match to prevent cross-binding upgrades."
+		},
+		{
+			"id": "13",
+			"description": "Test scenario 6: Stale docId (different space) + path lookup finds adoptable leaf → adopt",
+			"status": "completed",
+			"note": "Production cross-environment scenario (docId from jolli.ai pushed to jolli.cloud); server self-heals by adopting local JM leaf at same path and returning correct docId so plugin self-corrects."
+		},
+		{
+			"id": "14",
+			"description": "Test scenario 7: Rename loop walks past existing 'X (2)' → lands on 'X (3)'",
+			"status": "completed",
+			"note": "Verifies sequential suffix probing works correctly."
+		},
+		{
+			"id": "15",
+			"description": "Test scenario 8: Soft-deleted leaf at path → clean create with original title",
+			"status": "completed",
+			"note": "Verifies `findDocByPath` DAO-layer filtering of deleted_at IS NULL means router never sees soft-deleted candidates."
+		},
+		{
+			"id": "16",
+			"description": "Test scenario 9: Rename loop cap exhausted → 500 jolli_memory_rename_loop_exhausted",
+			"status": "completed",
+			"note": "Safety net against pathological input (e.g., sanitize bug causing every probe to return same path)."
+		},
+		{
+			"id": "17",
+			"description": "Test scenario 10: Clean-create raises DuplicateNameError → switches to rename loop",
+			"status": "completed",
+			"note": "Covers TOCTOU window and dual-device race (Risk #7 from plan). Conversation accepted this edge case; no re-run of adoption lookup after collision."
+		},
+		{
+			"id": "18",
+			"description": "Test scenario 11: Non-JM collider at path (web-UI / agent / sync source) → rename",
+			"status": "completed",
+			"note": "Verifies source-gate fails and rename proceeds; web-created doc is left untouched."
+		},
+		{
+			"id": "19",
+			"description": "Test scenario 12: Rename loop walks past non-JM siblings at intermediate suffixes",
+			"status": "completed",
+			"note": "Verifies generic (non-JM-filtered) `findDocByPath` in rename loop correctly blocks on non-JM siblings, advancing suffix counter."
+		},
+		{
+			"id": "20",
+			"description": "Update existing test mocks: `findDocByPath` default to `mockResolvedValue([])`, `ensureJolliMemoryFolder` title-keyed for idempotency",
+			"status": "completed",
+			"note": "Adoption lookup calls `resolvePushParent` (materializes folder chain), then create-arm calls it again. Title-keyed mock ensures both calls return same parentId. Conversation flagged this as critical to prevent test brittleness."
+		},
+		{
+			"id": "21",
+			"description": "Update existing test assertion: ensureJolliMemoryFolder call count from 4 to 8 (adoption probe + create-arm both materialize chain)",
+			"status": "completed",
+			"note": "Idempotent parent re-resolution is acceptable; no duplicate-folder issues because `ensureJolliMemoryFolder` is idempotent."
+		},
+		{
+			"id": "22",
+			"description": "Add imports: `DuplicateNameError`, `buildTitlePath`, `sanitizeTitleForPath`, `stripPathUnsafeChars`",
+			"status": "completed",
+			"note": "Conversation review flagged missing imports as a code-level blocker; all now present in diff."
+		},
+		{
+			"id": "23",
+			"description": "Verify no regressions: all 104 PushRouter tests pass, full backend test suite (12,905 tests) passes, TypeScript clean",
+			"status": "completed",
+			"note": "Implementation verified against full test suite; no breakage of existing fall-through or update paths."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 39952,
+		"outputTokens": 2379,
+		"apiLatencyMs": 25542,
+		"stopReason": "end_turn"
+	}
+}

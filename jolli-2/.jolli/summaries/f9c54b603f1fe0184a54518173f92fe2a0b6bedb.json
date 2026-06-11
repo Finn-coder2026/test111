@@ -1,0 +1,193 @@
+{
+	"version": 5,
+	"commitHash": "f9c54b603f1fe0184a54518173f92fe2a0b6bedb",
+	"commitMessage": "Closes JOLLI-1451: Add W3C trace context propagation with traceId surfacing",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-29T19:47:50+08:00",
+	"branch": "JOLLI-1451-add-trace-id-to-logs",
+	"generatedAt": "2026-05-29T11:47:52.873Z",
+	"commitType": "squash",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1451",
+	"plans": [
+		{
+			"slug": "frontend-traceparent-interceptor-path-b-e776c6ba",
+			"title": "Plan: Surface backend-echoed `traceId` on the frontend",
+			"editCount": 3,
+			"addedAt": "2026-05-29T08:37:41.199Z",
+			"updatedAt": "2026-05-29T09:03:59.369Z",
+			"jolliPlanDocUrl": "https://jolli.ai/very/articles?doc=2430",
+			"jolliPlanDocId": 2430
+		}
+	],
+	"topics": [
+		{
+			"title": "Surface backend trace identifier on failed API requests in the browser console",
+			"trigger": "When an API request failed in the browser, developers had no way to connect the frontend error to the corresponding backend log entries. The backend already assigned a unique trace identifier to every request and logged it server-side, but that identifier was invisible to anyone looking at the browser console.",
+			"response": "- A new fetch interceptor (`TraceIdReporter.ts`) was added following the exact same bootstrap pattern as the existing rate-limit interceptor. It wraps `window.fetch` at module load time, reads the `traceparent` response header on any failed response (status 400 or above), parses out the trace identifier using the shared isomorphic helper from the common package, and emits a structured warning log entry containing the trace identifier, HTTP status, and URL. The wrapper is idempotent, never touches the outgoing request or response body, and catches all logging errors internally so it cannot affect the caller.\n- The interceptor is installed in the application bootstrap file immediately after the rate-limit interceptor, before any early fetches fire, ensuring complete coverage from the very first request. The failure threshold was set to `status >= 400` rather than the more common `!response.ok` check after discovering that the backend produces many `304 Not Modified` responses that carry the header but are not failures — using `!response.ok` would have generated constant false-positive noise.",
+			"decisions": "- **Read response header instead of generating and sending a trace identifier**: An earlier design had the frontend mint its own trace identifier and inject it into outgoing requests so the backend would reuse it, enabling end-to-end correlation. This was abandoned because the backend already echoes its own identifier on every response header, making the outgoing injection unnecessary for the core use case. Reading the response is also strictly safer: it requires no changes to outgoing requests, eliminates all risk of accidentally stripping credentials or other init fields, and avoids the complexity of handling the many different forms a fetch input can take.\n- **Scope limited to failed responses only, with a 400-threshold guard**: Logging on every response would create noise that would make the feature counterproductive. The threshold was specifically raised from the idiomatic `!response.ok` to `status >= 400` after analysis of real backend logs showed that `304 Not Modified` responses are extremely common, carry the traceparent header, and would have triggered false-positive warnings on every cache hit. This keeps the console output meaningful and actionable.\n- **Deferred frontend-generated trace identifiers and request grouping to a future ticket**: The session explored whether the frontend should generate its own trace identifiers to group multiple requests from a single user action under one identifier. This was deferred because the common HTTP client in the shared package already generates its own per-request identifiers and would bypass any global fetch wrapper, meaning grouping could not be achieved without also modifying that client — a substantially larger change that deserves its own ticket and design.",
+			"todo": "- Frontend-generated trace identifiers with action-level grouping (multiple requests from one user action sharing a trace identifier) requires modifying the shared HTTP client in addition to the fetch wrapper, and should be a separate ticket.\n- The two server-sent event connections in the frontend cannot carry custom headers and will never have trace identifiers surfaced by this mechanism; this is a known gap to document.",
+			"filesAffected": [
+				"frontend/src/util/TraceIdReporter.ts",
+				"frontend/src/Main.tsx"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Orphaned test file removed after being accidentally included in trace commit",
+			"trigger": "A test file for a search feature that lives on a different, unmerged branch was accidentally swept into the trace-context commit, causing the entire backend TypeScript compilation to fail with a missing-module error.",
+			"response": "Deleted `backend/src/adapters/tools/SearchJolliMemorySourceTool.test.ts` via `git rm`. The file's three imported symbols exist only on the unmerged `JOLLI-1336-memory-space-as-source` branch; no implementation is reachable from the current HEAD. The test will return naturally when that branch merges and brings the implementation with it.",
+			"decisions": "- **Delete rather than stub**: The only correct fix was removal. Adding a placeholder implementation would have been misleading and would conflict when the real branch merged. Waiting for the other branch to merge first was not viable because the compile error was blocking all other work on this branch.",
+			"filesAffected": [
+				"backend/src/adapters/tools/SearchJolliMemorySourceTool.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Audit middleware tests updated to require trace context before audit context",
+			"trigger": "After the trace-context change made an active trace a hard prerequisite for creating an audit context, all nine audit middleware tests began throwing at runtime because they mounted the audit middleware in isolation without the trace middleware that must precede it.",
+			"response": "- Added a `auditApp()` helper in `AuditMiddleware.test.ts` that constructs an Express app with the trace middleware mounted first, mirroring the ordering used in the real application factory. All nine affected tests were switched to use this helper instead of a bare Express instance.\n- Updated the `requestId` assertion to send an inbound W3C traceparent header and verify that the audit context's `requestId` equals the trace ID extracted from that header. Added a companion test asserting that when no inbound traceparent is present, a fresh 32-hex trace ID is minted and used as the `requestId`.",
+			"decisions": "- **Mirror production middleware ordering in tests**: Rather than relaxing the new requirement or adding a test-only bypass, the tests were updated to reflect the real application setup. This keeps the tests honest about the actual runtime contract and catches ordering mistakes early.\n- **Assert on trace semantics, not the old request-ID header**: The `requestId` field's meaning changed from an arbitrary `X-Request-Id` header value to the W3C trace ID. Updating the assertion to send a known traceparent and verify the extracted trace ID documents this semantic shift explicitly rather than just checking that some non-null string is present.",
+			"filesAffected": [
+				"backend/src/audit/AuditMiddleware.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Manager middleware tests fixed for response header injection and fetch header matching",
+			"trigger": "After the manager middleware began injecting a traceparent onto every outgoing response, and after the fetch wrapper began wrapping caller headers in a Headers instance, two categories of test failures appeared: the response mock had no headers object for the injection code to write to, and fetch call assertions used exact object matching that broke when the new traceparent was added.",
+			"response": "- In `middleware.test.ts`, gave all three NextResponse mock shapes (next, redirect, json) a real `Headers` instance so the trace-header injection code can call `set` without throwing. Changed the six exact `toEqual` response-shape assertions to `toMatchObject` to tolerate the now-present headers property, and added a positive assertion that a well-formed traceparent is echoed on the pass-through response.\n- In `BootstrapUtil.test.ts`, extracted a `expectBootstrapCalledWith()` helper used at all three fetch call sites. It matches URL, method, and body via `objectContaining` and then reads the resolved Headers instance to assert each expected header entry plus the injected traceparent pattern. Applied the same pattern inline in `OwnerInvitationEmailUtil.test.ts` at its single fetch call site.",
+			"decisions": "- **Use a real Headers instance in the mock rather than a plain object**: The middleware calls `headers.set(...)`, which is a method that does not exist on a plain object. Using a real `Headers` instance is the minimal fix that matches the actual runtime type without requiring changes to the production code.\n- **Switch to partial matching with individual header checks**: Exact object matching was fragile because it would break again whenever any new header was added. Partial matching on URL/method/body combined with explicit per-header assertions gives precise coverage of what matters while tolerating future additions.",
+			"filesAffected": [
+				"manager/src/middleware.test.ts",
+				"manager/src/lib/util/BootstrapUtil.test.ts",
+				"manager/src/lib/util/OwnerInvitationEmailUtil.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fetch wrapper corrected to replace rather than duplicate an existing trace header",
+			"trigger": "The fetch wrapper handled three different header input shapes differently: the object and Headers-instance paths correctly replaced any existing traceparent, but the array path appended a new entry instead, meaning a caller that already supplied a traceparent would cause two copies to be sent on the wire.",
+			"response": "Replaced the three-branch conditional in `manager/src/lib/fetchJson.ts` with a single unified path: all header input shapes are normalized through `new Headers(existingHeaders)` and then `set(\"traceparent\", ...)` is called, which replaces any existing value regardless of how the caller originally supplied headers. The resulting code is also shorter and easier to read.",
+			"decisions": "- **Normalize all shapes through the Headers constructor**: The `Headers` constructor already accepts every valid `HeadersInit` shape (instance, array, or plain object), so routing all three cases through it eliminates the branching entirely. The alternative — fixing only the array branch — would have left the three-branch structure in place and required a future reader to verify all three paths again.",
+			"filesAffected": [
+				"manager/src/lib/fetchJson.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		}
+	],
+	"recap": "The developer added a lightweight frontend fetch interceptor that surfaces the backend's trace identifier whenever an API request fails. When the backend processes a request, it already mints a unique trace identifier and echoes it on the response header; previously, a developer seeing a frontend error had no easy way to correlate it to the corresponding server-side log entries. The new interceptor wraps the global fetch function at application bootstrap — following the same pattern already established by the rate-limit interceptor — reads the trace identifier from failed responses (HTTP 400 and above), and logs it to the browser console so it can be used to grep backend logs. The implementation is deliberately read-only: it never modifies outgoing requests, never consumes the response body, and swallows any logging errors so the interceptor cannot break the request it is observing. A significant design pivot occurred during the session: an earlier plan to have the frontend generate and send its own trace identifiers was abandoned in favor of simply reading the identifier the backend already provides, which eliminated the main correctness risks around credentials and request mutation.\n\nThis commit resolved four test and code correctness issues that were blocking the trace-context work from landing cleanly. An orphaned test file for an unrelated feature had been accidentally swept into the trace commit, causing a hard TypeScript compile error across the entire backend; it was removed so it can return alongside its implementation when that separate branch merges. The audit middleware tests were broken because a new requirement — that an active trace context must exist before an audit context can be created — was not reflected in the test setup; the tests were updated to mount the trace middleware first and to assert on trace-based request identifiers rather than the old header-based ones. On the manager side, two categories of test failures were fixed: the Next.js response mock was missing the headers object that the new trace-header injection code writes to, and fetch call assertions were using exact-match comparisons that broke once the fetch wrapper began injecting a traceparent header. Finally, a subtle correctness bug in the fetch wrapper itself was fixed — the array-shaped headers path was appending a duplicate traceparent instead of replacing any existing one, which was corrected by normalizing all header shapes through a single unified approach.",
+	"diffStats": {
+		"filesChanged": 28,
+		"insertions": 1223,
+		"deletions": 146
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "9ddb3a06bcaa3d6cafdf922228c3da6cae165859",
+			"commitMessage": "Part of JOLLI-1451: Add TraceIdReporter to surface backend traceId on failed API requests",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-29T09:03:27.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-05-29T09:37:21.887Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"ticketId": "JOLLI-1451",
+			"transcriptEntries": 4,
+			"conversationTurns": 2,
+			"diffStats": {
+				"filesChanged": 9,
+				"insertions": 371,
+				"deletions": 398
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "f0155064b59838455a55d152364ff11415450d89",
+					"commitMessage": "Part of JOLLI-1451: Add TraceIdReporter to surface backend traceId on failed API requests",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-29T09:03:27.000Z",
+					"branch": "JOLLI-1451-add-trace-id-to-logs",
+					"generatedAt": "2026-05-29T09:30:47.498Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"ticketId": "JOLLI-1451",
+					"transcriptEntries": 10,
+					"conversationTurns": 5,
+					"diffStats": {
+						"filesChanged": 9,
+						"insertions": 374,
+						"deletions": 398
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "e776c6ba50607e1bf1aadd4c9af2a10d0adf6a22",
+							"commitMessage": "Part of JOLLI-1451: Add TraceIdReporter to surface backend traceId on failed API requests",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-29T09:03:27.000Z",
+							"branch": "JOLLI-1451-add-trace-id-to-logs",
+							"generatedAt": "2026-05-29T09:04:15.003Z",
+							"commitType": "commit",
+							"commitSource": "plugin",
+							"transcriptEntries": 48,
+							"conversationTurns": 24,
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 33220,
+								"outputTokens": 1052,
+								"apiLatencyMs": 31957,
+								"stopReason": null,
+								"source": "jolli-proxy"
+							},
+							"stats": {
+								"filesChanged": 3,
+								"insertions": 259,
+								"deletions": 0
+							},
+							"ticketId": "JOLLI-1451",
+							"diffStats": {
+								"filesChanged": 3,
+								"insertions": 259,
+								"deletions": 0
+							}
+						}
+					]
+				}
+			]
+		}
+	],
+	"jolliDocUrl": "https://jolli.ai/very/articles?doc=2431",
+	"jolliDocId": 2431,
+	"e2eTestGuide": [
+		{
+			"title": "Trace ID appears in browser console on failed API requests",
+			"preconditions": "Have browser developer tools open to the Console tab. Have access to a page that makes API calls (e.g. any page that loads data from the server).",
+			"steps": [
+				"Open the application in your browser and open the browser developer tools (press F12 or right-click and choose \"Inspect\").",
+				"Click on the \"Console\" tab in the developer tools panel.",
+				"Trigger a failed API request — for example, try to access a page or perform an action that results in an error (such as submitting a form with invalid data, or navigating to a resource that does not exist).",
+				"Look at the console output for a warning message after the error appears.",
+				"Check that the warning message contains a \"traceId\" value made up of 32 lowercase letters and numbers (for example: \"4bf92f3577b34da6a3ce929d0e0e4736\"), along with the HTTP status code and the URL of the failed request.",
+				"Note the traceId value and confirm it is present and non-empty."
+			],
+			"expectedResults": [
+				"A warning log entry should appear in the browser console whenever an API request fails (any error with a status of 400 or higher).",
+				"The warning should include a \"traceId\" field containing exactly 32 lowercase letters and numbers.",
+				"The warning should also show the HTTP status code (e.g. 400, 404, 500) and the URL of the failed request.",
+				"Successful requests and \"304 Not Modified\" responses should produce no such warning in the console."
+			]
+		}
+	],
+	"transcripts": [
+		"9ddb3a06bcaa3d6cafdf922228c3da6cae165859",
+		"f0155064b59838455a55d152364ff11415450d89",
+		"e776c6ba50607e1bf1aadd4c9af2a10d0adf6a22"
+	]
+}

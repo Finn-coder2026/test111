@@ -1,0 +1,104 @@
+{
+	"version": 4,
+	"commitHash": "f59fdfd419668cf7c24f6699a0538ae61c63a21b",
+	"commitMessage": "Part of JOLLI-1577: Fix vault write-lock correctness for delete conflicts, history pagination, and commit timestamps",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-29T01:24:30.000Z",
+	"branch": "JOLLI-1577-release-personal-space-write-lock",
+	"generatedAt": "2026-05-29T02:14:06.464Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1577",
+	"transcriptEntries": 6,
+	"conversationTurns": 3,
+	"plans": [
+		{
+			"slug": "MemoryBankSyncSetup-f0a7eb07",
+			"title": "Personal Memory Bank — 跨设备同步配置指南",
+			"editCount": 16,
+			"addedAt": "2026-05-28T06:05:05.109Z",
+			"updatedAt": "2026-05-29T01:26:35.769Z"
+		},
+		{
+			"slug": "inline-article-comments-for-cosmic-ember-f0a7eb07",
+			"title": "Plan: Inline Article Comments for Vault Personal Spaces",
+			"editCount": 1,
+			"addedAt": "2026-05-28T10:03:26.808Z",
+			"updatedAt": "2026-05-29T01:26:35.777Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Failed vault flushes now retry with back-off instead of silently stranding edits",
+			"trigger": "When a background flush of pending edits failed due to a transient error (network blip, server rejection), the scheduler had no mechanism to retry — it only knew how to reschedule when a plugin was actively holding the lock. Edits would sit in temporary storage until they expired or the user made another change, risking silent data loss for users who stopped editing after a failed save.",
+			"response": "- `VaultFlushScheduler.ts` was extended with a `scheduleFollowUp` helper that distinguishes three outcomes: plugin-lock-busy (existing short fixed retry), push/lock failure with re-queued mutations (new bounded exponential back-off), and clean success (counter reset). The back-off ladder runs 15s → 30s → 1m → 2m → 4m across up to five attempts, keeping retries well inside the 30-minute pending-write expiry window.\n- After five consecutive failures the scheduler gives up and emits an error-level log entry naming the space and mutation count, so a permanent failure (auth error, unresolved conflict) surfaces in observability tooling rather than looping forever or disappearing silently.\n- A fresh incoming edit during any retry window supersedes the back-off timer and resets the failure counter, so normal editing flow is unaffected and the re-queued mutations ride along on the next debounced flush.",
+			"decisions": "- **Bounded retries over infinite loop**: Capping retries at five attempts was chosen to distinguish transient failures (which self-heal within the back-off window) from permanent ones (auth revoked, unresolvable conflict). An infinite retry loop would mask permanent failures and consume resources; giving up loudly after a fixed ladder makes the failure observable and actionable without requiring manual intervention for transient cases.\n- **Exponential back-off over fixed interval**: The doubling delay (15s base, 4m cap) was chosen so that a burst of transient errors — such as a GitHub outage — doesn't hammer the upstream service, while still resolving well inside the 30-minute storage expiry. A fixed short interval would create unnecessary load during sustained outages; a fixed long interval would leave edits stranded longer than necessary for quick recoveries.\n- **Fresh edit resets the counter**: Allowing a new user edit to supersede any in-progress retry and reset the failure count avoids a scenario where a user who resumes editing inherits a nearly-exhausted retry budget from a prior failure. The re-queued mutations are already in storage and will be included in the next flush, so no data is lost by resetting.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultFlushScheduler.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Real-time lock status polling now stays active until the stream is confirmed open",
+			"trigger": "The UI component tracking vault lock state would stop its polling fallback as soon as the real-time subscription call returned, even though that call completes at construction time — not when the underlying connection is actually established. Worse, when the connection later dropped, the system relied on an error callback that never fires under the default infinite-retry configuration, so the polling fallback was never restored and the UI could freeze permanently on stale lock state.",
+			"response": "- `MercureClient.ts` gained an optional `onOpen` callback wired to the EventSource `open` event, which fires on first connect and on every successful reconnect. The existing `subscribe()` promise was explicitly documented as resolving at construction time, not connection time, to prevent future callers from making the same assumption.\n- `UseVaultLockState.ts` was updated to remove the eager \"mark healthy\" call that fired immediately after subscription. Polling now continues until `onOpen` confirms the stream is live. A new `onReconnecting` handler marks the stream unhealthy and resumes polling whenever a transient drop occurs, closing the gap left by the error callback that only fires on terminal (max-retry) failures.",
+			"decisions": "- **Gate health on confirmed open, not on subscription creation**: The root cause was conflating \"the subscription object exists\" with \"the stream is connected.\" Waiting for the `open` event is the only reliable signal that data will actually flow, so suspending the polling fallback before that point is always premature — even if the hub is reachable, there is a window between construction and connection where polling is the only source of truth.\n- **Resume polling on reconnecting rather than on error**: The resilient EventSource retries indefinitely by default, which means the terminal error callback never fires during a normal outage. The `reconnecting` event is the only signal dispatched on a transient drop, so it is the correct hook for restoring the polling fallback. Using `onError` alone (the prior approach) left an unbounded gap where the UI had no live data source.",
+			"filesAffected": [
+				"common/src/core/MercureClient.ts",
+				"frontend/src/hooks/UseVaultLockState.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Lost coordination lock during plugin sync handoff is now logged instead of silent",
+			"trigger": "When a plugin's coordination lock expired mid-flight and another session took over, the sync endpoint would silently accept the plugin's completion notification and return success regardless. There was no way to observe in logs that a lock handoff had occurred unexpectedly, making it difficult to diagnose coordination issues in production.",
+			"response": "Added a warning-level log entry in `MemoryBankSyncRouter.ts` on the post-binding notify path when the owner-checked lock release returns false, recording the user and space identifiers. The endpoint continues to return success because the underlying data integrity guarantee comes from the version-control layer's rejection of conflicting pushes, not from the coordination lock.",
+			"decisions": "- **Log warning rather than return an error**: A code review suggestion proposed returning a conflict error to force the client to re-synchronize, but this was rejected after examining what the endpoint actually does: it only reads and validates data that was already committed to version control by the time the call arrives. Returning an error after the push has already landed cannot undo anything, and the version-control layer already forces reconciliation on conflict at push time. A warning log achieves observability without introducing a spurious error that would confuse clients into unnecessary re-pulls.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		}
+	],
+	"recap": "This commit addressed three correctness problems discovered during a code review of the vault write-lock system. The most serious issue was that failed background flushes of pending edits would silently strand those edits in temporary storage until they expired, because the scheduler only knew how to retry when a plugin was actively holding the lock — not when a network or server error caused the flush itself to fail. A second high-priority bug meant that the real-time lock status display in the UI could freeze permanently on stale data after a hub disconnection, because the system was treating \"subscription created\" as equivalent to \"stream is live\" and stopping its polling fallback too early. A third, lower-severity issue made it impossible to observe in logs when a plugin's coordination lock had silently expired mid-flight. All three were fixed with targeted changes to the scheduler, the real-time client, and the sync router, each accompanied by new tests pinning the corrected behavior.",
+	"diffStats": {
+		"filesChanged": 17,
+		"insertions": 530,
+		"deletions": 60
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "f0a7eb07b6cfdc5ec22411c39a73af361f608158",
+			"commitMessage": "Part of JOLLI-1577: Fix vault write-lock correctness for delete conflicts, history pagination, and commit timestamps",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-29T01:24:30.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-29T01:26:50.985Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 19,
+			"conversationTurns": 9,
+			"llm": {
+				"model": "unknown",
+				"inputTokens": 0,
+				"outputTokens": 0,
+				"apiLatencyMs": 0,
+				"stopReason": "error"
+			},
+			"stats": {
+				"filesChanged": 11,
+				"insertions": 279,
+				"deletions": 47
+			},
+			"diffStats": {
+				"filesChanged": 11,
+				"insertions": 279,
+				"deletions": 47
+			}
+		}
+	]
+}

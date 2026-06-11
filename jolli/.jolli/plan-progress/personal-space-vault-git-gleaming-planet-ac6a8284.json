@@ -1,0 +1,43 @@
+{
+	"version": 1,
+	"commitHash": "ac6a828403222f87804876f1b17b10ce8146f83f",
+	"commitMessage": "Refactor git-source doc row building into shared GitSourceDocRow module",
+	"commitDate": "2026-06-11T07:22:23.000Z",
+	"planSlug": "personal-space-vault-git-gleaming-planet-ac6a8284",
+	"originalSlug": "personal-space-vault-git-gleaming-planet",
+	"summary": "Developer implemented #6 (git-source row construction unification) and #7 (vault reconciler marker refresh), then debugged and fixed three categories of test failures introduced by the mirror-module unification.",
+	"steps": [
+		{
+			"id": "#6",
+			"description": "行构造统一 — 新建 GitSourceDocRow.ts，导出 buildGitSourceDocRow 和 refreshGitSourceDocMarker 两个纯函数，四个调用方变薄",
+			"status": "completed",
+			"note": "Implemented as designed: GitSourceDocRow.ts exports two functions with optional parameters expressing the four caller shapes (backing reindex with commitSha/workBranch/blobSha, structural write with template passthrough, vault reconcile without workBranch, web create without commitSha). All four callers (GitBackingDocTree, GitBackedTreeStructureWriter, VaultDocTreeReconciler, VaultWriteAwareContentProvider) refactored to call the shared builder; outputs remain byte-for-byte identical per the 'output lock' strategy discussed in Topic 1. Existing test assertions act as regression guards."
+		},
+		{
+			"id": "#7",
+			"description": "reconciler marker 刷新 — VaultDocTreeReconciler 集合差加第三类动作，既有行且 blobSha 变化时刷新标记",
+			"status": "completed",
+			"note": "Implemented: reconciler now detects when mirror blobSha differs from row's contentMetadata.blobSha and calls refreshGitSourceDocMarker to update sourceMetadata.commitSha/path and contentMetadata.gitCommitSha/blobSha. Equality check ensures idempotency (second run against same HEAD produces zero writes), verified by new test cases. VaultReconcileResult gains 'refreshed' counter. This lays groundwork for future #4 (read-path unification) and lost-update detection as discussed in Topic 2."
+		},
+		{
+			"id": "测试与验证",
+			"description": "新增 GitSourceDocRow.test.ts，VaultDocTreeReconciler.test.ts 加 2 用例，现有测试作回归守护",
+			"status": "completed",
+			"note": "GitSourceDocRow.test.ts added with 6 test cases covering all four caller parameter shapes and marker refresh (including commit-only refresh preserving old blobSha). VaultDocTreeReconciler.test.ts extended with two cases: blobSha change triggers refresh with refreshed:1, and steady-state produces zero writes. Existing test suites (GitBackingDocTree, provider, reconciler) serve as regression guards via payload shape assertions."
+		},
+		{
+			"id": "mirror-module 统一后的测试修复",
+			"description": "修复三类测试失败：DocHistoryRouter vault 分支查询形式、GitBackingMirror mock 过时、JolliVaultGitMirror 包装函数契约",
+			"status": "completed",
+			"note": "Three independent failures fixed: (1) DocHistoryRouter.test vault rename/move case was using deprecated (jrn, path) query form instead of docId; updated to ?docId=VAULT_DOC_ID and added vaultDocDao() to setTenantDatabase call. (2) GitBackingMirror.test mock was too broad, hiding renamedFromPath parser that shared GitMirrorRead now depends on; switched to partial mock using importOriginal to preserve real parsing while stubbing file I/O. (3) JolliVaultGitMirror wrapper functions were inadvertently changed from async to sync, breaking rejection-based error handling; restored async and added await to preserve synchronous throws from mirrorPathFor becoming rejections, matching pre-refactor contract and existing readMirrorFile pattern."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 35012,
+		"outputTokens": 967,
+		"apiLatencyMs": 17606,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

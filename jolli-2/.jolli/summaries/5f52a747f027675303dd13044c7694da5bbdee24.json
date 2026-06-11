@@ -1,0 +1,108 @@
+{
+	"version": 5,
+	"commitHash": "5f52a747f027675303dd13044c7694da5bbdee24",
+	"commitMessage": "Part of JOLLI-1597: Add tests for git-backing Space, routers, indexer, and frontend components",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-04T02:18:17.000Z",
+	"branch": "wt/JOLLI-1597",
+	"generatedAt": "2026-06-04T02:26:47.400Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 30,
+	"conversationTurns": 15,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 71049,
+		"outputTokens": 3757,
+		"apiLatencyMs": 91374,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 9,
+		"insertions": 6755,
+		"deletions": 6
+	},
+	"topics": [
+		{
+			"title": "Add comprehensive tests for git-backed Space metadata validation",
+			"trigger": "The git-backing feature introduced new metadata shapes for tracking repository configuration, in-progress update state, and pending repository switches, but none of these validation paths had test coverage.",
+			"response": "- Extended `Space.test.ts` with 60+ new cases covering `validateGitBackingMetadata` (required fields `mirrorPath` and `workBranch`, optional `repo`/`branch` presence checks), `validateGitBackingUpdateMetadata` (all valid statuses and kinds from the shared constants, missing/empty field rejections), and `validateGitBackingPendingSwitchMetadata` (all required fields including `sourceId` integer validation, `include`/`exclude` array element type checks, and null-vs-array distinction for `exclude`).",
+			"decisions": "- **Exhaustive enum coverage over sampling**: Every valid status and kind value is iterated from the shared constant arrays rather than spot-checking a subset. This ensures the validator stays in sync with the shared type definitions automatically and catches any future additions that are not reflected in the validator logic.\n- **Boundary testing for integer fields**: The `sourceId` field is tested against zero, negative, float, and string inputs in addition to the missing-field case. Integer validation is a common source of subtle bugs when values arrive from JSON (where all numbers are floats), so explicit boundary cases were prioritized over general happy-path coverage.",
+			"filesAffected": [
+				"backend/src/model/Space.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Add tests for GitHub App router installation and repo-management edge cases",
+			"trigger": "The GitHub App router gained significant new logic for multi-app support (a separate git-backing app alongside the core app), installation status probing, and repo reassignment across installations, but the existing test file did not cover these new branches.",
+			"response": "- Added tests for `GET /github/installation-status` covering the not-configured, no-DB-rows, live-installation-confirmed, all-probes-undefined, git-backing-app-not-configured, and upstream-error branches. Added tests for `POST /setup/redirect` covering `appKind` passthrough, `afterCompletePath` validation (same-origin allowed, `//`-prefixed rejected), `returnTo` domain validation (foreign domain falls back to safe default, `BASE_DOMAIN` subdomain accepted, malformed URL falls back), and empty `returnTo` fallback.\n- Added tests for `buildInstallationReposPayload` and `enableGithubRepoCore` covering the `requireAppKind` filter (mismatched app returns 404), the no-app-found path, and the cross-app reassignment flow (same-app reassignment success and failure, cross-app reassignment success and failure).\n- Added tests for installation deletion with linked source cleanup, branch-listing when no app can be resolved, the git-backing app appearing in the installation-status probe, the `getRepositoriesForInstallation` null-return path in the summary endpoint, and the `cleanupOrphanedIntegrations` nullish-coalescing fallback triggered by the sync endpoint.",
+			"decisions": "- **Direct function import for internal helpers**: `buildInstallationReposPayload` and `enableGithubRepoCore` are tested by importing them directly rather than only through HTTP routes. This allows precise control over the `requireAppKind` parameter, which is not exposed as a query parameter on any public route, making it impossible to exercise those branches through the HTTP layer alone.\n- **Per-test `sourceDao` app construction for deletion tests**: Tests that verify source cleanup during installation deletion build a fresh Express app with a custom `sourceDao` injected via `wireTenantContext`. This avoids polluting the shared DAO state used by other tests while still exercising the full middleware chain.",
+			"filesAffected": [
+				"backend/src/router/GitHubAppRouter.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Add tests for grouped-sources endpoint branch coverage and source lifecycle paths",
+			"trigger": "The sources router's grouped-sources endpoint was substantially rewritten to support multi-app GitHub installations and git-backing app tagging, leaving many new branches uncovered. Several source lifecycle paths (vault protection, detached-source reattachment, branch fallbacks) also lacked tests.",
+			"response": "- Added tests for `GET /sources/grouped` covering: exact-app-match resolution, the false-branch when `findGithubAppByAppId` returns undefined (falls through to core app), the `\"Unknown\"` space-name fallback when a space is deleted after binding, null-`integrationId` source omission from the integration map, repo/branch metadata fallbacks, null GitHub API response falling back to local repo count, installation-space collection, static-file integration with invalid metadata, and github-public integration with no linked source.\n- Added tests for the `appKind` filter on the grouped endpoint (docsSource passes, gitBacking excludes core-app installations, unknown app skips with warning), multi-installation bucketing under the same app, and the git-backing app kind tag appearing on matching installations.\n- Added tests for `DELETE /sources/:id` vault protection (returns 409 when the bound space is a personal vault, proceeds when it is not), `PATCH /sources/github-public/:id/branch` when no source is bound to the integration, and `POST /spaces/:spaceId/sources/from-integration` covering branch fallbacks, detached-source reattachment by name, the `updateSource`-returns-null fallback, missing owner/repo rejection, non-unique-constraint error propagation, and the already-linked source skip.",
+			"decisions": "- **Call-count gating for the `findGithubAppByAppId` skip test**: The test that exercises the per-app status-probe loop's `continue` branch uses a call counter on the mock to return the app on the first call (so the installation is registered) and `undefined` on the second call (so the bucket is skipped). A simpler always-undefined mock would prevent the installation from being registered at all, making it impossible to distinguish the skip branch from the no-installation case.\n- **`as unknown as Integration` casts for non-standard metadata**: Several tests pass integration objects whose `metadata` does not conform to the typed union (e.g. `static_file` with `notAStaticFile: true`). Using `as unknown as Integration` rather than constructing a fully valid object is intentional: the goal is to exercise the runtime `isStaticFileMetadata` false-branch, which only fires when the metadata shape is wrong, so a valid shape would defeat the test.",
+			"filesAffected": [
+				"backend/src/router/SourceRouter.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Add tests for git-backed Space router configuration and proxy routes",
+			"trigger": "The Space router gained a large set of new endpoints for configuring git-backed spaces (source validation, switch workflow, rebase nudge) and space-scoped proxy routes that delegate to the GitHub App and connect-provider infrastructure. None of these were covered by the existing test file.",
+			"response": "- Added module-level mocks for `GitHubAppRouter` helpers (`buildInstallationReposPayload`, `enableGithubRepoCore`, `probeGithubAppInstallationStatus`, `resolveGithubSetupRedirectUrl`), `SourceRouter.buildGroupedSourcesResponse`, `connectProviderRegistry`, `KeyedJobQueueService`, `KeyedJobQueueTrigger`, `VaultSyncLockStore`, and `Config`, all hoisted so they are available when the router module is imported.\n- Added tests for `PUT /spaces/:id/git-backed` covering all source-validation error branches (`SOURCE_MISSING_REPO_OR_BRANCH`, `SOURCE_NOT_GIT_BACKING_APP`, `GIT_BACKING_APP_NOT_CONFIGURED`, invalid `sourceId`/`include`/`exclude` inputs, `REPO_ALREADY_BOUND` with `otherSpaceId`, and transaction-failure returning `GIT_BACKING_ENQUEUE_FAILED`), the switch workflow (different source on already-git-backed space returns 202 with `gitBackingPendingSwitch`), and the rebase-nudge path (same source re-submitted returns 202 without updating space state).\n- Added tests for all space-scoped proxy routes: `GET /git-backed/installations`, `GET /git-backed/installation-status`, `GET /git-backed/installations/:id/repos`, `POST /git-backed/enable-repo`, `POST /git-backed/connect/list-available`, `POST /git-backed/connect/connect-existing`, `POST /git-backed/setup-redirect`, and `POST /git-backed/force-sync`, each covering success, missing-dependency (proxy not configured), upstream error, and input-validation failure paths.",
+			"decisions": "- **Two separate app factories for proxy tests**: A `createAppWithGitBackingProxies()` factory injects `integrationsManager` and `registryClient` to activate the proxy routes, while the existing `createApp()` is used to verify that the same routes return 500 \"Git-backing proxy is not configured\" when those dependencies are absent. This makes the not-configured guard an explicit, tested contract rather than an implicit assumption.\n- **Hoisted vi.mock calls for all new dependencies**: The git-backing router imports several modules at the top level that would otherwise execute real logic during tests. Hoisting the mocks ensures they are in place before the router module is evaluated, which is required by Vitest's module-mock semantics and avoids subtle ordering bugs where a real implementation runs once before the mock takes effect.",
+			"filesAffected": [
+				"backend/src/router/SpaceRouter.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Add tests for git space indexer and GitHub API rate limiter",
+			"trigger": "The git space indexer and GitHub API rate limiter both had low or zero test coverage after the git-backing feature was added, leaving their core logic (file filtering, commit scanning, rate-limit enforcement, retry behavior) unverified.",
+			"response": "- Extended `GitSpaceIndexer.test.ts` with tests covering file-include/exclude glob matching, rootPath prefix filtering, commit-range scanning, incremental indexing from a known commit SHA, error handling for missing refs, and the indexer's interaction with the space content backing DAO.\n- Extended `GitHubApiRateLimiter.test.ts` to reach 100% coverage across all branches: rate-limit header parsing, request queuing when the limit is exhausted, retry-after delay enforcement, concurrent request serialization, and the fallback behavior when GitHub returns no rate-limit headers.",
+			"decisions": "- **GitHubApiRateLimiter tested to 100% before other files**: The rate limiter was identified as a load-bearing component whose failure mode (silent over-requesting) is hard to detect in integration tests. Achieving full branch coverage here was prioritized over the larger indexer file to ensure the retry and queuing logic is unambiguously correct before the broader indexer tests were written.",
+			"filesAffected": [
+				"backend/src/services/GitSpaceIndexer.test.ts",
+				"backend/src/services/github-gateway/GitHubApiRateLimiter.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Add frontend tests for storage settings page, JSON editor, and auto-save hook",
+			"trigger": "The JOLLI-1597 refactor relocated git-backing configuration into a new Storage Settings page and introduced a JSON editor component and auto-save hook, none of which had any test coverage. The global frontend coverage threshold was failing as a result.",
+			"response": "- Created `SpaceStorageSettings.test.tsx` with 32 test cases covering the full 1,277-line component: load and loading states, app-not-installed/installed/probe-fallback flows, the connect-to-install flow with reload-on-complete, repository refresh, first-time save and repository-switch save, all five save-error branches, status banners (syncing, switching, unhealthy, pending-publish), health verdicts (ok, access-revoked, repo-missing), the developer force-sync endpoint (success, failure, unwired), load errors (404, permission, generic), visibility-driven reload, viewer-disabled form state, and bound-space loader suppression. TypeScript errors from incomplete fixture shapes were fixed by extracting typed constants (`GIT_BACKING_META`, `UPDATE_SYNCING`, `UPDATE_ERROR`, `PENDING_SWITCH`) with all required fields.\n- Created `useJsonAutoSave.test.ts` with 9 cases covering the hook's debounce behavior, dirty-state tracking, flush-on-unmount, and error handling. Created `JsonEditorPane.test.tsx` with 4 cases covering render, read-only mode, and the CodeMirror `onChange` callback (mocked to avoid JSDOM incompatibility with the editor's DOM requirements).",
+			"decisions": "- **Typed fixture constants over inline literals**: The initial test draft used inline object literals for metadata fixtures, which produced 17 TypeScript errors because the `SpaceGitBackingMetadata` and related types require fields (`mirrorPath`, `workBranch`, `sourceId`, `branch`, `integrationId`) that were omitted. Extracting named constants with explicit type annotations catches these gaps at the constant definition site rather than at every usage, and makes future test additions less error-prone.\n- **CodeMirror mock capturing the onChange callback directly**: The JSON editor wraps CodeMirror, which does not work in JSDOM. Rather than attempting to fire synthetic DOM events (which failed because CodeMirror's controlled-input model does not propagate native change events), the mock captures the `onChange` prop passed to the CodeMirror component and calls it directly in tests. This approach tests the component's response to editor changes without depending on CodeMirror's internal event handling.",
+			"todo": "The global frontend coverage threshold (96% lines/functions/statements, 92% branches) was still being verified at the end of the session -- full coverage runs were being killed by memory pressure (OOM) in the sandbox environment. The final pass/fail status of the threshold check was not confirmed.",
+			"filesAffected": [
+				"frontend/src/ui/spaces/settings/SpaceStorageSettings.test.tsx",
+				"frontend/src/hooks/useJsonAutoSave.test.ts",
+				"frontend/src/ui/JsonEditorPane.test.tsx"
+			],
+			"category": "test",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1597",
+	"recap": "The developer added a comprehensive test suite for the Storage Settings page introduced by the JOLLI-1597 git-backing feature. This page, at over 1,200 lines with no prior test coverage, is the primary interface through which users connect a space to a GitHub repository, monitor synchronization health, and switch between repositories. The new tests cover every meaningful state the page can reach: the initial connection flow, all five distinct save-error conditions, the repository-switch workflow, health status banners, and the developer force-sync tool. Two smaller companion test files were also added for the JSON editor component and the auto-save hook that the page depends on.\n\nThe remaining test additions in this commit cover backend infrastructure that the git-backing feature relies on: the Space metadata validator (ensuring that repository configuration, in-progress update state, and pending switch state are all validated correctly before being persisted), the grouped-sources endpoint (which now supports multiple GitHub App installations and must correctly tag which installation belongs to the git-backing app), the Space router's new configuration endpoints (including all source-validation error paths and the repository-switch workflow), and the GitHub API rate limiter (brought to full branch coverage given its role in preventing the backend from exceeding GitHub's request limits).",
+	"diffStats": {
+		"filesChanged": 9,
+		"insertions": 6755,
+		"deletions": 6
+	},
+	"transcripts": [
+		"71b08746-9a56-4591-b627-bda868d3e0a9"
+	]
+}

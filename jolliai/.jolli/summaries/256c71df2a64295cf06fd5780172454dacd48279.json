@@ -1,0 +1,63 @@
+{
+	"version": 5,
+	"commitHash": "256c71df2a64295cf06fd5780172454dacd48279",
+	"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-21T06:27:22.000Z",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-21T06:28:00.045Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 11,
+	"conversationTurns": 5,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 16497,
+		"outputTokens": 1417,
+		"apiLatencyMs": 37439,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 7,
+		"insertions": 353,
+		"deletions": 7
+	},
+	"topics": [
+		{
+			"title": "Ghost branch folders no longer appear in the Memory Bank tree view",
+			"trigger": "After the v4 Hoist migration, the Memory Bank tree view was showing empty branch folders that had no visible content. These \"ghost\" branches appeared because the branch registry was never cleaned up when all of a branch's entries were absorbed into another branch's history.",
+			"response": "- Added `removeBranchMapping()` and `listIndexHeads()` to `MetadataManager.ts`. The first method idempotently removes a single branch entry from the branch registry and returns whether a row was actually deleted. The second reads the index file and returns only the entries that represent true heads (those with no parent), providing a clean API for both the cleanup and read-side filter to share.\n- Extended `StaleChildMarkdownCleanup.ts` so that both single-branch and all-branches cleanup entrypoints now call `prunePotentiallyEmptyMappings()` after deleting stale markdown files. This helper resolves the on-disk metadata directory, checks which branches still have at least one head entry in the index, and removes registry mappings for any branch that no longer does. The result is surfaced as a new `prunedBranches` field on `CleanupResult`. Imports of path-resolution and config modules are deferred (lazy) to keep existing tests that mock the OS module at the top level green.\n- Updated `KbFoldersService.listBranches()` as a defense-in-depth read-side filter: it now cross-checks the branch registry against the index heads and only returns branches that have at least one head entry, so any stale mappings that survive on disk (e.g. on a freshly synced device that hasn't run cleanup yet) are invisible to the UI.",
+			"decisions": "- **Three-layer approach rather than fixing the write-time registration order**: The cleanest architectural fix would have been to delay writing a branch registry entry until after the index head was confirmed on disk. However, the folder name must exist before the markdown file can be written, and the markdown file must exist before the index entry is written — reordering these steps would have required restructuring the entire commit write path, a large and risky change. The three-layer approach (cleanup prune + read-side filter + new API) achieves the same user-visible outcome with a much smaller blast radius.\n- **Read-side filter as defense in depth, not the sole fix**: The UI filter alone would have been sufficient to hide ghost branches, but it would leave stale data accumulating on disk indefinitely and would need to be replicated in every future read path. Adding the cleanup-time prune means the registry converges toward a clean state over time, and the read-side filter only needs to handle the window between a sync and the next cleanup run.\n- **Using the in-memory index snapshot rather than re-reading the file during prune**: The cleanup functions already hold a live snapshot of the index from storage. Re-reading the file from disk would introduce a second I/O round and a potential inconsistency in dual-write setups where the in-memory storage is the authoritative source. Reusing the existing snapshot keeps the prune decision aligned with the same view of the world that drove the markdown deletion.",
+			"todo": "- Other read paths that iterate the branch registry (outside of `listBranches`) were not audited in this session and may still surface ghost branches in sync or other UI flows.\n- The write-time registration gap (`resolveFolderForBranch` registering a branch before its index head is written) was explicitly deferred; a future cleanup pass could eliminate the need for the read-side filter entirely by making the index the sole authority for branch existence.",
+			"filesAffected": [
+				"cli/src/core/MetadataManager.ts",
+				"cli/src/core/StaleChildMarkdownCleanup.ts",
+				"vscode/src/services/KbFoldersService.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Timeline and Memories views now refresh after a sync completes",
+			"trigger": "After syncing the Memory Bank, the Timeline view continued showing pre-sync data. The sync completion callback only refreshed the tree view, leaving the Timeline and Memories aggregate views reading from a stale in-memory cache until the next commit.",
+			"response": "In `Extension.ts`, the post-sync callback now calls `bridge.invalidateEntriesCache()` to clear the Timeline's cached entries, and conditionally calls `memoriesStore.refresh()` if the Memories view has already performed its initial load. Both calls are added alongside the existing tree view refresh so all three views update together when a sync round finishes.",
+			"decisions": "The fix mirrors the pattern already used in the full knowledge-base rebuild path, which invalidates the same cache. Applying the same two calls in the sync callback keeps the refresh behavior consistent across all entry points that land new data on disk, without introducing a new abstraction or a polling mechanism.",
+			"filesAffected": [
+				"vscode/src/Extension.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1563",
+	"recap": "The Memory Bank tree view was showing empty branch folders left behind by the v4 Hoist migration, where a branch's entries had all been absorbed into another branch's history but the branch registry entry was never removed. This commit fixed the problem at two levels: the cleanup process that runs after each commit now actively removes registry entries for branches that have no remaining visible content, and the tree view's branch listing now cross-checks the registry against the index before returning results, so any stale entries that survive on disk are invisible to the UI. Both layers are covered by new tests, and a new internal API makes the \"does this branch have a head?\" check available to both the cleanup and read-side code.\n\nThe Timeline and Memories views were also fixed in this commit. After a sync pulled new summaries onto disk, both views continued showing pre-sync data until the next commit triggered a cache clear. The sync completion handler now explicitly clears the Timeline cache and triggers a Memories refresh, so all three views update together whenever a sync round finishes.",
+	"diffStats": {
+		"filesChanged": 7,
+		"insertions": 353,
+		"deletions": 7
+	},
+	"transcripts": [
+		"256c71df2a64295cf06fd5780172454dacd48279"
+	]
+}

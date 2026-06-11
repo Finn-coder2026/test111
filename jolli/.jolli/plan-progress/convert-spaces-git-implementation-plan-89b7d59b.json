@@ -1,0 +1,91 @@
+{
+	"version": 1,
+	"commitHash": "89b7d59bbc3d345d4318261455945b29315ea4b6",
+	"commitMessage": "Add git-backed spaces: doc_edits buffer, flush scheduler, and migration service",
+	"commitDate": "2026-06-07T12:33:38.000Z",
+	"planSlug": "convert-spaces-git-implementation-plan-89b7d59b",
+	"originalSlug": "convert-spaces-git-implementation-plan",
+	"summary": "The developer implemented Phase 1 (schema & model foundations) and Phase 2 (read path) of the git-backed spaces conversion, establishing the durable `doc_edits` buffer, the git-backed content provider with mirror overlay, and the foundational access control and reconciliation logic.",
+	"steps": [
+		{
+			"id": "Phase 0",
+			"description": "EFS + git baseline testing and dependency cleanup",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 1",
+			"description": "Schema & model foundations: Space ownership_class + binding, doc_edits table, Config flag, personal vault backfill, ensureRepoForSpace, token supply",
+			"status": "completed",
+			"note": "Migration adds `ownership_class`, `git_repo`, `git_root_path` columns to spaces; creates `doc_edits` table with snapshot-precise clear semantics (Topic 1: `(docId, updatedAt)` pair matching prevents silent loss of lock-free edits during flush). Personal vault backfill implemented in migration (Phase 1 requirement moved forward from Phase 8 per plan). `ensureRepoForSpace` generalized from personal-vault provisioning. `GIT_BACKED_SPACES_ENABLED` flag added. Token supply via `JolliVaultTokenUtil` already existed and is wired."
+		},
+		{
+			"id": "Phase 2",
+			"description": "Read path: mirror + overlay, git ls-tree, doc_edits overlay, history/diff endpoints, reconcile core",
+			"status": "completed",
+			"note": "GitBackedSpaceContentProvider implements full read path: `listVaultMirrorDocs` with `doc_edits` overlay via `DocEditsOverlaySource` (Topic 1: Postgres buffer over Redis for durability across restarts). Tree read joins `docs.id` and `sort_order` by path (Topic 3: no metadata in git files). `SpaceGitReconcile` provides pure planner/executor for git diff → docs ops, reusable by read enrichment, migration, and webhook (Topic 5: separate pure functions for testability). Search service implements hybrid grep + FTS (Topic 6: interim solution accepting limitations). `SpaceRepoAccess` gate validates all git operations (Topic 7: binding-derived paths only, never from request input)."
+		},
+		{
+			"id": "Phase 3",
+			"description": "Write path: doc_edits buffer + flush, GitBackedSpaceContentProvider writes, push lock, .jolli-folder logic",
+			"status": "in_progress",
+			"note": "GitBackedSpaceContentProvider write methods (createDoc, updateDoc, deleteDoc, renameDoc, moveDoc) implemented and buffer to `doc_edits` (Topic 3: renames re-buffer content at new path rather than immediate commit, letting flush handle git side). `SpaceFlushScheduler` implements 30-min debounce with restart recovery and lock-busy back-off (Topic 2: reuses personal-vault push engine, stateless orphan reconcile, single Redis NX lock). `GitBackedSpaceFlusher` builds mutations from buffer + orphan reconcile + folder placeholders, chunks and pushes. However, `updateDescendantPathsByPrefix` and `deleteAllDocs` throw NotYetImplementedError; change detection marks all articles as updated (Phase 7 optimization deferred)."
+		},
+		{
+			"id": "Phase 4",
+			"description": "Factory routing: dual-discriminator forSpace(), VaultWriteAwareContentProvider binding read",
+			"status": "completed",
+			"note": "SpaceContentProviderFactory implements dual-discriminator routing (Topic 3: checks `ownership_class` only when flag is on, falls back to legacy `metadata.vault`/`backingType` otherwise). Routes non-personal `ownership_class='jolli'` spaces to GitBackedSpaceContentProvider. VaultWriteAwareContentProvider updated to read binding from `metadata.vault` (personal vault path unchanged). Flag-gated transition allows backfill and code ship without live routing change until flag enabled."
+		},
+		{
+			"id": "Phase 5",
+			"description": "Reconcile + second write source: diff reconcile push hook, skip self-push, SpaceRegenerationJob, PushRouter",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 6",
+			"description": "Search: git grep + FTS merge, search endpoint",
+			"status": "completed",
+			"note": "SpaceSearchService implements hybrid search (Topic 6: git grep on mirror + `doc_edits` substring scan, merged by docId, interim solution accepting limitations). Integrated into GitBackedSpaceContentProvider.search(). Endpoint wiring deferred but service is ready."
+		},
+		{
+			"id": "Phase 7",
+			"description": "Site generation read methods: listSiteArticles, getArticlesForSite, getSiteGenerationContent, getChangedArticles, checkIfNeedsUpdate",
+			"status": "in_progress",
+			"note": "GitBackedSpaceContentProvider implements all site methods reading from mirror snapshot. However, `getChangedArticles` marks every article as updated (conservative full-rebuild model); commit-sha drift optimization deferred. `recordBuild` is a no-op pending that optimization."
+		},
+		{
+			"id": "Phase 8",
+			"description": "Migration & cutover: per-tenant job, migrateSpaceToGit, docs backup, reconcile audit, DbMigrationGuardedProvider, final column drop",
+			"status": "in_progress",
+			"note": "SpaceGitMigrationService exports docs to `.md` blobs, pushes baseline commit, verifies mirror, stamps binding (Topic 4: binding stamped last after mirror verification; `docs.content` kept intact for rollback; no frontmatter doc id). Idempotent (no-op if already migrated). SpaceGitMigrationBackup provides pre-cutover snapshot. Migration wired into SpaceRouter for create-space flow. Per-tenant batch job, reconcile audit, and final column drop not yet implemented. Personal vault backfill moved to Phase 1 (completed)."
+		},
+		{
+			"id": "FE Parallel",
+			"description": "Frontend: autosave → doc_edits, history/diff view, tree lazy-load, 423 removal, trash UI, search UI",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "B3 Parallel",
+			"description": "Changeset → git: sync_commits/sync_commit_files consumer migration, merge queue removal",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Observability Parallel",
+			"description": "Metrics & alerts: flush delay, push lock contention, GitHub REST quota, EFS disk, migration progress",
+			"status": "not_started",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 63773,
+		"outputTokens": 1737,
+		"apiLatencyMs": 23570,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

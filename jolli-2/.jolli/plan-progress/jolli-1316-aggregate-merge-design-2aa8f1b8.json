@@ -1,0 +1,139 @@
+{
+	"version": 1,
+	"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+	"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+	"commitDate": "2026-05-19T08:41:10.000Z",
+	"planSlug": "jolli-1316-aggregate-merge-design-2aa8f1b8",
+	"originalSlug": "jolli-1316-aggregate-merge-design",
+	"summary": "The developer implemented the backend sync endpoints for JOLLI-1316 Personal Memory Bank device-to-device sync, including vault provisioning, migration flow, and a Redis-cached direct git mirror read path for the web UI — then debugged GitHub App configuration issues to get end-to-end sync working in a local dev environment.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Scope: strictly personal spaces only, no changes to JM spaces, regular spaces, or article spaces",
+			"status": "completed",
+			"note": "The developer explicitly added a personal-space guard in JolliVaultIngestService and wired all new routes through spaceDao.getPersonalSpace. The conversation transcript shows a deliberate decision to add defensive guards after the scope question was raised, and the plan was updated to prominently box the scope constraint at the top of §1."
+		},
+		{
+			"id": "2",
+			"description": "Define schemas for manifest.json, index.json, branches.json, catalog.json, and summaries/<commitHash>.json",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Implement client-side merge rules for all four aggregate files (mergeManifest, mergeIndex, mergeBranches, mergeCatalog)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": ".transcripts/ opt-in gating by syncTranscripts flag",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "Backend validation (well-formedness only) for all .jolli/ aggregate files including canonical(branch) check",
+			"status": "in_progress",
+			"note": "The ingest service validates .jolli/ files as part of the notify-push flow (referenced in JolliVaultIngestService and wired into MemoryBankSyncRouter), but the diff does not show the full validator module (JolliMemoryAggregateValidator.ts) with all per-file checks from §5's table. The canonical(branch) algorithm (O1) remains unresolved — the transcript and plan both flag this as outstanding."
+		},
+		{
+			"id": "6",
+			"description": "Implementation strategy: backend validator in jolli-338, client-side merge in plugin and CLI repos independently",
+			"status": "in_progress",
+			"note": "The backend repo deliverables (sync router, provisioning service, ingest service, SpaceDao extensions) are implemented. The plan explicitly notes that plugin and CLI merge implementations are external and not part of this diff, consistent with the three-repo independent strategy. The risk of spec drift between implementations was acknowledged but mitigation relies on backend validation rejecting malformed merges."
+		},
+		{
+			"id": "7",
+			"description": "Testing strategy: backend validator unit tests for each file type including valid/invalid cases and branches.json canonical check",
+			"status": "in_progress",
+			"note": "Extensive tests were added for MemoryBankSyncRouter, SpaceDao (setBackingType, createPersonalSpaceIfNeeded with backingType), and GitHubApp (getVaultGithubApp). However the plan's specific validator unit tests (duplicate primary key, missing required field, non-canonical folder, summaries hash mismatch) are not clearly evidenced in the diff — the cross-file consistency checks remain explicitly deferred per §7."
+		},
+		{
+			"id": "8.1",
+			"description": "Step-by-step db→git migration flow: credentials endpoint, vault provisioning, legacy-content export, plugin push, complete-migration flip",
+			"status": "completed",
+			"note": "All five endpoints are implemented and tested: POST /credentials (provisioning + token mint), GET /legacy-content (dumps alive docs, returns alreadyMigrated=true for git-backed spaces), POST /complete-migration (flips backing_type, idempotent). The plugin-driven design was chosen over a backend background job specifically to keep migration observable and resumable from the client side, as noted in conversation topic 1."
+		},
+		{
+			"id": "8.2",
+			"description": "Migration state derived from spaces.backing_type only — no separate migration table",
+			"status": "completed",
+			"note": "The personal_space_migrations table was explicitly removed (confirmed in transcript: 'personal_space_migrations 表还有意义吗' → confirmed deleted). State is fully expressed by backing_type ∈ {db, git}, consistent with the schema-minimalism feedback memory referenced in the plan."
+		},
+		{
+			"id": "8.3",
+			"description": "Old docs rows intentionally left in place after migration for cheap rollback",
+			"status": "completed",
+			"note": "No delete/soft-delete of docs rows is present in the diff, consistent with the plan's explicit decision to leave them as a rollback path. The long-term cleanup is deferred to a follow-up ticket (O6)."
+		},
+		{
+			"id": "8.4",
+			"description": "Redis-cached direct mirror read for vault spaces (VaultMirrorContentSource + SpaceContentProviderFactory routing), replacing git_space_docs for personal spaces",
+			"status": "completed",
+			"note": "VaultMirrorContentSource was implemented with commit-SHA-versioned Redis cache keys (eliminating explicit invalidation), and SpaceContentProviderFactory routes personal+git spaces to this new provider. The decision to use commit-versioned keys over explicit invalidation was made to avoid any stale-data window between push and cache delete. The temporary git_space_docs reindex bridge in JolliVaultIngestService was removed, and the once-migration cleanup script was dropped because no production personal space had ever been flipped to git before this change."
+		},
+		{
+			"id": "8.5",
+			"description": "Web UI editing of git-backed personal spaces — out of scope for JOLLI-1316, separate ticket",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O1",
+			"description": "Define canonical(branch) algorithm precisely — shared across plugin/CLI/backend",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O2",
+			"description": "Decide whether backend performs self-heal merge or strictly rejects malformed pushes",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O3",
+			"description": "Decide validator hook point in backend (PushRouter vs new sync route vs webhook handler)",
+			"status": "in_progress",
+			"note": "The validator is wired into the new /api/mb-sync/notify-push route rather than PushRouter or a webhook handler, resolving O3 in practice. However the plan still lists it as outstanding, suggesting it was not formally closed out."
+		},
+		{
+			"id": "O4",
+			"description": "Cross-file consistency checks (summaries exist for every catalog entry, manifest paths resolve) — deferred",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O5",
+			"description": "Web UI write path for git-backed personal spaces — separate ticket",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O6",
+			"description": "docs table garbage collection after migration is fully bedded in",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O7",
+			"description": "Should backend verify plugin actually pushed before flipping backing_type? Deferred.",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O8",
+			"description": "Redis-cached direct mirror read for vault spaces — VaultMirrorContentSource + SpaceContentProviderFactory routing, no once-migration needed",
+			"status": "completed",
+			"note": "Marked as landed in the plan with the explicit note that no once-migration to clean up git_space_docs was needed since no production personal space had ever been flipped to git. The cleanup migration script (2026-05-19-0000-clean-vault-git-space-docs) was created and then deleted in the same session after the developer pointed out it was unnecessary."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 43265,
+		"outputTokens": 2075,
+		"apiLatencyMs": 50288,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

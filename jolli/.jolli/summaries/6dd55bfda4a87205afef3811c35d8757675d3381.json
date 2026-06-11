@@ -1,0 +1,78 @@
+{
+	"version": 4,
+	"commitHash": "6dd55bfda4a87205afef3811c35d8757675d3381",
+	"commitMessage": "Part of JOLLI-1316: Fix test mocks and add generatePersonalSpaceSlug tests",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-22T10:04:17.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-22T10:04:46.649Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 8,
+	"conversationTurns": 4,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 9030,
+		"outputTokens": 1100,
+		"apiLatencyMs": 26378,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 4,
+		"insertions": 22,
+		"deletions": 1
+	},
+	"topics": [
+		{
+			"title": "Fix broken fetch mock missing JSON method in vault lock status test",
+			"trigger": "A test checking that the vault lock status endpoint throws a meaningful error on failure was crashing with \"response.json is not a function\" instead of the expected \"Internal Server Error\" message.",
+			"response": "Added `status: 500` and `json: async () => ({})` to the mock fetch response in `SpaceClient.test.ts`. The error-handling path calls `response.json()` to attempt parsing a structured error body before falling back to `statusText`, so the bare mock without a `json` method caused an unhandled crash before the expected error message could be produced.",
+			"decisions": "The fix adds a minimal `json` stub returning an empty object rather than a realistic error payload. This keeps the test focused on the fallback-to-statusText path: an empty body forces the error handler to use `statusText` (\"Internal Server Error\"), which is exactly the behavior the test is asserting. Returning a realistic structured error body would have changed which code path was exercised and made the test verify the wrong thing.",
+			"filesAffected": [
+				"common/src/core/SpaceClient.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		},
+		{
+			"title": "Add missing cache method to test mocks causing TypeScript compile errors",
+			"trigger": "A new method was added to the cache client interface but the existing test mocks were not updated, causing TypeScript to reject compilation of the test file with four separate \"property missing\" errors.",
+			"response": "Added `rpushIfNoPendingCreate: vi.fn().mockResolvedValue(true)` to four separate mock cache client objects in `UserPreferenceDao.test.ts`. Each mock was a standalone object literal typed as the full cache client interface, so all four needed the new method independently.",
+			"decisions": "The mock returns `true` (indicating no pending create was found) as the default stub value. This is the non-blocking path that lets the surrounding test logic proceed normally, keeping each test focused on its own assertion rather than on the behavior of the new cache method.",
+			"filesAffected": [
+				"backend/src/dao/UserPreferenceDao.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		},
+		{
+			"title": "Fix import of read-only space error class from wrong module",
+			"trigger": "A test file was importing an error class directly from a provider module that only re-exported it internally, causing a TypeScript error because the class was not part of that module's public exports.",
+			"response": "Changed the import of `ReadOnlyGitBackedSpaceError` in `GitSpaceContentProvider.test.ts` to come from `./SpaceContentErrors`, which is the module where the class is actually declared. The provider module imports it from there itself, so the test now references the canonical source directly.",
+			"decisions": "Importing from the canonical declaration module rather than a consumer of that module is the correct approach: it avoids fragile transitive imports that break whenever the intermediate module's internal structure changes, and it makes the dependency relationship explicit in the test file.",
+			"filesAffected": [
+				"backend/src/services/space-content/GitSpaceContentProvider.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		},
+		{
+			"title": "Add test coverage for personal space slug generation",
+			"trigger": "The function that generates slugs for personal spaces had no test coverage, leaving its format contract (prefix, length, and character set) unverified and vulnerable to silent regressions.",
+			"response": "Added a new test block in `SlugUtils.test.ts` for `generatePersonalSpaceSlug`. The test imports `CROSS_TENANT_SLUG_SUFFIX_LENGTH` and `generatePersonalSpaceSlug` and asserts three properties: the slug starts with the `personal-space-` prefix, the suffix is exactly the expected length, and the suffix contains only lowercase alphanumeric characters. The character-class assertion is explicitly documented as a regression guard for the GitHub repository name requirement downstream.",
+			"decisions": "The test pins the lowercase-alphanumeric character class as an explicit regression guard rather than treating it as an implementation detail. Personal space slugs flow into GitHub repository names, which have strict character requirements, so a silent change to the character set would cause downstream failures that would be hard to trace back to the slug generator. Making this constraint visible in the test surface documents the contract and catches breakage at the source.",
+			"filesAffected": [
+				"common/src/util/SlugUtils.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		}
+	],
+	"ticketId": "JOLLI-1316",
+	"diffStats": {
+		"filesChanged": 4,
+		"insertions": 22,
+		"deletions": 1
+	}
+}

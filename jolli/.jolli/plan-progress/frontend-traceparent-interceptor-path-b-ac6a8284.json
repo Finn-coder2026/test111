@@ -1,0 +1,55 @@
+{
+	"version": 1,
+	"commitHash": "ac6a828403222f87804876f1b17b10ce8146f83f",
+	"commitMessage": "Refactor git-source doc row building into shared GitSourceDocRow module",
+	"commitDate": "2026-06-11T07:22:23.000Z",
+	"planSlug": "frontend-traceparent-interceptor-path-b-ac6a8284",
+	"originalSlug": "frontend-traceparent-interceptor-path-b",
+	"summary": "Developer executed a planned refactoring to consolidate git-source document row construction into a shared module (#6) and added change-detection marker refresh logic to the vault reconciler (#7), then debugged and fixed test failures and lint issues introduced by the changes.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "NEW `frontend/src/util/TraceIdReporter.ts` (~35 lines)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "EDIT `frontend/src/Main.tsx` (+1 import, +1 call)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "NEW `frontend/src/util/TraceIdReporter.test.ts`",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "#6",
+			"description": "Consolidate git-source row construction into shared `GitSourceDocRow.ts` module with `buildGitSourceDocRow()` and `refreshGitSourceDocMarker()` functions",
+			"status": "completed",
+			"note": "New module created with two pure functions expressing four caller variations (backing reindex with full markers, backing structural write with template passthrough, vault reconcile without workBranch, vault web create without commitSha) via optional parameters. All four call sites refactored to use shared builder; outputs verified to be byte-identical to originals via existing test assertions. Decision to preserve per-caller output exactly rather than normalize differences ensures existing tests act as regression guards without modification."
+		},
+		{
+			"id": "#7",
+			"description": "Add marker refresh logic to vault reconciler for files whose content changed in mirror",
+			"status": "completed",
+			"note": "Reconciler now detects when `mirrorBlobSha !== rowBlobSha` and calls `refreshGitSourceDocMarker()` to update `sourceMetadata.commitSha/path` and `contentMetadata.gitCommitSha/blobSha`. Equality check ensures idempotency—second run against same HEAD produces zero writes, verified by new test case. `VaultReconcileResult` extended with `refreshed` counter. This is prerequisite for future lost-update detection and read-path unification (#4)."
+		},
+		{
+			"id": "test-fixes",
+			"description": "Fix test failures introduced by mirror-module unification and marker-refresh changes",
+			"status": "completed",
+			"note": "Three root causes identified and fixed: (1) DocHistoryRouter test still using deprecated `(jrn, path)` query format—migrated to `?docId=` and added missing `vaultDocDao()` parameter to `setTenantDatabase`. (2) GitBackingMirror mock was too broad, hiding `renamedFromPath` dependency from shared layer—switched to partial mock using `importOriginal` to preserve real rename-parsing logic while stubbing file I/O. (3) Six vault mirror wrapper functions had been silently changed from async to sync, breaking rejection-based error handling—restored `async` and added `await` to maintain public contract and satisfy biome's `useAwait` lint rule. All changes preserve existing test semantics while fixing the actual regressions."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 31546,
+		"outputTokens": 823,
+		"apiLatencyMs": 11145,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

@@ -1,0 +1,320 @@
+{
+	"version": 5,
+	"commitHash": "716028550503232123f331d1c1568cbe0c73481d",
+	"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-22T06:53:51.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-22T08:41:46.475Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1316",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 13626,
+		"outputTokens": 7913,
+		"apiLatencyMs": 183972,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 10,
+	"conversationTurns": 5,
+	"plans": [
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-455dcbda",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 1,
+			"addedAt": "2026-05-22T01:20:28.692Z",
+			"updatedAt": "2026-05-22T06:54:14.991Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-final-plan-455dcbda",
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)",
+			"editCount": 1,
+			"addedAt": "2026-05-22T01:20:28.692Z",
+			"updatedAt": "2026-05-22T06:54:14.995Z"
+		},
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-455dcbda",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 5,
+			"addedAt": "2026-05-22T01:20:28.692Z",
+			"updatedAt": "2026-05-22T06:54:14.999Z"
+		},
+		{
+			"slug": "MemoryBankSyncSetup-455dcbda",
+			"title": "Personal Memory Bank — 跨设备同步配置指南",
+			"editCount": 6,
+			"addedAt": "2026-05-22T02:08:04.041Z",
+			"updatedAt": "2026-05-22T06:54:15.002Z"
+		},
+		{
+			"slug": "MemoryBankSyncSetup.en-455dcbda",
+			"title": "Personal Memory Bank — Cross-Device Sync Setup Guide",
+			"editCount": 2,
+			"addedAt": "2026-05-22T04:48:05.949Z",
+			"updatedAt": "2026-05-22T06:54:15.004Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Fix vault delete to fail clearly when local article record is missing",
+			"trigger": "When a user deleted an article from a vault-backed space and the local tree cache had no record for that article, the delete operation silently routed to the wrong backend endpoint, causing the server to reject it, the optimistic removal to roll back, and the user to see a confusing, flaky-feeling failure with no explanation.",
+			"response": "- `useSpaceTree.ts`: The vault delete branch was restructured so that a missing doc record now throws an explicit error rather than falling through to the soft-delete path. The vault and non-vault branches are now fully separated with no shared fallback.\n- `useSpaceTree.test.ts`: The test covering this edge case was rewritten to assert the new defensive throw and confirm that neither delete endpoint is called when the doc record is absent.",
+			"decisions": "- **Fail loudly over silent fallback**: The previous code fell through to the soft-delete endpoint as a best-effort attempt, but that endpoint always fails for vault spaces, producing a misleading rollback. Throwing an explicit error surfaces the real problem immediately and prevents a confusing partial-success state from reaching the user.\n- **Ref-based space access in the callback**: Rather than keeping the full space object in the callback's dependency list — which would churn the callback's identity on every parent re-render — a ref is used to read the current space value at call time. This matches the existing pattern used for sort mode and filters in the same hook, keeping downstream memo chains stable.",
+			"filesAffected": [
+				"frontend/src/hooks/useSpaceTree.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault lock errors swallowed during article delete due to wrong error shape",
+			"trigger": "When a user tried to delete an article while a vault sync was in progress, the server returned a \"vault locked\" response, but the client had no way to distinguish it from any other error. The result was a generic delete-failed message appearing alongside the \"syncing\" banner — contradictory feedback that left the user unsure what had actually happened.",
+			"response": "- `SpaceClient.ts`: `getVaultLockStatus` was changed to use the shared error-throwing helper used by every other method in the file, so non-OK responses now produce a structured error object with a status code and error code rather than a plain untyped error.\n- `ArticleDraft.tsx`: The delete error handler now checks for a vault-locked error code specifically. When detected, it activates the lock banner and shows the vault-locked description instead of a generic failure message, eliminating the contradictory UI state.\n- `SpaceClient.test.ts`: The error assertion for the 500 case was updated to match the new structured error message format consistent with the rest of the file.",
+			"decisions": "- **Structured errors over plain errors**: Every other method in the client file already used the shared error helper to produce typed errors with status and code fields. Using a bare untyped error in the lock status method meant the hook consuming it could not distinguish a 401 from a 500 from a 423, and all failures were treated identically. Aligning to the existing pattern restores that distinction with no new abstraction.\n- **Branch on vault-locked in the delete handler**: Rather than letting a 423 surface as a generic delete failure, the handler now recognizes it as a known transient state and activates the existing lock UI. This avoids showing two contradictory status messages at once and gives the user actionable context — the sync will finish and they can retry.",
+			"filesAffected": [
+				"common/src/core/SpaceClient.ts",
+				"frontend/src/ui/ArticleDraft.tsx"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault lock state hook to preserve locked status through network interruptions",
+			"trigger": "The browser-side hook that tracks whether a vault space is locked by the sync plugin was clearing the locked state whenever a status probe failed due to a network error. This meant a user's editor could silently re-enable editing during a network interruption while the plugin was still actively syncing, creating a data loss window.",
+			"response": "- `UseVaultLockState.ts`: The hook no longer clears the locked state on probe failure. Failures increment a counter, and the probe interval grows exponentially (doubling each failure, capped at 5 minutes) rather than retrying at a fixed rate. A successful probe resets the counter and returns to the normal polling interval.\n- A ref is introduced to hold the current vault-space flag so that the `markLocked` callback reads from the ref at call time rather than closing over the value at creation time, allowing its dependency list to be empty and its identity to remain stable across re-renders. This prevents the article editor's save handler from tearing down and re-registering unnecessarily whenever the parent space reference changes.\n- The effect dependency list was narrowed to the space identifier and vault status flag rather than the full space context object, preventing unrelated re-renders from tearing down and restarting the polling chain.\n- For non-vault spaces, the locked state is only updated when it is currently true, avoiding redundant state updates that could trigger unnecessary re-renders in parent components.",
+			"decisions": "- **Preserve locked state on network failure rather than clearing it**: The previous behavior optimistically assumed a probe failure meant the plugin was gone. In practice, a brief network interruption is far more common than the plugin disappearing, and the cost of a false \"unlocked\" — user edits overwritten by the plugin — is much higher than the cost of a false \"locked\" — user waits a few extra seconds. Exponential back-off limits probe frequency during sustained outages without abandoning the check entirely.\n- **Exponential back-off over fixed polling interval**: Fixed-interval retries during a sustained outage generate unnecessary traffic and log noise. Exponential back-off with a 5-minute cap means a device that loses connectivity for an extended period settles into a low-frequency check rather than hammering the server, while still recovering promptly when connectivity returns.\n- **Stabilize callback via ref rather than memoizing on a primitive**: Passing a primitive boolean directly would have required threading an additional value through the hook's public interface. Using a ref keeps the change entirely internal, matches the pattern already established in the tree hook for sort mode and filters, and avoids any API surface change for callers.",
+			"filesAffected": [
+				"frontend/src/hooks/UseVaultLockState.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent cross-tenant vault repository name collisions with high-entropy personal space slugs",
+			"trigger": "Personal space slugs were generated with a short random suffix that was only unique within a single tenant's database. Because all vault repositories share one GitHub organization across every tenant on the platform, two users on different tenants could end up with identical repository names, silently giving one user access to another's vault data.",
+			"response": "- `SlugUtils.ts` gained a new `generatePersonalSpaceSlug()` function that reuses the existing `generateTenantSlug` random primitive with a 12-character suffix (approximately 62 bits of entropy). At 100 million personal spaces platform-wide, the expected number of collisions is less than 0.002 — effectively zero. The total slug length is 27 characters, well within the database column limit.\n- `SpaceDao.ts` `createPersonalSpaceIfNeeded` was updated to call the new generator instead of the general-purpose 7-character slug function. Existing personal spaces are unaffected; only newly created ones use the longer suffix. A comment explains why the high-entropy generator is required here and must not be reverted to the short form.",
+			"decisions": "- **12-character suffix over 22**: An earlier draft used 22 characters, but the math showed 12 is sufficient for any realistic platform scale. At 100 million spaces the collision probability is negligible, and the shorter slug keeps URLs and log lines more readable. The length is a named constant so it can be adjusted if growth projections change.\n- **Reuse existing random primitive rather than reimplementing**: The codebase already had a cross-tenant-unique identifier generator backed by a cryptographically random alphabet. Introducing a second implementation would have been redundant and harder to audit; the personal space generator is a thin wrapper that documents its intent without duplicating entropy logic.\n- **Only new spaces get the longer slug**: Migrating existing 7-character personal space slugs would require touching every vault-bound repository name in GitHub and every stored reference in the database. The vault feature is new, so no existing personal spaces are vault-bound yet, making a migration unnecessary for correctness.",
+			"filesAffected": [
+				"common/src/util/SlugUtils.ts",
+				"backend/src/dao/SpaceDao.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Harden vault sync credentials endpoint with rate limiting, token expiry, and log sanitization",
+			"trigger": "The credentials endpoint that plugins call to obtain a GitHub token had several security gaps: it logged a sensitive session token on schema validation failures, computed token expiry from the server clock rather than GitHub's authoritative value, and had no per-device request cap to protect the shared GitHub API quota from runaway or compromised clients.",
+			"response": "- `MemoryBankSyncRouter.ts` now applies a per-API-key rate limit of 30 requests per 5 minutes on the credentials endpoint. The limit is keyed to the individual API key rather than the user account, so a runaway or compromised key is throttled independently of the user's other devices. Exceeding the limit returns a 429 response with a retry delay.\n- Token expiry is now taken directly from GitHub's response rather than computed against the server clock. A new `mintVaultRepoScopedTokenWithExpiry` function in `JolliVaultTokenUtil.ts` returns both the token and GitHub's authoritative `expires_at` timestamp, which is forwarded to the plugin unchanged.\n- The schema validation failure log was sanitized: the raw request body (which contains a session-binding lock token) is no longer recorded. Only the validation error structure and the names of the fields the caller sent are logged, which is sufficient for debugging without exposing the secret.",
+			"decisions": "- **Rate limit by API key, not by user**: A user with multiple devices should not have all their devices throttled because one misbehaves. Keying the limit to the individual API key isolates the impact and also limits the damage if a key is leaked and used for credential-stuffing attempts.\n- **30 per 5 minutes as the threshold**: GitHub's installation token endpoint has a shared 5,000-per-hour cap across all vault users. Normal plugin behavior is roughly one token refresh per hour per device, so 30 per 5 minutes is about 300 times the expected rate — generous enough that no legitimate use case triggers it, but tight enough that a single runaway key cannot consume more than roughly 7% of the platform's shared quota.\n- **Use GitHub's expiry timestamp directly**: Computing expiry from the server clock introduces drift risk — a slow GitHub mint or a skewed server clock could leave the plugin holding a token it believes is valid past its real expiry. Forwarding GitHub's own value eliminates that class of bug entirely.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts",
+				"backend/src/util/JolliVaultTokenUtil.ts",
+				"backend/src/services/CacheService.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Block vault mirror refresh for repositories outside the configured GitHub organization",
+			"trigger": "The webhook endpoint that triggers vault mirror refreshes on push events had no check that the incoming repository belonged to the expected GitHub organization. A misconfigured installation or a leaked webhook secret could cause the server to fetch arbitrary repositories.",
+			"response": "`WebhookRouter.ts` now extracts the organization prefix from the incoming repository name and compares it against the configured vault organization before calling the mirror refresh. Mismatched repositories are rejected with a structured warning log and the refresh is skipped. The check only applies to the vault push handler; other webhook paths are unchanged.",
+			"decisions": "This is defense-in-depth on top of the existing webhook signature verification. Signature verification prevents unsigned requests, but a valid signature from a misconfigured or compromised installation could still carry a repository name from a different organization. The organization prefix check ensures that even a fully authenticated webhook cannot trigger disk and CPU work for repositories the vault feature has no business touching.",
+			"filesAffected": [
+				"backend/src/router/WebhookRouter.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Harden git mirror utility with cross-instance locking and stricter input validation",
+			"trigger": "The git mirror utility used only an in-process mutex to prevent concurrent clones and fetches of the same repository. In a multi-replica deployment, two server instances could simultaneously run git operations against the same on-disk mirror, and path and ref inputs were validated too loosely, allowing control characters and git-special sequences that could corrupt mirror state.",
+			"response": "- `JolliVaultGitMirror.ts` gained a Redis-backed distributed lock wrapping the existing in-process mutex. The Redis lock uses a TTL of twice the git timeout and a wait budget of three times the git timeout, ensuring that a second replica waits rather than proceeding concurrently. The in-process mutex is retained as a fast inner layer to avoid Redis round-trips for callers within the same process.\n- The ref validation function was extended to explicitly reject git-special sequences (`..`, `@{`, `//`), refs starting or ending with a dot, and refs ending with `/` or `.lock` — covering the key rules from the git ref-format specification rather than relying on git's own rejection as a backstop.\n- The file path regex was tightened to reject all ASCII control characters (including carriage return, newline, and DEL), not just null bytes. A newline in a path passed to the tree-listing command would break line-by-line output parsing and could produce phantom entries.",
+			"decisions": "- **Redis lock outside the in-process mutex**: The in-process mutex is fast and sufficient for serializing callers within one process, but it provides no protection across replicas sharing the same filesystem mount. The Redis lock adds cross-instance coordination without removing the in-process layer, so single-replica deployments pay no extra Redis round-trips for the common case.\n- **Explicit ref rule enumeration over relying on git rejection**: Letting git reject bad refs means the rejection happens after a subprocess is spawned, and the error message comes from git's internals rather than the application. Explicit validation at the boundary produces clearer errors, prevents the subprocess from being spawned at all, and makes the security boundary auditable without reading git source code.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Require shared cache at startup and on vault sync requests to prevent silent data divergence",
+			"trigger": "Vault sync relies on cross-instance locks and a shared pending-writes queue. If the cache layer fell back to an in-process store — because Redis was not configured or the cache was accessed before initialization completed — two devices would each write to their own isolated store and never converge, with no visible error to the operator or user.",
+			"response": "- `CacheService.ts` gained an `isSharedCacheAvailable()` export that returns true only when the cache is backed by a real shared store (Redis or MemoryDB). The fallback-to-in-process-store log was also upgraded from a warning to an error so the misconfiguration is unmissable in production dashboards.\n- `Config.ts` gained `validateVaultSyncRequirements()`, called at startup, which throws immediately if vault sync is enabled but the required GitHub App credentials or installation ID are missing. This replaces per-request warnings that were easy to miss.\n- `MemoryBankSyncRouter.ts` checks `isSharedCacheAvailable()` on every vault request and returns a 503 if the cache is not shared, with a message explaining the requirement.",
+			"decisions": "- **Hard fail at startup for missing credentials**: Previously, missing vault configuration produced a warning on every request. Failing at boot makes the misconfiguration impossible to miss and prevents a partially-configured deployment from serving requests that will always fail. The trade-off is that a deployment with vault sync enabled but credentials not yet in place cannot start — which is the intended behavior for a feature that requires all three configuration values to function.\n- **503 on in-process cache rather than silent degradation**: Allowing vault sync to proceed against a per-process cache would produce data loss that is invisible to both the user and the operator — each device's writes would appear to succeed but never reach the other device. A hard 503 with a clear message is safer than silent divergence, even though it means the feature is unavailable until Redis is configured.",
+			"filesAffected": [
+				"backend/src/config/Config.ts",
+				"backend/src/services/CacheService.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault flush scheduler to serialize concurrent flushes and retry on lock contention",
+			"trigger": "The flush scheduler that writes pending web edits to GitHub could start two concurrent flushes for the same space if writes arrived quickly, and it silently dropped queued mutations when the plugin sync lock was busy rather than retrying them.",
+			"response": "- `VaultFlushScheduler.ts` now tracks in-flight flushes per space slug. A new flush request arriving while one is already running sets a \"needs rerun\" flag instead of starting a second timer; when the in-flight flush completes, the flag triggers a fresh debounce cycle. This prevents two concurrent flushes from racing over the same space's write chain.\n- When the plugin holds the sync lock (`lockBusy` result), the scheduler now arms a 10-second back-off timer instead of dropping the slot. This ensures queued mutations are retried before they age out of the cache, even if the user closes the browser tab immediately after editing.\n- The docstring was corrected: it previously claimed the credentials endpoint uses `forceFlush`, but that endpoint calls the flush function directly because it already holds the plugin lock.",
+			"decisions": "- **Per-slug in-flight tracking over a global mutex**: Vault sync serves multiple tenants and spaces from one process. A global lock would serialize flushes across all spaces, turning one slow GitHub call into a bottleneck for every user. Per-slug tracking confines the serialization to the one space that needs it.\n- **Short back-off on lock contention rather than dropping**: The pending writes queue has a 30-minute TTL in the cache. If the plugin holds the lock for several minutes (a large initial sync) and the scheduler drops the slot, mutations queued during that window could expire before anything retries them. A 10-second back-off is short enough to retry well within the TTL window.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultFlushScheduler.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault write flusher to refresh mirror before consuming queue and harden error handling",
+			"trigger": "The vault write flusher consumed the pending mutation queue before refreshing the local mirror, meaning a refresh failure after mutations were already dequeued could strand them permanently with no way to replay them. GitHub error response bodies were also being logged verbatim and included in thrown error messages, potentially leaking untrusted content.",
+			"response": "- `VaultWriteFlusher.ts` now refreshes the mirror with up to three retries (with increasing back-off) before consuming any pending mutations. If all retries fail, the queue is left intact and the entire snapshot is reported as failed, so the next flush replays it. Idempotency is preserved through content-hash deduplication.\n- The lock refresh interval was changed from count-based (every N mutations) to time-based (every half-TTL). A slow or uneven mutation cadence could previously allow the lock to expire between extensions; the time-based approach extends the lock on a predictable schedule regardless of throughput.\n- A new `throwGithubApiError` helper sanitizes GitHub API error responses: the full body goes to a structured log entry, but the thrown error message contains only the HTTP status and a 200-character prefix, preventing untrusted GitHub response content from surfacing in client-facing error messages.\n- The shared `GITHUB_API_BASE` constant and private `githubHeaders` function were removed from this file and replaced with imports from the new `JolliVaultGitHubApi` utility module.",
+			"decisions": "- **Refresh before consume, not after**: If the mirror refresh fails after mutations are dequeued, there is no safe way to put them back — the queue is a Redis list and re-insertion would change ordering. Refreshing first means a failure leaves the queue untouched and the next scheduled flush will retry the whole batch cleanly.\n- **Time-based lock extension over count-based**: The previous approach extended the lock after every N mutations, which worked well at high throughput but could leave the lock unextended for minutes during a slow flush (large files, rate-limited GitHub calls). Extending at half the TTL interval guarantees the lock is refreshed at least twice per TTL window regardless of how many mutations are processed.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteFlusher.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault mirror content source to surface initialization errors and improve read reliability",
+			"trigger": "The vault mirror content source was silently returning an empty file list when the local mirror could not be initialized, making it impossible to distinguish a real empty vault from a broken one. Several other reliability issues were also present: a non-deterministic sort order, no concurrency limit on blob reads, and no validation of cached data shapes.",
+			"response": "- `VaultMirrorContentSource.ts` now rethrows errors from mirror initialization instead of swallowing them and returning an empty tree. The \"no commits yet\" case (a brand-new vault before the first push) is handled separately by the ref-resolution step returning undefined, which is a distinct and legitimate empty state.\n- Blob reads are now bounded to 8 concurrent workers, with per-blob error handling that logs and skips corrupt blobs rather than failing the entire tree. The sort order counter is now a monotonically incrementing value rather than a size-based calculation that could produce non-deterministic results during iteration.\n- Cached snapshot rows are now validated against an expected shape before use. Rows that do not match are treated as cache misses rather than being cast to the expected type, preventing partial or stale cache entries from feeding malformed data downstream.",
+			"decisions": "- **Rethrow mirror init errors rather than returning empty**: Silently returning an empty tree on a disk or permissions error meant users would see their vault as empty with no indication anything was wrong. A 500 error is more disruptive but makes the problem visible to both the user and the operator, and it cannot be confused with a legitimately empty vault.\n- **Per-blob error isolation over all-or-nothing reads**: A single corrupt blob in a large vault would previously cause the entire read to fail. Skipping corrupt blobs with a log entry means the rest of the vault remains accessible while the problem is recorded for investigation.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultMirrorContentSource.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Extract shared GitHub API helpers and harden vault provisioning token flow",
+			"trigger": "Several services in the vault sync code path each duplicated the same GitHub API headers and base URL inline. A code review flagged this as a maintenance risk, and the provisioning flow also needed a two-stage token approach to limit the blast radius of a token interception during repository creation.",
+			"response": "- Created `backend/src/util/JolliVaultGitHubApi.ts` exporting `GITHUB_API_BASE` and `githubHeaders(token)`. The file includes a doc comment explaining why the JWT-based installation token utility is intentionally excluded — it uses a different authorization scheme and merging the two would create a misleading abstraction.\n- Removed the private `githubHeaders` function and `GITHUB_API_BASE` constant from `VaultWriteFlusher.ts` and replaced all four inline header objects in `JolliVaultProvisioningService.ts` with calls to the shared helper. POST requests that need `Content-Type` spread the shared headers alongside it.\n- The provisioning flow in `JolliVaultProvisioningService.ts` was split into two token stages: an unscoped installation token for repository creation, then a repository-scoped token for all subsequent operations (such as deleting the auto-init README). Comments explain why the two-stage approach must not be collapsed back into one.",
+			"decisions": "- **Exclude the JWT-based token utility from the shared helper**: That utility calls the GitHub App JWT endpoint, which requires a different authorization scheme. Merging the two would have created a misleading abstraction and risked a future caller using the wrong header set against the wrong endpoint family.\n- **Placement as a standalone module rather than a class method**: The helper is a pure function with no state, so a module-level export is simpler and easier to test than attaching it to a class or service. It also keeps the import surface flat for the callers that already exist.\n- **Two-token provisioning flow**: GitHub does not allow pre-scoping a token to a repository that does not yet exist, so the unscoped token is used only for the creation call. Immediately after creation, a narrower repository-scoped token is minted for all subsequent operations, limiting the blast radius if a token is intercepted mid-flow.\n- **Fail-fast on scoped token failure**: If minting the repository-scoped token fails after the repository is created, the service throws rather than falling back to the broader token. Silently continuing with a wider-privilege token would undermine the security boundary the two-stage split is meant to enforce.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitHubApi.ts",
+				"backend/src/services/JolliVaultProvisioningService.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts"
+			],
+			"category": "refactor",
+			"importance": "minor"
+		},
+		{
+			"title": "Add vault lock accessibility announcement on state change",
+			"trigger": "When an article switched to read-only because a vault sync started, screen readers were not reliably notified of the change. The banner indicating the locked state used a role that has inconsistent default behavior across assistive technologies.",
+			"response": "`ArticleDraft.tsx`: `aria-live=\"polite\"` and `aria-atomic=\"true\"` were added to the vault-locked banner element alongside the existing role attribute, ensuring the state change is announced consistently across assistive technologies.",
+			"decisions": "Adding explicit live-region attributes rather than relying on the role's implicit defaults was chosen for reliability across the range of assistive technologies in use. The role alone has documented variation in how different screen readers handle it, and the explicit attributes remove that ambiguity with no visual or behavioral side effects.",
+			"filesAffected": [
+				"frontend/src/ui/ArticleDraft.tsx"
+			],
+			"category": "ux",
+			"importance": "minor"
+		},
+		{
+			"title": "Add tests for mirror token-scrub ordering and webhook error swallowing",
+			"trigger": "A review identified two untested failure paths in the vault sync flow: the order in which git operations run when refreshing a mirror (which matters for credential safety), and whether a background mirror refresh failure would accidentally cause GitHub to redeliver webhooks.",
+			"response": "- Added a test in `JolliVaultGitMirror.test.ts` asserting that `remote set-url` is called before `fetch` during a mirror refresh, and that the URL passed to `set-url` contains no `@` character (the universal marker for credentials embedded in a URL).\n- Added two tests in `WebhookRouter.test.ts`: one verifying that a rejected background `refreshMirror` call still results in a `200` response to GitHub (preventing spurious redelivery), and one confirming that non-push events such as `ping` do not trigger a mirror refresh at all.",
+			"decisions": "- **Assert URL shape rather than exact value for the token-scrub test**: Checking that the new remote URL contains no `@` is a stronger and more durable assertion than matching a specific token string. It catches any future regression where credentials leak into the URL regardless of how the token is formatted.\n- **Using a microtask drain in the webhook test**: The background refresh is fire-and-forget, so the test needed a way to let the error handler run before the assertion. A single scheduler tick is the minimal reliable mechanism for this without introducing artificial delays or restructuring the production code.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.test.ts",
+				"backend/src/router/WebhookRouter.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Fix space object used as effect dependency where a derived boolean would suffice",
+			"trigger": "An effect responsible for syncing the selected article into a shared store was depending on the entire space object rather than the single boolean value it actually needed. This caused the effect to re-run and write a null value unnecessarily whenever the parent produced a new space reference, even when nothing relevant had changed.",
+			"response": "`Spaces.tsx`: The boolean derived from the space object is now computed once outside the effect and used as the dependency. A second call that previously recomputed the same boolean inline was updated to reuse the hoisted value.",
+			"decisions": "Hoisting the derived boolean outside the effect rather than memoizing the space reference was chosen to match the existing pattern in the codebase and to keep the fix minimal. The effect only ever needed one piece of information from the space object; depending on the whole object was an unintended side effect of switching to a more expressive helper function during earlier work in this same batch of changes.",
+			"filesAffected": [
+				"frontend/src/ui/Spaces.tsx"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		},
+		{
+			"title": "Hoist vault space check out of list render loop in sources settings",
+			"trigger": "A check determining whether a source could be removed from a vault space was being recalculated for every item in the sources list during render, even though the result is the same for all items.",
+			"response": "`SpaceSourcesSettings.tsx`: `isVaultProtected` is now computed once before the list render and passed as a plain boolean to each item. The explanatory comment was moved to the hoisted declaration.",
+			"decisions": "Hoisting the computation was straightforward given that the value depends only on the space object, which does not change within the render. The per-item recalculation was a minor inefficiency introduced when the vault helper was added; the fix also makes the intent clearer by separating the \"what is this space?\" question from the \"what props does this item get?\" question.",
+			"filesAffected": [
+				"frontend/src/ui/spaces/settings/SpaceSourcesSettings.tsx"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		}
+	],
+	"recap": "Several long-standing data integrity and security risks in the vault sync system were addressed. Personal space slugs now use a 12-character high-entropy suffix, making vault repository names unique across all tenants on the shared GitHub organization. Two users on different tenants can no longer end up with colliding repository names, and the change takes effect for all newly created spaces without requiring any migration of existing ones.\n\nThe vault write pipeline became significantly more reliable. The flush scheduler now serializes concurrent flush attempts per space and retries when the plugin sync lock is busy, preventing queued edits from being silently dropped during large syncs or brief lock contention windows. The write flusher itself now refreshes the local mirror before consuming the pending queue, leaving mutations intact for the next attempt on failure. The mirror content source now surfaces initialization errors as visible failures rather than returning an empty file list, making a broken mirror state distinguishable from a legitimately empty vault.\n\nMultiple security hardening changes were applied across the webhook, mirror, and credentials layers. The webhook endpoint now verifies that incoming push events reference a repository belonging to the configured GitHub organization before triggering any mirror work. The git mirror utility gained a Redis-backed distributed lock to prevent two server replicas from running concurrent git operations against the same on-disk mirror, and ref and file path inputs are now validated against an explicit allowlist of safe characters. The vault sync credentials endpoint received a per-device rate limit, now forwards GitHub's authoritative token expiry timestamp directly to the plugin, and no longer records sensitive session tokens in validation failure logs.\n\nThree user-facing bugs introduced during vault sync work were also fixed. When deleting an article from a vault-backed space with a missing local record, the client now fails with a clear error rather than silently routing to an endpoint that always rejects the request. The delete flow now correctly handles an in-progress sync by activating the lock banner and showing a consistent explanation rather than displaying a generic failure message alongside the syncing indicator. The browser-side vault lock state hook now retains the locked indicator through network interruptions, backing off exponentially during sustained outages and recovering promptly when connectivity returns, closing a window where a user's editor could silently re-enable editing while the plugin was still actively syncing.",
+	"diffStats": {
+		"filesChanged": 33,
+		"insertions": 977,
+		"deletions": 255
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "ae989f2725072ecda43eab9338f85ee5ee5502f5",
+			"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-22T06:53:51.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T08:29:47.350Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"ticketId": "JOLLI-1316",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 11525,
+				"outputTokens": 6124,
+				"apiLatencyMs": 140920,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 44,
+			"conversationTurns": 22,
+			"diffStats": {
+				"filesChanged": 26,
+				"insertions": 907,
+				"deletions": 216
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "455dcbda6d063da5fa05a841626c4eda5394b493",
+					"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-22T06:53:51.000Z",
+					"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+					"generatedAt": "2026-05-22T06:54:46.001Z",
+					"commitType": "commit",
+					"commitSource": "plugin",
+					"transcriptEntries": 11,
+					"conversationTurns": 5,
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 38988,
+						"outputTokens": 918,
+						"apiLatencyMs": 23066,
+						"stopReason": "end_turn",
+						"source": "anthropic-config"
+					},
+					"stats": {
+						"filesChanged": 5,
+						"insertions": 99,
+						"deletions": 31
+					},
+					"ticketId": "JOLLI-1316",
+					"diffStats": {
+						"filesChanged": 5,
+						"insertions": 99,
+						"deletions": 31
+					}
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"716028550503232123f331d1c1568cbe0c73481d",
+		"ae989f2725072ecda43eab9338f85ee5ee5502f5",
+		"455dcbda6d063da5fa05a841626c4eda5394b493"
+	]
+}

@@ -1,0 +1,86 @@
+{
+	"version": 5,
+	"commitHash": "4f172e5703cd000398bbf7398f86d001c20a4b17",
+	"commitMessage": "Fix history diff to show previous→this version instead of historical→current",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-08T11:18:30.000Z",
+	"branch": "fix-history-and-diff-issue",
+	"generatedAt": "2026-06-08T11:19:46.069Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 6,
+	"conversationTurns": 3,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 29434,
+		"outputTokens": 2020,
+		"apiLatencyMs": 48213,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 15,
+		"insertions": 564,
+		"deletions": 132
+	},
+	"topics": [
+		{
+			"title": "Version restore now visibly updates the editor after saving",
+			"trigger": "Clicking \"Restore\" in the version history panel showed a success toast and saved to the database, but the editor on screen never changed. A subsequent auto-save could then silently overwrite the restored content with the stale visible content.",
+			"response": "- Added `DocHistoryEvents.ts` exports: a new `DOC_VERSION_RESTORED_EVENT` constant, a `dispatchDocVersionRestored(jrn)` helper, and an `isDocVersionRestoredEventForJrn` guard, mirroring the existing doc-history-changed event pattern.\n- Refactored `ArticleEditorPane.tsx` to extract a `reloadDocInPlace(jrn)` callback (shared by the changeset-apply path and the new restore path) that re-fetches the doc, calls `syncStoreFromDoc` to re-hydrate store state, bumps the editor remount key, and fires the history-changed event. A new `useEffect` listens for `DOC_VERSION_RESTORED_EVENT` and calls this callback when the event's JRN matches the open document.\n- Simplified `HistoryPanel.tsx` `handleConfirmRestore`: removed the pre-save store mutations (`updateBrain`, `updateArticle`, `setEditorActivated`) that were invisible to the editor surface, and replaced them with a `dispatchDocVersionRestored` call after `saveNow` succeeds. The store reset inside `syncStoreFromDoc` also closes the autosave-overwrite race.",
+			"decisions": "- **Event-driven reload over direct coupling**: The history panel and the editor pane live in separate parts of the component tree with no shared ref or callback prop. A window-level custom event (matching the existing changeset-apply pattern already in the codebase) lets the panel signal the editor without introducing new prop drilling or context wiring. The alternative — a `VersionHistoryContext` provider — already existed as dead code and was never rendered, confirming it was the wrong abstraction.\n- **No pre-mutation of the store**: The original restore code updated the zustand store directly before saving, but the visible editor is driven by local React state initialized from a load effect gated on JRN changes. A same-JRN store update is invisible to the editor surface. Removing the pre-mutation and relying entirely on the post-save reload makes the store and the screen consistent from a single source of truth (the freshly fetched server doc), and eliminates the window where a stale autosave could undo the restore.",
+			"filesAffected": [
+				"frontend/src/util/DocHistoryEvents.ts",
+				"frontend/src/ui/ArticleEditorPane.tsx",
+				"frontend/src/ui/rail/HistoryPanel.tsx"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Version history diff now shows what each version changed, not difference from latest",
+			"trigger": "Clicking a version in the history panel showed a diff comparing that historical snapshot against the current/latest document. Users expected to see what that specific version introduced — the change between it and the version before it, like a single commit diff.",
+			"response": "- Extended the backend: `DocHistoryDao.ts` gained `getPreviousDocHistory(docId, version)` (finds the largest version strictly below the given one). `DocHistoryRouter.ts` now attaches a `previousSnapshot` field to the detail response — for database-backed articles it queries the predecessor record; for git-space articles it walks the file's commit history one step back via the existing `listCommits` cursor and reads the file at that prior commit.\n- Updated `VersionHistoryTypes.ts` to declare `previousSnapshot?: DocSnapshot` on `DocHistoryDetailResponse`, and updated `HistoryPanel.tsx` diff helpers to diff `previousSnapshot → docSnapshot` (oldest version / first commit shows the whole document as newly added). Removed the now-redundant parallel fetch of the current doc inside `handleVersionClick` for the DB-backed path.\n- Added i18n keys (`diffPreviousLabel`, `diffThisLabel`, `diffInitialLabel`) to `HistoryPanel.content.ts` and wired them into the diff title and label strings, replacing the old \"Historical (vN) → Current (vN)\" format with \"Previous (vN) → This version (vN)\".",
+			"decisions": "- **Backend supplies the predecessor snapshot**: An alternative was to compute the diff purely on the frontend by comparing adjacent rows already in the paginated list. That approach breaks across page boundaries (the predecessor of the first item on page 2 is the last item on page 1, which may not be loaded), and it breaks for git-space histories where gaps between commits touching a file are common. Fetching the predecessor server-side in the detail response keeps the frontend stateless and correct in all cases.\n- **Confirmed snapshot semantics before choosing diff direction**: The plan verified that `docSnapshot` stores the content *at* that version (not the pre-save content) by reading the history-creation code. This means diffing predecessor-to-this is exactly \"what this version introduced\" and matches the restore-to-version semantic already in use — no coordinate transformation needed.",
+			"filesAffected": [
+				"backend/src/dao/DocHistoryDao.ts",
+				"backend/src/router/DocHistoryRouter.ts",
+				"frontend/src/components/version-history/VersionHistoryTypes.ts",
+				"frontend/src/ui/rail/HistoryPanel.tsx",
+				"frontend/src/ui/rail/HistoryPanel.content.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Current version badge restored for git-backed space history entries",
+			"trigger": "In spaces backed by a git repository or personal vault, the version history list never showed the \"Current\" badge on any entry. The badge was intentionally suppressed for git items because they use commit hashes instead of version numbers, leaving users unable to identify which entry represents the current state of the document.",
+			"response": "- `DocHistoryRouter.ts` now sets `isCurrent: true` on the first item of page 1 in the git-space list response (the newest commit is the file's HEAD and therefore the current version; items on later pages are never flagged).\n- `VersionHistoryTypes.ts` adds `isCurrent?: boolean` to `DocHistorySummary`, and `VersionHistoryItem.tsx` derives `isLatestVersion` for git items from `item.isCurrent === true` rather than hardcoding `false`. The existing ribbon styling, non-clickable behavior, and short-SHA circle label all apply automatically once the flag is set.",
+			"decisions": "A server-side flag was chosen over a frontend heuristic (e.g. \"first item in the list is always current\") to keep the component stateless and correct across future changes to sort order or filtering. The badge test-id was also changed to key off the commit SHA rather than the version integer, preventing collisions when multiple git items share version 0.",
+			"filesAffected": [
+				"backend/src/router/DocHistoryRouter.ts",
+				"frontend/src/components/version-history/VersionHistoryTypes.ts",
+				"frontend/src/components/version-history/VersionHistoryItem.tsx"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "Three related gaps in the version history panel were closed in this batch of changes. The most impactful fix addressed a silent restore failure: clicking \"Restore\" had always saved the historical content to the database, but the editor on screen never reflected the change, and a background auto-save would then overwrite the restored content with whatever was still visible. The editor now reloads in place immediately after a successful restore, and the auto-save race is eliminated.\n\nThe diff view was also corrected. Previously, selecting any historical version showed a comparison against the current document — useful for \"how far have we drifted?\" but not for understanding what a specific version actually changed. Each version entry now diffs against its immediate predecessor, matching the single-commit view familiar from code review tools. For the oldest version or the first commit of a file, the entire document appears as newly added. The backend was extended to supply the predecessor snapshot directly in the detail response, keeping the comparison accurate across pagination boundaries and git histories with gaps.\n\nFinally, git-backed and personal vault spaces now correctly mark the newest entry in the history list with the \"Current\" badge. The badge had been suppressed for all git items because they carry commit hashes rather than version numbers. The backend now flags the head commit explicitly, and the history list renders the ribbon and non-clickable state for that entry the same way database-backed articles always have.",
+	"diffStats": {
+		"filesChanged": 15,
+		"insertions": 564,
+		"deletions": 132
+	},
+	"plans": [
+		{
+			"slug": "vectorized-growing-rose-4f172e57",
+			"title": "Fix version-history restore + change diff semantics",
+			"addedAt": "2026-06-08T10:47:42.998Z",
+			"updatedAt": "2026-06-08T11:19:18.632Z"
+		}
+	],
+	"transcripts": [
+		"65ab57a8-3942-4118-92a7-be3978135a3d"
+	]
+}

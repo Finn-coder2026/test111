@@ -1,0 +1,175 @@
+{
+	"version": 1,
+	"commitHash": "455dcbda6d063da5fa05a841626c4eda5394b493",
+	"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+	"commitDate": "2026-05-22T06:53:51.000Z",
+	"planSlug": "plan-personal-memory-bank-jolly-breeze-455dcbda",
+	"originalSlug": "plan-personal-memory-bank-jolly-breeze",
+	"summary": "The developer conducted a comprehensive code review of the vault sync backend implementation, identified 50+ real issues across security, concurrency, and data integrity, and then fixed three high-impact items: (1) added JM_VAULT_SYNC_ENABLED short-circuit to PersonalDbMigrationGuardedProvider to eliminate Redis overhead for non-sync deployments, (2) extracted duplicated GitHub API headers into a shared utility module, and (3) added two missing test cases for mirror token-scrub ordering and webhook error swallowing.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "架构总览 — 数据流向、物理布局、不变量",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Sync Round 流程 — acquireSyncLock、mintCredentials、ensureGitTree、首次迁移、auto-reconcile、pullRebase、解析 repo 映射、ensureBootstrap、stageAll+commit+push、notifyPush、releaseSyncLock",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.1",
+			"description": "ensureGitTree 与 first-bind",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.2",
+			"description": "失败分类 — SyncErrorCode 联合类型驱动 UI 表现",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.3",
+			"description": "重试策略 — Step-level retry、Re-mint 幂等守门、Vault_locked 专属 backoff",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.4",
+			"description": "锁等待 UI 反馈 — SyncEngineOpts.onLockedWait 回调",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Backend 契约 — 5 个 Endpoints、db→git 首次迁移、Personal Space 锁、4 个 Aggregate file client-side merge",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.1",
+			"description": "Endpoints — /credentials、/notify-push、/legacy-content、/complete-migration、/ai-merge",
+			"status": "in_progress",
+			"note": "The diff adds lockOwnerToken field to /notify-push and /complete-migration request validation (WebhookRouter.test.ts shows 400 invalid_request handling), and /credentials response now includes lockOwnerToken. However, the actual endpoint implementations in MemoryBankSyncRouter.ts are not shown in the diff — only test coverage. The conversation clarifies that lockOwnerToken is a 32-char hex session-binding capability that must be passed from /credentials through to /notify-push to prevent lock hijacking; this is a security-critical contract change that requires plugin-side updates (documented in conversation but not in this backend diff)."
+		},
+		{
+			"id": "3.2",
+			"description": "db→git 首次迁移 — 6 步流程、Idempotent 设计",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.3",
+			"description": "Personal Space 锁（vault_locked）— 423 status、TTL 兜底",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.4",
+			"description": "4 个 Aggregate file client-side merge — manifest/index/branches/catalog 的 Tier 1.5 自动合并",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "模块 map — 24 个新文件的职责分配",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "Hook 集成 — QueueWorker.runWorker finally 后调 maybeRunSync",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "锁顺序与死锁分析 — worker.lock → orphan-write.lock → sync.lock 获取顺序",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "UI 状态机 & Settings — 5 state 状态栏、Settings UI、关键命令",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.1",
+			"description": "状态栏 — synced/syncing/conflicts/offline 5 state + failed/failedCode modifier",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.2",
+			"description": "Settings UI — Sync Now 按钮、Auto-sync 开关、Include transcripts 开关",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.3",
+			"description": "关键命令 — jollimemory.syncNow、viewSyncConflicts、signOutSync",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8",
+			"description": "测试策略 — Unit (vitest) 与 Acceptance (真 git, mocked backend) 19 个场景",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.1",
+			"description": "Unit tests — RepoIdentity/SyncStateStore/SyncLock/BackendClient/GitAskpass/GitVaultClient/ConflictResolver/AggregateMerge/LocalAiMergeProvider/VaultBootstrap/RepoMapping/CommitMessage/SyncEngine/AllowList/VsCodeConflictUi/StatusOrchestrator/StatusBarManager",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.2",
+			"description": "Acceptance tests — 19 个场景覆盖 first opt-in、多设备、AI merge、offline→reconnect、db→git first-bind、aggregate merge、vault_locked、网络错误、auto-reconcile、transcripts toggle",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "9",
+			"description": "风险与缓解 — git 不在 PATH、双 sync 撕扯、并发 sync、WSL GnuTLS、rebase 中断、大型 vault 超时",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "review-fix-1",
+			"description": "Code review finding #3: Extract shared GitHub API headers into JolliVaultGitHubApi.ts utility",
+			"status": "completed",
+			"note": "Created new JolliVaultGitHubApi.ts exporting GITHUB_API_BASE and githubHeaders(token) helper. Replaced 4 inline header definitions in JolliVaultProvisioningService.ts and removed duplicate private githubHeaders from VaultWriteFlusher.ts. Review noted three places had identical headers; investigation confirmed only 2 actual duplicates (JolliVaultTokenUtil uses JWT path with different headers, correctly excluded). Decision to centralize was driven by maintenance risk — future API version bumps now happen in one place."
+		},
+		{
+			"id": "review-fix-2",
+			"description": "Code review finding #33: Add test for refreshMirror token-scrub ordering (set-url before fetch)",
+			"status": "completed",
+			"note": "Added JolliVaultGitMirror.test.ts test case verifying remote set-url runs BEFORE fetch, and that the new URL contains no @ character (universal marker for embedded credentials). Review flagged that older code paths persisted token-embedded URLs into .git/config; this test prevents regression where fetch would use stale on-disk token instead of fresh minted one. Test uses call-order inspection and URL shape assertion rather than exact token matching for durability."
+		},
+		{
+			"id": "review-fix-3",
+			"description": "Code review finding #9: Add tests for WebhookRouter /github-vault background refreshMirror error swallowing",
+			"status": "completed",
+			"note": "Added two WebhookRouter.test.ts test cases: (1) 'swallows background refreshMirror failures and still returns 200' — verifies webhook ACKs with 200 even when refreshMirror rejects, and uses setImmediate to drain microtask queue so .catch handler runs before test exits; (2) 'skips refreshMirror entirely for non-push events' — ensures ping webhooks don't trigger mirror refresh. Review noted background refresh is fire-and-forget by design (GitHub shouldn't redeliver on transient git/network failure), so tests confirm both the 200 ACK and that rejection doesn't escape as unhandled promise."
+		},
+		{
+			"id": "review-fix-4",
+			"description": "Code review finding #31: Add JM_VAULT_SYNC_ENABLED short-circuit to PersonalDbMigrationGuardedProvider",
+			"status": "completed",
+			"note": "Modified SpaceContentProviderFactory.ts to gate PersonalDbMigrationGuardedProvider behind JM_VAULT_SYNC_ENABLED flag. When flag is false (default), personal spaces use DbSpaceContentProvider with zero Redis overhead. Rationale: guard prevents silent data loss during db→git migration (plugin holds lock while pulling legacy content), but only needed when sync is enabled; when disabled, /credentials returns 503 so plugin never acquires lock, making guard pure overhead. Added test case verifying personal space + flag=false → DbSpaceContentProvider. This optimization eliminates 100% of users paying for 0.1% scenario cost."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 34333,
+		"outputTokens": 2648,
+		"apiLatencyMs": 27249,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

@@ -1,0 +1,93 @@
+{
+	"version": 3,
+	"commitHash": "e79a8c720256fd02b07af3091e01e620a16a2490",
+	"commitMessage": "Part of JOLLI-1437: Fix title-strip regex and replace JolliMemoryIcon with SpaceIcon in switcher",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-09T10:13:23.000Z",
+	"branch": "JOLLI-1437-bug-title-before",
+	"generatedAt": "2026-05-09T11:48:50.762Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"transcriptEntries": 11,
+	"conversationTurns": 5,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 6131,
+		"outputTokens": 426,
+		"apiLatencyMs": 13456,
+		"stopReason": "end_turn"
+	},
+	"stats": {
+		"filesChanged": 1,
+		"insertions": 11,
+		"deletions": 8
+	},
+	"topics": [
+		{
+			"title": "Fix outdated code comment describing deleted fallback behavior",
+			"trigger": "A code comment in the migration function still described a removed fallback mechanism (synthesizing a placeholder title from the commit hash and doc ID) that no longer existed in the implementation. The comment had survived a `git reset --hard` that wiped a previous fix attempt, leaving the documentation out of sync with the actual behavior.",
+			"response": "Updated the docblock of `stripCommitTitlePrefixes` in `backend/src/dao/migrations/2026-04-29-0000-jm-default-repo-folder.ts`:\n- Replaced the \"prefix only\" case description: removed the `<sha> #<docId>` substitution explanation and documented the actual behavior — the WHERE clause guard excludes empty-body rows from the UPDATE, leaving the original title intact.\n- Updated the idempotency paragraph to remove the reference to the deleted fallback path and accurately describe the two real skip conditions (stripped titles no longer match the regex; prefix-only rows are excluded by the empty-body guard).",
+			"decisions": "- **Preserve original title over synthesizing a placeholder**: The WHERE guard approach was chosen because synthesizing a `<sha> #<docId>` placeholder would destroy information the operator cannot reconstruct — the original date/ticket/author prefix is the only metadata available for that commit doc.\n- **Document the guard, not the outcome**: The comment explicitly names the WHERE clause length check as the mechanism, so future readers understand *why* prefix-only rows are untouched rather than assuming it's an oversight.",
+			"filesAffected": [
+				"backend/src/dao/migrations/2026-04-29-0000-jm-default-repo-folder.ts"
+			],
+			"category": "docs",
+			"importance": "minor"
+		}
+	],
+	"ticketId": "JOLLI-1437",
+	"diffStats": {
+		"filesChanged": 5,
+		"insertions": 189,
+		"deletions": 111
+	},
+	"children": [
+		{
+			"version": 3,
+			"commitHash": "e21e003deed670b9102d8e30570a15ef7282fbbe",
+			"commitMessage": "Part of JOLLI-1437: Fix title-strip regex and replace JolliMemoryIcon with SpaceIcon in switcher",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-09T10:13:23.000Z",
+			"branch": "JOLLI-1437-bug-title-before",
+			"generatedAt": "2026-05-09T11:40:40.157Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"transcriptEntries": 37,
+			"conversationTurns": 19,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 18642,
+				"outputTokens": 391,
+				"apiLatencyMs": 10606,
+				"stopReason": "end_turn"
+			},
+			"stats": {
+				"filesChanged": 2,
+				"insertions": 1,
+				"deletions": 61
+			},
+			"topics": [
+				{
+					"title": "Unify space icon across switcher and collapsed sidebar header",
+					"trigger": "After replacing the generic stacked-cards icon with a per-space colored initial in the space switcher dropdown, a code review revealed that the same space still showed the old stacked-cards icon in the collapsed sidebar header — two different visuals for the same space depending on UI state.",
+					"response": "- Removed the `isJolliMemory` conditional in `renderSpaceLabel()` in `Spaces.tsx`, replacing the branching logic with a single `SpaceIcon` call for all space types\n- Deleted `JolliMemoryIcon.tsx` and its parent `icons/` directory entirely, as the component had no remaining callers after the change\n- Removed the now-unused `JolliMemoryIcon` import from `Spaces.tsx`",
+					"decisions": "- **Remove the conditional entirely rather than keep it**: The stacked-cards icon served as a category marker (\"this is a JM space\"), but the switcher already uses the colored initial for the same space — keeping two visuals for one space in different UI states creates confusing inconsistency with no UX benefit.\n- **Delete the icon component rather than leave it unused**: The component had zero remaining callers after the fix; retaining dead code adds maintenance surface with no upside, and the project convention (per CLAUDE.md) is to remove unused components.",
+					"filesAffected": [
+						"frontend/src/ui/Spaces.tsx",
+						"frontend/src/components/icons/JolliMemoryIcon.tsx"
+					],
+					"category": "ux",
+					"importance": "major"
+				}
+			],
+			"ticketId": "JOLLI-1437",
+			"diffStats": {
+				"filesChanged": 5,
+				"insertions": 178,
+				"deletions": 103
+			}
+		}
+	],
+	"jolliDocUrl": "https://jolli.ai/very/articles?doc=2306",
+	"jolliDocId": 2306
+}

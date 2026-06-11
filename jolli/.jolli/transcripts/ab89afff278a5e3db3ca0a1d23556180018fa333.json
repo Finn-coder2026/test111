@@ -1,0 +1,68 @@
+{
+	"sessions": [
+		{
+			"sessionId": "687937c9-390b-460a-a14b-dc1e9dceb76c",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/687937c9-390b-460a-a14b-dc1e9dceb76c.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "1 web 上显示的 Your Memory Bank is syncing 不对，web自己获取锁 应该不显示这个，只有client/cli/plugin 获取锁才显示这个",
+					"timestamp": "2026-05-21T02:47:03.786Z"
+				},
+				{
+					"role": "assistant",
+					"content": "Now let me look at the second question about `.jolli` directory showing in personal space list.\n\n我看了代码，但需要先确认下你看到的现象，因为我的代码追踪结果显示这两个问题在当前代码里都应该已经被阻止了：\n\n## 问题 1：web 自己持锁不应该显示 syncing 横幅\n\n代码层面看 **已经做了 owner 区分**：\n\n- [VaultSyncLockStore.ts:160-169](backend/src/services/space-content/VaultSyncLockStore.ts#L160-L169) `getCurrentVaultLockOwner` 区分 `\"web\"` 和 `\"plugin\"`\n- [SpaceRouter.ts:855-856](backend/src/router/SpaceRouter.ts#L855-L856) 端点返回 `lockedByPlugin: owner === \"plugin\"` — web 持锁时返回 `false`\n- [ArticleDraft.tsx:194-196](frontend/src/ui/ArticleDraft.tsx#L194-L196) 只有收到 423 (`VAULT_LOCKED`) 才会调 `markLocked()`；而 [VaultWriteAwareContentProvider.ts:213-215](backend/src/services/space-content/VaultWriteAwareContentProvider.ts#L213-L215) 中 web 的 `acquireOrExtendVaultLock(slug, \"web\", ...)` 在已有 `\"web\"` 锁时是 **extend**（同 owner），只有 plugin 持锁才会失败抛 423\n\n请确认一下：\n1. 你看到的是 web 自己刚保存编辑就出现横幅？还是先有 plugin 同步过、之后 web 在编辑时残留显示？\n2. 在出现横幅那一刻，可以直接调一下 `GET /spaces/:id/vault-lock-status` 看返回 `lockedByPlugin` 是 true 还是 false 吗？  \n   - 如果是 `true` → 后端有问题（owner 写成了 plugin 字符串），我去查 cache key 实际值\n   - 如果是 `false` → 前端 `markLocked()` 残留没被清掉（因为 `markLocked` 立即置 true，要等 30s 轮询才有机会刷新回 false）—— 这是个真实 bug，应该让保存成功路径也清掉 `lockedByPlugin`\n\n## 问题 2：`.jolli` 隐藏目录出现在 personal space 列表\n\n代码层面看 **应该也被过滤掉**：\n\n- [VaultMirrorContentSource.ts:262-264](backend/src/services/space-content/VaultMirrorContentSource.ts#L262-L264) `readMirrorMarkdownFiles` 只保留 `.md`/`.mdx`\n- [GitSpaceIndexer.ts:279-281](backend/src/services/GitSpaceIndexer.ts#L279-L281) `isIndexableMarkdownPath` 同样只允许 `.md`/`.mdx`\n- 文件夹集合 ([GitSpaceIndexer.ts:197-203](backend/src/services/GitSpaceIndexer.ts#L197-L203)) 只从已过滤的 md 文件路径推导\n\n`.jolli/` 下设计上只有 JSON（manifest/index/branches/catalog/summaries/*.json），按这个过滤逻辑根本不应该出现在 tree 里。\n\n请确认下：\n1. 你的 vault 仓库 `.jolli/` 下面是不是有 `.md` 文件混进来了？（plugin/CLI 误写？）可以 `git ls-tree -r HEAD -- .jolli | grep -E '\\.mdx?$'` 看一下\n2. 还是说你看到的根本不是 article tree，而是某个别的列表（比如 GitHub repo viewer、site content selector 之类）？\n\n如果 `.jolli/` 下确实有 `.md` 文件，我倾向直接在 `isIndexableMarkdownPath` 加一条硬性排除 `.jolli/**`（vault 专属的元数据目录，不应该作为可编辑内容暴露），而不是依赖 backing.exclude 配置。等你确认现象后我去改。",
+					"timestamp": "2026-05-21T02:50:05.976Z"
+				}
+			]
+		},
+		{
+			"sessionId": "2c11e64f-27aa-482e-9e7c-9752f6d6d6c2",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/2c11e64f-27aa-482e-9e7c-9752f6d6d6c2.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "memory bank ->tree 这个界面上为什么会出现personal-space-3c6hrzg",
+					"timestamp": "2026-05-21T03:00:16.964Z"
+				},
+				{
+					"role": "assistant",
+					"content": "是的,不一定要有 README。这个 README 是 **GitHub 自动生成的**,不是我们业务上需要的。\n\n## 原因\n\n在 [JolliVaultProvisioningService.ts:157](backend/src/services/JolliVaultProvisioningService.ts#L157) 创建 vault repo 时传了 `auto_init: true`:\n\n```ts\nbody: JSON.stringify({\n    name: repoName,\n    private: true,\n    auto_init: true,   // ← GitHub 因此会自动生成 README.md\n    ...\n})\n```\n\nGitHub 在 `auto_init: true` 时会自动在 `main` 分支提交一个 README.md(内容就是 repo description),所以你在 Memory Bank → Tree 里看到的 `personal-space-3c6hrzg`(这是 personal space 的 slug,即 vault repo 名)下挂着一个 README 文件。\n\n而 Tree 视图来自 [VaultMirrorContentSource](backend/src/services/space-content/VaultMirrorContentSource.ts),它直接 `git ls-tree` 这个 mirror 的内容,所以 README 就被展示出来了。\n\n## 为什么需要 / 不需要\n\n- **需要 auto_init 的原因**:GitHub 创建 empty repo 时没有 default branch,后续 `git fetch` / clone mirror 会失败。我们需要一个 initial commit 把 `main` 分支立起来,plugin 第一次 push 才有 base。\n- **不需要 README 本身**:README.md 只是 auto_init 顺带产生的\"开门砖\"。完全可以替换成更隐蔽的占位文件(比如一个空 `.jolli/manifest.json`),或者改成不用 `auto_init`、由 backend 自己 push 一个初始 commit。\n\n## 可选改法(如果你想让 Tree 干净)\n\n1. **过滤显示**:在前端 Tree 渲染时,如果是 personal vault space 且 backing 还没真正写入内容,隐藏 GitHub 默认 README。\n2. **换种 bootstrap**:provisioning 时设 `auto_init: false`,然后 backend 立即用 mirror push 一个 `.jolli/manifest.json` 之类的 seed commit。这样 Tree 里就只会出现我们自己定义的文件。\n\n要我按哪种方式改?",
+					"timestamp": "2026-05-21T03:05:02.781Z"
+				},
+				{
+					"role": "human",
+					"content": "personal space 先隐藏.jolli 目录吧",
+					"timestamp": "2026-05-21T03:07:41.033Z"
+				},
+				{
+					"role": "assistant",
+					"content": "OK,我在 vault mirror 的读路径加 `.jolli/` 过滤。因为 `VaultMirrorContentSource` 仅用于 personal vault space,过滤只影响个人空间的 UI,不会影响 plugin 的 sync(plugin 走 mb-sync 接口,不经过这条路径)。\n\n改完了。\n\n**修改位置**: [VaultMirrorContentSource.ts:257](backend/src/services/space-content/VaultMirrorContentSource.ts#L257)\n\n新增 `isHiddenVaultPath()` 帮手并在 `readMirrorMarkdownFiles` 列表阶段过滤。`.jolli` 本身和 `.jolli/**` 下的任何文件都不会进入 Tree / search 结果。\n\n**影响范围**:\n- 仅 `VaultMirrorContentSource`,工厂保证它只服务于 personal vault space,非个人 git 空间走 `GitSpaceContentProvider` 的 DB 路径,完全不受影响。\n- `mb-sync` plugin 接口不经过这条路径,所以 plugin 仍然能正常读写 `.jolli/manifest.json` 等聚合文件。\n- 现有 Redis 缓存键以 commit SHA 版本化,旧缓存最多 600s TTL 后老化掉;若想立刻生效可手动 flush `vault:tree:<slug>:*`。\n\n至于 GitHub auto-init 那个 `README.md`(在 repo 根目录,不在 `.jolli/` 下),仍然会显示。如果也想隐藏,告诉我我再补一条规则(比如:当 repo 只有这一个 README 且内容是 GitHub 默认 stub 时隐藏,或者干脆改 provisioning 不用 auto_init)。",
+					"timestamp": "2026-05-21T03:08:30.291Z"
+				},
+				{
+					"role": "human",
+					"content": "README.md 是否可以在第一push时删除",
+					"timestamp": "2026-05-21T03:14:51.120Z"
+				},
+				{
+					"role": "assistant",
+					"content": "可以,但我建议在 **provisioning 那一步直接删**,不放到 plugin first-push 里。\n\n- **provisioning 删**:`ensureGithubRepoExists` 创建成功(`githubRepoCreated === true`)后,backend 用 GitHub Contents API(`DELETE /repos/:org/:repo/contents/README.md`)删掉这个 auto-init 产物,然后 plugin first-push 看到的就是干净的 repo,基于一个只有\"Initial commit + delete README\"的 base 推送即可。优点是 plugin 不用关心这个细节,server-side 完成一次即可,后续多设备 first-push 也不重复处理。\n- **plugin first-push 删**:需要每个新设备的 plugin 都知道这个约定;另外 plugin 的 push 是 fast-forward 类型,要让删除生效得把 README 也加入提交,语义上 \"first push 顺便清理 GitHub 的初始化垃圾\" 比较奇怪。\n\n要我按 provisioning 路径改吗?另外要不要顺手把 `description` 改成更通用的(目前是 \"Personal Memory Bank vault — managed by Jolli.\"),或者保持不变?",
+					"timestamp": "2026-05-21T03:15:08.968Z"
+				},
+				{
+					"role": "human",
+					"content": "好的",
+					"timestamp": "2026-05-21T03:16:00.192Z"
+				},
+				{
+					"role": "assistant",
+					"content": "改完了。\n\n**修改**: [JolliVaultProvisioningService.ts](backend/src/services/JolliVaultProvisioningService.ts)\n- `ensurePersonalRepoForUser` 在 `githubRepoCreated === true` 时调用新增的 `deleteAutoInitReadme`。\n- `deleteAutoInitReadme` 用 GitHub Contents API:GET 拿 SHA → DELETE。对 404 / 409 都视为已清理(并发 provisioning 或被人改过),保持幂等。失败抛 `VaultGithubApiError`,跟现有错误模型一致。\n\n**注意点**:\n- 只在 `githubRepoCreated === true` 这条路径走,既有 repo 不动 — 避免误删用户后来自己写的 README。\n- delete 提交 message 是 `chore: remove auto-init README`,会作为 main 上的第二个 commit;plugin first-push 基于这个 HEAD 推送即可。\n- 现有 test `JolliVaultProvisioningService.test.ts` 会需要更新 mock,加一组 README lookup/delete 的 fetch 响应。要我顺手补吗?",
+					"timestamp": "2026-05-21T03:16:43.079Z"
+				}
+			]
+		}
+	]
+}

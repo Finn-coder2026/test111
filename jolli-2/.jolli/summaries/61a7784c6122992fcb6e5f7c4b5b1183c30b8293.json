@@ -1,0 +1,146 @@
+{
+	"version": 5,
+	"commitHash": "61a7784c6122992fcb6e5f7c4b5b1183c30b8293",
+	"commitMessage": "Part of JOLLI-1597: Optimize git-backing read path with bulk queries and offset paging",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-03T11:22:23.000Z",
+	"branch": "wt/JOLLI-1597",
+	"generatedAt": "2026-06-03T11:24:15.092Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 36,
+	"conversationTurns": 18,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 103618,
+		"outputTokens": 4571,
+		"apiLatencyMs": 110651,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"stats": {
+		"filesChanged": 65,
+		"insertions": 2038,
+		"deletions": 2483
+	},
+	"topics": [
+		{
+			"title": "Git-backed read path optimized with bulk blob reads and metadata-only loading",
+			"trigger": "Opening a document tree, reading a single article, searching, or creating content in a git-backed space was slow because every operation loaded the entire repository into memory — reading every file's content even when only the folder structure was needed.",
+			"response": "- `GitBackingWriteAwareContentProvider` was split into two loading paths: a metadata-only path (using a single `git ls-tree` call) now serves tree listing, single-document reads, creates, and deletes, while the full content-loading path is reserved for search and site generation. The `loadRowsForDocumentRead` method was renamed `loadRowMetadata` to reflect this intent.\n- `readMirrorEditableFiles` in the same provider was rewritten to use a new `readBackingBlobs` function in `GitBackingMirror.ts`, which issues a single `git cat-file --batch` process for the entire editable file set rather than spawning one `git show` subprocess per file. The batch reader processes files in chunks of 200 with a 256 MB buffer to keep memory bounded on large repositories.\n- The O(n²) parent-lookup in `rowToDoc` was replaced with a pre-built `path → id` map (`buildIdByPath`), and `buildGitSpaceDocRows` in `GitSpaceIndexer.ts` gained a `deriveTitleFromContent` option so git-backed spaces skip parsing every markdown body for a title that was immediately overwritten with the filename anyway.",
+			"decisions": "- **Metadata vs. content split**: The most impactful operations (tree open, single-doc read, create, delete) never needed file content at all — only the tree shape. Keeping a separate content-loading path for the operations that genuinely need it (search, site generation) avoids the all-or-nothing cost without changing any external behavior. The alternative of caching the full tree by commit SHA was considered but deferred due to invalidation complexity.\n- **Batch blob reading with chunking**: A single `git cat-file --batch` process eliminates the unbounded fork-per-file pattern, but naively buffering the entire repository's markdown output in one process risks exceeding memory limits on large repos. Chunking at 200 files per call with a generous per-call buffer keeps the subprocess count low (from N to ⌈N/200⌉) while bounding peak memory use.\n- **Opt-in title derivation**: Git-backed spaces always relabeled tree nodes with the raw filename, making the full markdown parse in `buildGitSpaceDocRows` pure waste. Adding a flag rather than a separate builder function kept the change minimal and preserved the Personal Vault's existing title-from-content behavior without forking the shared indexer logic.",
+			"todo": "- SHA-based caching of the row list (invalidated when the work-branch tip changes) was identified as a further optimization but deferred due to invalidation risk.\n- The publish scan (#4 from the performance audit) was deliberately left unchanged: event-driven publish after a successful commit requires threading a scheduler into the worker, and a naive local-flag prefilter risks missing publishes. Deferred for a dedicated follow-up.",
+			"filesAffected": [
+				"backend/src/services/space-content/GitBackingWriteAwareContentProvider.ts",
+				"backend/src/util/GitBackingMirror.ts",
+				"backend/src/services/GitSpaceIndexer.ts",
+				"backend/src/services/space-content/SpaceContentProviderFactory.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		},
+		{
+			"title": "Keyed job queue deduplication prevents scan-driven entry pile-up",
+			"trigger": "The commit and publish scan jobs ran on a cron schedule and unconditionally inserted a new queue entry every time they fired, even when an identical entry was already waiting. Under slow workers or rate-limiting, the same document or space could accumulate many redundant queued entries, bloating the database and causing repeated no-op processing.",
+			"response": "- `KeyedJobQueueDao` gained a `findQueuedEntry` method that looks up the oldest existing entry in `queued` status (not `active`) for a given queue type, queue ID, and job name. The DAO interface, implementation, and mock helper were all updated.\n- `KeyedJobQueueService.enqueueKeyedJobRequest` gained an opt-in `coalescePending` flag. When set, it checks for an existing queued entry before inserting and returns the existing one if found, skipping the insert entirely. The flag is deliberately opt-in to avoid silently dropping distinct work items in queues like the changeset merge lane where each enqueue carries unique parameters.\n- All four git-backing enqueue call sites (commit scan, publish scan, and two force-sync paths in the space router) were updated to pass `coalescePending: true`.",
+			"decisions": "- **Queued-only coalescing, not active**: Coalescing onto an `active` (already running) entry would risk a follow-up edit being silently absorbed into a job that has already read its inputs and won't see the new change. Limiting coalescing to `queued` entries preserves the invariant of at most one active and one queued entry per lane, eliminating duplicate bloat without losing any work.\n- **Opt-in flag rather than universal behavior**: The merge queue and similar lanes enqueue distinct units of work with per-request parameters — blanket deduplication would silently drop requests there. Making coalescing opt-in keeps the queue generic and lets each caller declare its own semantics explicitly.",
+			"filesAffected": [
+				"backend/src/dao/KeyedJobQueueDao.ts",
+				"backend/src/services/KeyedJobQueueService.ts",
+				"backend/src/jobs/GitBackingCommitScanJobs.ts",
+				"backend/src/router/SpaceRouter.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		},
+		{
+			"title": "Commit scan query pushed into the database to eliminate per-space round-trips",
+			"trigger": "The git-backing commit scan ran every minute and issued one database query per space to list all documents, then filtered the results in application code. In tenants with many git-backed spaces this produced significant database read amplification on every scan cycle.",
+			"response": "`DocDao` gained a `listIdleGitBackedDocs` method that expresses the full filter — git source type, non-folder, updated before the idle cutoff, across all supplied space IDs — as a single indexed SQL query using a JSONB containment operator. Soft-deleted rows are intentionally included so the commit worker can issue the corresponding file removal. `GitBackingCommitScanJobs` was updated to call this method once with all ready space IDs rather than looping over spaces with individual queries. `UserScopedDocDao` received the required interface stub that throws, consistent with its pattern of rejecting cross-space bulk operations.",
+			"decisions": "Pushing the filter into SQL rather than adding a DAO-level query-builder abstraction was chosen for directness: the JSONB containment operator (`@>`) is indexable in PostgreSQL and expresses the `source.type = 'git'` condition precisely, matching what the application-level filter was doing. A separate indexed column for source type was considered but would require a migration and schema change for a filter that is already expressible against the existing JSONB column.",
+			"filesAffected": [
+				"backend/src/dao/DocDao.ts",
+				"backend/src/jobs/GitBackingCommitScanJobs.ts",
+				"backend/src/dao/UserScopedDocDao.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		},
+		{
+			"title": "Grouped sources endpoint skips irrelevant data when filtering by app type",
+			"trigger": "The Storage settings page requested only git-backing sources, but the underlying endpoint loaded all installations, integrations, sources, and space bindings regardless of the filter, then discarded the public-GitHub and static-file groups at the very end. It also queried space bindings one source at a time in parallel.",
+			"response": "- `buildGitHubSourceGroups` in `SourceRouter.ts` now accepts an optional app-kind filter and skips installations belonging to other app types before probing live GitHub status, avoiding unnecessary GitHub API calls for installations whose results would be discarded.\n- `buildGroupedSourcesResponse` skips constructing the public-GitHub and static-file groups entirely when the caller requests only git-backing sources.\n- `buildSourceSpaceMap` was rewritten to use a new `SourceDao.listSpacesForSources` bulk method that resolves all source-to-space bindings in a single `IN` query grouped by source ID, replacing the previous per-source fan-out.",
+			"decisions": "- **Early filter before GitHub API calls**: The previous design built all groups and filtered at the response layer, meaning GitHub API quota was spent on installations that would never appear in the response. Moving the filter before the live-status probe avoids this cost entirely for the common Storage-page case.\n- **Bulk binding query**: The per-source `Promise.all` pattern issued O(sources) database round-trips. A single `sourceId IN (...)` query with application-side grouping reduces this to one round-trip regardless of how many sources exist, with no change to the response shape.",
+			"filesAffected": [
+				"backend/src/router/SourceRouter.ts",
+				"backend/src/dao/SourceDao.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		},
+		{
+			"title": "Git history deep pagination replaced with single offset-based query",
+			"trigger": "Viewing later pages of a document's git history required the server to replay the entire history walk once per preceding page — fetching page 5 meant running the underlying git command five times, making deep pagination linearly more expensive with page number.",
+			"response": "`DocHistoryRouter.ts` was updated to compute the offset as `(page - 1) × pageSize` and pass it directly to `listCommits` as a `skip` parameter rather than looping through prior pages. Both `listBackingCommits` in `GitBackingMirror.ts` and `listMirrorCommits` in `JolliVaultGitMirror.ts` were updated to accept and forward an optional `skip` value, which maps to git's native `--skip` flag. The reader interface was updated to include the new parameter.",
+			"decisions": "Using git's built-in `--skip` flag rather than cursor-based pagination was chosen for backward compatibility with the existing page-number API surface. A cursor approach (passing the last-seen commit SHA as a `before` parameter) would be more efficient for very deep history but would require a frontend change to adopt. The `--skip` approach delivers the single-subprocess benefit with no client-side changes, at the cost of git still walking the skipped commits internally — acceptable for the typical page depths seen in practice.",
+			"filesAffected": [
+				"backend/src/router/DocHistoryRouter.ts",
+				"backend/src/util/GitBackingMirror.ts",
+				"backend/src/util/JolliVaultGitMirror.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		},
+		{
+			"title": "Test suite aligned to intentional removal of server-side content validation",
+			"trigger": "A prior commit on this branch deliberately removed the server-side brain and article validation feature from the save path, but left all the associated tests behind. This caused widespread compile errors and runtime test failures across both the frontend and backend suites.",
+			"response": "- Frontend test files (`useArticleAutoSave.test.ts`, `ArticleEditorPane.test.tsx`, `ArticleEditorStore.test.ts`, `ArticleDraft.test.tsx`, `SaveAdapter.test.ts`, `BrainPanel.test.tsx`) had validation-only test cases and setup removed. The removals were confirmed against the production code to ensure no surviving test was weakened — the feature was fully absent from the store, hook, save adapter, and rendering layer.\n- Backend orphan test files for the deleted `MdxValidation` and `DocContentValidator` modules were deleted. Tests referencing the retired `GitSpaceContentProvider` class and `gitSpaceDocDao` database property were updated to reflect the current provider routing and database shape.\n- DAO mock helpers (`DocDao.mock.ts`, `SourceDao.mock.ts`, `KeyedJobQueueDao.mock.ts`) and inline test mocks across job, router, and service tests were updated to include newly required interface methods (`listIdleGitBackedDocs`, `listSpacesForSources`, `findQueuedEntry`, `mergeMetadata`) so the TypeScript compiler accepted them as valid implementations.",
+			"decisions": "- **Delete tests, not restore the feature**: The validation removal was confirmed as intentional by examining the coordinated deletions across the store, hook, save adapter, and rendering layer in the same commit. Restoring the feature to make the tests pass would have reversed a deliberate product decision; deleting the orphaned tests was the correct alignment.\n- **Opt-in coalescing over universal dedup in mocks**: Several inline test mocks for the keyed job queue needed the new `findQueuedEntry` method, but the method name went through a rename mid-session (`findPendingEntry` → `findQueuedEntry`) while both the AI and the developer were editing the same files concurrently. The final resolution required a fresh compiler run to establish ground truth rather than relying on IDE diagnostics, which were showing stale cached errors.",
+			"filesAffected": [
+				"backend/src/services/DocContentValidator.test.ts",
+				"backend/src/util/MdxValidation.test.ts",
+				"backend/src/dao/DocDao.mock.ts",
+				"backend/src/dao/SourceDao.mock.ts",
+				"backend/src/dao/KeyedJobQueueDao.mock.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		},
+		{
+			"title": "Coverage added for all new performance optimization code paths",
+			"trigger": "The new bulk blob reader, idle-doc query, queued-entry lookup, offset pagination, and queue coalescing logic had no direct unit tests, leaving the coverage threshold at risk and the new paths unverified in isolation.",
+			"response": "- `GitBackingMirror.test.ts` gained tests for `readBackingBlobs` covering multi-blob reads, missing-blob skipping, embedded-newline preservation, chunking across the 200-file boundary, and empty input. Tests for `listBackingCommits` with a `skip` offset were also added, including validation that negative values are rejected.\n- `JolliVaultGitMirror.test.ts` received parallel `--skip` tests for `listMirrorCommits` covering offset paging, zero-skip omission, and negative-value rejection.\n- `KeyedJobQueueDao.test.ts` and `KeyedJobQueueService.test.ts` received tests for `findQueuedEntry` (asserting `queued`-only status filtering and transaction forwarding) and for the `coalescePending` service branch (hit, miss, and flag-absent cases).\n- `DocDao.test.ts` and `SourceDao.test.ts` received tests for `listIdleGitBackedDocs` (SQL filter assertions, empty-input short-circuit) and `listSpacesForSources` (single-query grouping, empty-input short-circuit).",
+			"decisions": "All new tests were written to verify behavior at the boundary of the new code rather than re-testing the underlying git or database libraries. For the batch blob reader, a byte-accurate stdin simulator was used so the offset-walk parser is exercised against real binary output rather than mocked return values — this catches off-by-one errors in the length-prefixed record parsing that a simple mock would miss.",
+			"filesAffected": [
+				"backend/src/util/GitBackingMirror.test.ts",
+				"backend/src/util/JolliVaultGitMirror.test.ts",
+				"backend/src/dao/KeyedJobQueueDao.test.ts",
+				"backend/src/services/KeyedJobQueueService.test.ts",
+				"backend/src/dao/DocDao.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Branch switched and network proxy configured for git access",
+			"trigger": "The developer needed to switch to a remote branch and pull the latest changes, but git could not reach GitHub because the WSL2 environment's direct network connection was broken — only traffic routed through a local HTTP proxy was reaching the internet.",
+			"response": "The git remote URL was changed from SSH to HTTPS and the global git proxy settings were pointed at the local proxy already in use by other tools. After confirming connectivity, the branch was fetched and fast-forwarded to the latest remote state, then uncommitted work from the previous branch was preserved as a WIP commit before switching.",
+			"decisions": "Switching to HTTPS with a proxy rather than configuring SSH to tunnel through the proxy was chosen for simplicity: HTTPS respects standard HTTP proxy environment variables natively, while SSH tunneling requires additional tooling and per-host configuration. The trade-off is that the proxy setting will cause git to fail if the proxy is later stopped, but that is a recoverable one-line config change.",
+			"filesAffected": [
+				"backend/src/services/space-content/GitBackingWriteAwareContentProvider.ts"
+			],
+			"category": "devops",
+			"importance": "minor"
+		}
+	],
+	"ticketId": "JOLLI-1597",
+	"recap": "Several long-standing performance bottlenecks in the git-backed space read path were addressed in this batch of work. Previously, opening a document tree, reading a single article, or triggering a search caused the server to load every file in the repository into memory — spawning one subprocess per file. The provider now separates metadata-only operations (tree listing, single-document reads, creates, deletes) from content-loading operations (search, site generation), so the common cases pay only for a single directory listing. When content is genuinely needed, a single batch process reads all blobs at once rather than forking once per file, and chunking keeps peak memory bounded on large repositories. A secondary O(n²) cost in building the document tree — scanning the full file list to find each node's parent — was replaced with a pre-built lookup table.\n\nThe commit and publish scan jobs, which ran on a fixed schedule and unconditionally inserted new queue entries on every cycle, were given a coalescing mechanism. Repeat enqueues for the same document or space now fold onto an existing waiting entry rather than stacking duplicates. The coalescing targets only entries that have not yet started, preserving the guarantee that a follow-up edit queued while a job is already running will still be processed. The commit scan's per-space database fan-out was also collapsed into a single filtered query, eliminating the O(spaces) round-trip cost that previously ran every minute.\n\nThe grouped sources endpoint, used by the Storage settings page, previously loaded all source types and all space bindings before filtering down to the one app type the page actually needed. It now skips irrelevant source groups entirely and resolves space bindings in a single bulk query rather than one query per source. Git history pagination was similarly improved: viewing a later page of a document's commit history now issues one git command with a native offset rather than replaying the full history walk once per preceding page.",
+	"diffStats": {
+		"filesChanged": 65,
+		"insertions": 2038,
+		"deletions": 2483
+	},
+	"transcripts": [
+		"93ee5592-cd05-41f2-b47a-04fed60dc868"
+	]
+}

@@ -1,0 +1,43 @@
+{
+	"version": 5,
+	"commitHash": "01de9f4d84d3fe09e2a11dea3d5aa5d4bda36515",
+	"commitMessage": "Remove eager sync round on StatusOrchestrator.start()",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-26T01:14:05.000Z",
+	"branch": "show-sync-status-in-the-same-UI",
+	"generatedAt": "2026-05-26T01:14:09.066Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 14,
+	"conversationTurns": 7,
+	"llm": {
+		"model": "unknown",
+		"inputTokens": 0,
+		"outputTokens": 0,
+		"apiLatencyMs": 0,
+		"stopReason": "error"
+	},
+	"stats": {
+		"filesChanged": 2,
+		"insertions": 43,
+		"deletions": 31
+	},
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 2,
+		"insertions": 43,
+		"deletions": 31
+	},
+	"plans": [
+		{
+			"slug": "problem-today-jolli-memory-fuzzy-stallman-01de9f4d",
+			"title": "Unify \"Jolli Memory is busy\" UI into the Branch-tab toolbar",
+			"editCount": 9,
+			"addedAt": "2026-05-25T10:14:37.127Z",
+			"updatedAt": "2026-05-26T01:14:08.865Z"
+		}
+	],
+	"transcripts": [
+		"01de9f4d84d3fe09e2a11dea3d5aa5d4bda36515"
+	]
+}

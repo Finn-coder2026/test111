@@ -1,0 +1,119 @@
+{
+	"version": 5,
+	"commitHash": "abbe29e77349d272a83eacfdec43810e34ab11c5",
+	"commitMessage": "Unify personal vault spaces with docs-table git-backed spaces",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-10T15:20:40.000Z",
+	"branch": "keep-personal-space-same-as-git-backed-space",
+	"generatedAt": "2026-06-10T15:22:36.935Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 16,
+	"conversationTurns": 8,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 73940,
+		"outputTokens": 2884,
+		"apiLatencyMs": 73684,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 21,
+		"insertions": 1361,
+		"deletions": 676
+	},
+	"topics": [
+		{
+			"title": "Vault personal spaces now use real database document identities",
+			"trigger": "Personal vault spaces were using synthetic, path-derived document IDs that didn't exist in the database, causing history, comments, and cross-space navigation to fail or require special-case workarounds throughout the codebase. The goal was to align vault spaces with git-backed spaces so both use real database rows as their document identity.",
+			"response": "- `VaultDocTreeReconciler.ts` (new file) implements a stateless set-diff reconciler that compares the vault mirror's current file list against alive database rows and converges them in a single transaction: creating rows for new files, soft-retiring rows for deleted files, and — on first run — adopting pre-migration legacy rows in place (preserving their original id and JRN) via a two-tier path/slug matching strategy. A Redis HEAD marker provides a cheap no-op check on the read path, and a `setnxpx` in-flight guard prevents concurrent reconcile races.\n- `VaultWriteAwareContentProvider.ts` was overhauled to use real docs-table identities throughout: `getTreeContent` and `search` lazily trigger reconciliation then swap mirror-synthesized ids for real row ids; `readDocument`/`updateDoc`/`deleteDoc` resolve the docs row first and derive the git path from it; `createDoc` persists a real identity row immediately after enqueuing the write, replacing the old `synthesizeDoc` helper. Row retirement uses a non-cascading `updateDoc` (not the DAO's soft-delete cascade) to avoid accidentally retiring sibling adopted rows that still reference a legacy folder as their parent.\n- `DocHistoryRouter.ts` was simplified by removing the entire `(jrn, path)` addressing mechanism (~150 lines deleted): `resolveGitSpaceForHistory`, `SYNTHETIC_GIT_SPACE_JRN_RE`, `dispatchGitSpaceHistoryList`, and `resolveVaultReader` are gone. Both `vault-<sha>` and `git-backing-<sha>` detail prefixes now resolve through the same `handleGitSpaceDetailByDocId` handler, and the list endpoint requires `docId` for every space type.",
+			"decisions": "- **Preserve JRN stability, change only the numeric id**: The synthetic `git_<12hex>` JRN that vault documents have always carried is passed through explicitly when creating rows, so only the numeric id moves from synthetic to real. Changing the JRN would have broken every in-flight client holding a reference, caused 404s on running sessions, and severed persistent deep links — all for no user-visible benefit, since JRNs are opaque identifiers.\n- **Non-cascading row retirement everywhere**: The DAO's soft-delete method cascades through `parentId` descendants. Adopted legacy rows intentionally keep their old `parentId` links (the vault tree is synthesized from the mirror, not from row links, so the links are harmless). Using the cascade would soft-delete adopted children whose files are still present in the vault. Both the reconciler and the provider use a plain `updateDoc` with `deletedAt` set instead, making the retirement semantics explicit and safe.\n- **Lazy reconcile on the read path, forced reconcile on write triggers**: Running reconciliation eagerly on every read would be expensive, but a stale rows table would cause identity mismatches. The Redis HEAD marker makes the steady-state read path pay only one cache GET. Forced reconciliation (bypassing the marker) runs after `notify-push` and `complete-migration` so document identities are ready before the next web read without waiting for a user to open the space.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultDocTreeReconciler.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/router/DocHistoryRouter.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts",
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Comments now available in personal vault spaces",
+			"trigger": "The comments panel was explicitly blocked for personal vault spaces with a message saying comments were unavailable for git-backed spaces. With vault documents now owning real database rows, the underlying reason for that block no longer applied.",
+			"response": "Removed the vault-space gate from `CommentsRailPanel.tsx` along with its `useCurrentSpace` and `isPersonalVaultSpace` dependencies. The `notAvailableForGitBacked` content key was deleted from `Comments.content.ts` and the corresponding mock entries removed from tests.",
+			"decisions": "The gate existed solely because vault documents had synthetic ids that the comments API could not resolve. Now that vault documents have real database rows, the comments endpoint resolves them identically to any other space — no behavioral change to the comments system was needed, only the removal of the frontend guard. A secondary benefit is that pre-migration comments anchored to a legacy row's id are automatically restored when that row is adopted by the reconciler.",
+			"filesAffected": [
+				"frontend/src/ui/CommentsRailPanel.tsx",
+				"frontend/src/ui/Comments.content.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Removed synthetic vault document ID heuristic from space navigation",
+			"trigger": "The space-switching logic in the navigation layer contained a heuristic that skipped a database lookup for vault document IDs that fell in a high numeric range, on the assumption those IDs were synthetic and would 404. With vault documents now having real database rows, this heuristic was both unnecessary and potentially harmful.",
+			"response": "Deleted `isLikelySyntheticVaultDocId` and its associated `SYNTHETIC_VAULT_DOC_ID_MIN` threshold from `Spaces.tsx`, along with the vault-specific early-return branch in `checkAndSwitchSpace`. The history panel's vault-specific loading state (shown while waiting for the editor store to hydrate a JRN+path pair) and the `isSyntheticIdSpace` gate on the doc-version prefetch effect were also removed from `HistoryPanel.tsx`.",
+			"decisions": "The heuristic was a probabilistic workaround — it correctly identified synthetic ids ~99% of the time but could misclassify real database ids that happened to fall in the high range. Removing it entirely is safer and simpler now that vault ids are real autoincrement values that the database lookup handles correctly. The history panel simplification follows the same logic: the editor-store dependency for vault JRN+path was only needed because the backend required that pair; with `docId` sufficient for all space types, the panel no longer needs to wait for editor hydration.",
+			"filesAffected": [
+				"frontend/src/ui/Spaces.tsx",
+				"frontend/src/ui/rail/HistoryPanel.tsx"
+			],
+			"category": "refactor",
+			"importance": "minor"
+		},
+		{
+			"title": "One-shot admin endpoint to backfill vault document rows across all spaces",
+			"trigger": "Existing vault spaces that were already migrated before this change had no docs-table rows. A mechanism was needed to converge those spaces without requiring each owner to open their vault first.",
+			"response": "Added `POST /api/dev-tools/vault/reconcile-doc-rows` to `DevToolsRouter.ts`. The endpoint iterates every personal vault space in the current tenant, runs the reconciler with `force: true` on each, and returns per-space results. Failures on individual spaces are caught and logged without aborting the batch.",
+			"decisions": "Reusing the same reconciler entry point as the lazy read path and the push/migration triggers means the backfill is automatically idempotent and exercises the same adoption logic — no separate migration script with its own code path to maintain. Placing it behind the existing dev-tools access gate keeps it out of reach of regular users while remaining callable without a deployment pipeline step.",
+			"filesAffected": [
+				"backend/src/router/DevToolsRouter.ts"
+			],
+			"category": "feature",
+			"importance": "minor"
+		},
+		{
+			"title": "Fixed empty document body returned when reading vault documents by ID",
+			"trigger": "After vault documents gained real database rows with `source.type = \"git\"` and empty `content`, reading a vault document by its row ID returned an empty body. The code path that materializes git-backed document bodies from the mirror was not running for vault spaces.",
+			"response": "Extended the gate in `DocRouter.ts`'s `materializeGitBackedBodyIfNeeded` to also pass through personal vault spaces alongside docs-table git-backing spaces. The function's existing comment noted it was designed to be space-type-agnostic; the vault rows follow the identical \"tree in docs table, body in local git repo\" contract.",
+			"decisions": "This was identified during review as a regression that would have been invisible until vault documents had real rows — the empty-content row shape is identical to git-backing rows, so the same materialization path applies. Adding vault to the gate condition rather than creating a separate vault-specific path keeps the logic consolidated and consistent with how git-backing already works.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fixed lint errors and test fixture gaps introduced by the vault unification work",
+			"trigger": "After the main implementation landed, lint reported several async functions missing await expressions and formatter violations across multiple files. Separately, tests for the read methods of the vault content provider were failing because the test fixtures did not include the new database dependencies the provider now requires.",
+			"response": "- Removed unnecessary `async` modifiers from DAO mock functions in two test files (the implementations are synchronous; `Promise.resolve` is sufficient). In `DocHistoryRouter.ts`, the `createGitSpaceReaderForTarget` function was kept async and given a genuine `await` on the git-backing branch to satisfy the lint rule.\n- Added `docDao` and `sequelize` stubs to the three provider construction sites in the read-methods describe block of `VaultWriteAwareContentProvider.test.ts` that were missing them, matching the shape the provider now requires.",
+			"decisions": "The test fixture gap was a straightforward omission: the read path now calls `listDocs` and `readDocById` unconditionally, so any provider construction without a `docDao` would throw at runtime. The fix passes an empty row store so the identity map is empty and mirror-synthesized ids flow through unchanged — the existing assertions remain valid.",
+			"filesAffected": [
+				"backend/src/router/DocHistoryRouter.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.test.ts",
+				"backend/src/services/space-content/VaultDocTreeReconciler.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		}
+	],
+	"recap": "Personal vault spaces now give every document a real database identity. Previously, vault document IDs were computed on the fly from a hash of the file path and never stored in the database, which meant comments, cross-space navigation, and version history all required special workarounds or were outright disabled for vault users. A new reconciler runs whenever a push lands or a user opens their vault, comparing the vault's git repository against the database and creating, updating, or retiring rows to keep them in sync. Legacy rows created before the vault migration are matched back to their original database entries by path and filename, so document IDs and deep links that existed before the migration are preserved.\n\nWith real database rows in place, the comments panel is now available in personal vault spaces. Version history queries use the same document ID parameter as every other space type, and the backend derives the file path from the database row rather than requiring the frontend to supply it. The space-switching logic that previously skipped database lookups for vault documents — relying on a probabilistic ID range heuristic — was removed entirely. A separate regression was caught during review: reading a vault document by its new row ID was returning an empty body because the code path that fetches content from the git mirror was not running for vault spaces; this was corrected so vault documents load their content the same way git-backed article spaces do.",
+	"diffStats": {
+		"filesChanged": 21,
+		"insertions": 1361,
+		"deletions": 676
+	},
+	"plans": [
+		{
+			"slug": "personal-space-vault-git-gleaming-planet-abbe29e7",
+			"title": "Vault personal space 改用 docs 表真实 docId",
+			"addedAt": "2026-06-10T09:12:42.062Z",
+			"updatedAt": "2026-06-10T15:21:56.236Z"
+		}
+	],
+	"transcripts": [
+		"5ce618b4-6588-4345-af51-76bec60468df"
+	]
+}

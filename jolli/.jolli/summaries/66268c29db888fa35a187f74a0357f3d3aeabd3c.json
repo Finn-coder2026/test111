@@ -1,0 +1,327 @@
+{
+	"version": 5,
+	"commitHash": "66268c29db888fa35a187f74a0357f3d3aeabd3c",
+	"commitMessage": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-08T03:01:07.000Z",
+	"branch": "refactor-github-rate-limiting-subsystem",
+	"generatedAt": "2026-06-08T06:20:15.211Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1597",
+	"transcriptEntries": 63,
+	"conversationTurns": 31,
+	"plans": [
+		{
+			"slug": "JOLLI-1597-github-ratelimit-redesign-9a8d1e80",
+			"title": "GitHub Rate-Limiting Subsystem Refactoring Plan (JOLLI-1597)",
+			"addedAt": "2026-06-07T13:36:12.109Z",
+			"updatedAt": "2026-06-08T03:50:52.778Z",
+			"jolliPlanDocUrl": "https://jolli.ai/very/articles?doc=2444",
+			"jolliPlanDocId": 2444
+		}
+	],
+	"e2eTestGuide": [
+		{
+			"title": "Git-backed space: version history is now visible",
+			"preconditions": "Have a space that is connected to a GitHub repository (git-backed). Make sure you are logged in as a user with editor access to that space.",
+			"steps": [
+				"Open the app and navigate to the git-backed space.",
+				"Open any document inside that space.",
+				"Look for the \"History\" or \"Version history\" panel — this may be in a side panel, toolbar, or right-click menu depending on your app layout.",
+				"Click to open the version history panel.",
+				"Check whether the history panel shows content (commits or versions) rather than a message saying history is unavailable."
+			],
+			"expectedResults": [
+				"The version history panel opens and displays the document's git history (a list of commits or versions).",
+				"There is no message saying \"Version history is not available for git-backed spaces.\"",
+				"The panel behaves the same as it does for a non-git-backed space."
+			]
+		},
+		{
+			"title": "Git-backed space: comments are allowed on editable git-backed spaces",
+			"preconditions": "Have a git-backed space (connected to a GitHub repository) and a separate vault space. Be logged in as a user with access to both.",
+			"steps": [
+				"Open the git-backed space and open any document inside it.",
+				"Look for the comments panel or the option to add a comment (often in a side rail or toolbar).",
+				"Verify that the comments panel is accessible and you can add or view comments.",
+				"Now open the vault space and open a document there.",
+				"Verify that the comments panel is also accessible in the vault space."
+			],
+			"expectedResults": [
+				"Comments are available and functional in the git-backed space — the panel is not locked or hidden.",
+				"Comments are also available in the vault space as before.",
+				"There is no error or \"read-only\" message blocking comments in the git-backed space."
+			]
+		},
+		{
+			"title": "Space GitHub installations list only shows the space's own connected installation",
+			"preconditions": "Have at least two spaces in the same organization, each connected to a different GitHub installation. Be logged in as an editor of one of those spaces (not an org admin).",
+			"steps": [
+				"Open the settings or git-backing configuration panel for one of the spaces (the one you have editor access to).",
+				"Navigate to the section that lists connected GitHub installations or lets you pick a GitHub repository.",
+				"Check the list of GitHub installations shown.",
+				"Verify that only the installation connected to THIS space appears — not installations belonging to other spaces in the organization.",
+				"Repeat by opening the settings for the second space and checking its installations list shows only its own connected installation."
+			],
+			"expectedResults": [
+				"Each space's installation picker shows exactly one installation — the one that was connected to that specific space.",
+				"Installations belonging to other spaces in the same organization are not visible.",
+				"If a space has not yet connected any installation, the list is empty and the UI prompts the user to connect one."
+			]
+		},
+		{
+			"title": "Space GitHub repos list blocks access to another space's installation",
+			"preconditions": "Have two spaces in the same organization, each connected to a different GitHub installation. Be logged in as an editor of one space.",
+			"steps": [
+				"Open the git-backing or repository settings for your space.",
+				"Navigate to the repository selection screen, which lists repositories for your space's connected GitHub installation.",
+				"Verify that repositories load correctly for your own space's installation.",
+				"Try to manually access the repository list for the OTHER space's installation — for example, by changing the installation ID in the URL to the other space's installation number.",
+				"Check what happens when you attempt to view repos for an installation that is not connected to your space."
+			],
+			"expectedResults": [
+				"Repositories load normally for your own space's connected installation.",
+				"Attempting to access repositories for a different space's installation results in an access-denied response (a 403 error or a clear \"not authorized\" message in the UI).",
+				"No repositories from the other space's installation are shown."
+			]
+		}
+	],
+	"topics": [
+		{
+			"title": "Replace fixed-window rate limiters with composable gate pipeline and GCRA buckets",
+			"trigger": "The existing GitHub rate-limiting code used a local hourly fixed-window approximation that ignored the actual quota information GitHub returns in every response header. This caused boundary bursts, missed 403 rate-limit signals, and scattered sleep logic that was hard to reason about or test.",
+			"response": "- Deleted `GitHubApiRateLimiter.ts` and `GitHubGitRateLimiter.ts` entirely, replacing them with a composable gate pipeline (`gates/GatePipeline.ts`) whose individual gates (`ConcurrencyLeaseGate`, `SlidingTokenBucketGate`, `ServerQuotaMirrorGate`, `CircuitBreakerGate`) each implement a two-phase `check`/`rollback`/`release` contract. The pipeline short-circuits on the first deny and rolls back every already-acquired reservation, eliminating the previous leak where a downstream gate failure left upstream tokens consumed.\n- `GitHubGateway.ts` was rewritten around a single `admit()` scheduler loop that waits the full `retryAfterMs` from the gate decision (no more 120-second truncation), throws `RateLimitTimeoutError` carrying `retryAfterMs` when the wait budget would be exceeded, and distinguishes `rollback` (op never sent) from `release` (op reached GitHub) so admitted-but-unsent requests no longer leak quota.\n- `ServerQuotaMirrorGate.ts` mirrors GitHub's primary quota from `x-ratelimit-*` response headers keyed by `(appId, installationId, resource)`, with a configurable reserve floor that cuts off background traffic before interactive traffic, and a `decisionEnabled` flag for safe gray-release rollout.",
+			"decisions": "- **Server headers as truth source over local approximation**: The core architectural shift was to treat GitHub's response headers as the authoritative quota signal and use local gates only for preventive smoothing and stampede prevention. The previous hourly fixed window was a local guess that diverged from reality and caused both over-admission (boundary bursts) and under-admission (ignoring remaining quota). Mirroring the real `remaining`/`reset` values means the system adapts to GitHub's actual state rather than a stale local estimate.\n- **Two-phase check/rollback/release over single-phase acquire/release**: Every gate that consumes a resource returns a handle with both `rollback()` and `release()`. This was chosen over the previous pattern where a downstream failure left upstream tokens consumed with no way to refund them. The cost is slightly more complex gate implementations, but it eliminates an entire class of quota leak bugs that were present in the old code.\n- **Admit loop outside the local concurrency slot**: The rate-limit admission (`admit()`) runs before the per-process git concurrency slot is acquired. A call blocked waiting on a remote rate limit must not hold a local slot, or a flood of rate-limited class B/C calls would starve purely-local class A git operations. This ordering constraint was preserved from the old architecture and made explicit in the new one.",
+			"todo": "- Consumer-side precise reschedule via `retryAfterMs` in `KeyedJobQueueService` was deferred: the gateway now correctly carries `retryAfterMs` on both error types, but wiring the job queue to use it for rescheduling was left as a follow-up to avoid breaking job processing without full mapping of that code path.",
+			"filesAffected": [
+				"backend/src/services/github-gateway/GitHubGateway.ts",
+				"backend/src/services/github-gateway/gates/GatePipeline.ts",
+				"backend/src/services/github-gateway/gates/ServerQuotaMirrorGate.ts",
+				"backend/src/services/github-gateway/gates/SlidingTokenBucketGate.ts",
+				"backend/src/services/github-gateway/GitHubGatewayFactory.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Circuit breaker single-probe enforcement and best-effort response feedback",
+			"trigger": "Two bugs were found in the new gate pipeline: the circuit breaker's half-open state admitted all concurrent requests as probes instead of exactly one, and a Redis failure during quota reconciliation after a successful GitHub write could turn that success into a thrown error, causing callers to retry operations that had already completed.",
+			"response": "- `CircuitBreakerGate.ts` was updated to store a `probeUntilMs` lease in Redis when transitioning to half-open. The Lua script now has an explicit half-open branch that denies all requests while a probe is in flight and only admits a new probe after the lease expires, preventing the thundering-herd problem on circuit recovery.\n- `GatePipeline.ts` `onResponse` was changed to best-effort: each gate's response handler is wrapped in an individual try/catch with a `log.warn` on failure, and errors are never propagated to the caller. A Redis blip during quota reconciliation or breaker close no longer masks the original operation result.",
+			"decisions": "- **Probe lease with configurable timeout over a simple flag**: The probe is tracked as a Redis key with a TTL equal to the operation timeout rather than a simple boolean flag. If the probe's `onResponse` is lost (best-effort), the lease expires naturally and a new probe is admitted, so the circuit breaker can never get permanently stuck in half-open. A simple flag with no expiry would require a separate cleanup mechanism.\n- **Best-effort onResponse over propagating errors**: Response feedback (quota reconciliation, breaker state updates) is observability and smoothing work, not part of the operation's correctness contract. Propagating Redis errors from feedback would turn a successful GitHub write into a failure from the caller's perspective, likely triggering a retry of an already-completed mutation. The trade-off is that a Redis outage during feedback leaves the quota mirror slightly stale, which is acceptable given the mirror's conservative `min(local, header)` reconciliation.",
+			"filesAffected": [
+				"backend/src/services/github-gateway/gates/CircuitBreakerGate.ts",
+				"backend/src/services/github-gateway/gates/GatePipeline.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Front-door fail-fast mode blocks instead of returning 429 when Redis is down",
+			"trigger": "When Redis was unavailable, class C (REST API) requests in fail-fast mode fell through to a blocking local semaphore acquire, meaning front-door user requests could wait up to the full timeout instead of immediately receiving a rate-limit response.",
+			"response": "- `GitConcurrencyLimiter.ts` gained a `tryAcquire()` non-blocking method and a `stats()` occupancy snapshot method. `GitHubGateway.ts` `acquireLocalSlot` now checks the client mode before touching the fallback semaphore: `off` mode skips it entirely, `fail-fast` mode calls `tryAcquire()` and throws `RateLimitedError` immediately on failure, and only `wait` mode blocks.\n- The same `stats()` addition enabled saturation observability: when the local pool is full and an operation is about to queue, a throttled `log.warn` is emitted and a `localConcurrencyQueued` metric is incremented, making a previously silent blocking condition diagnosable.",
+			"decisions": "- **Non-blocking try-acquire over a timeout-bounded blocking acquire**: The fail-fast contract promises an immediate 429 to the caller. Any blocking acquire, even with a short timeout, violates that contract under load and wastes a thread. A non-blocking try is the only semantically correct implementation for fail-fast mode. The cost is that a saturated local pool in fail-fast mode always rejects rather than queuing, but that is the intended behavior for front-door traffic.\n- **Saturation as a metric and throttled log rather than an error**: The local concurrency cap is a protective bound, not an error condition. Queuing behind it is expected under load. Surfacing it as a metric and a rate-limited warning (rather than an exception or a silent block) gives operators visibility without changing behavior or adding noise to normal operation.",
+			"filesAffected": [
+				"backend/src/services/github-gateway/GitConcurrencyLimiter.ts",
+				"backend/src/services/github-gateway/GitHubGateway.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "ETag conditional GET cache to avoid charging quota on repeated reads",
+			"trigger": "GitHub does not charge primary quota for conditional GET requests that return a 304 Not Modified response, but the transport layer had no mechanism to send conditional requests or cache the responses, so every read consumed quota even when the content had not changed.",
+			"response": "- `EtagCache.ts` implements a Redis-backed cache keyed by a fully-qualified canonical key that includes installation identity, HTTP method, path, sorted query parameters (via `URLSearchParams` to prevent ambiguity), lowercased `accept` and `x-github-api-version` headers, and an anonymous/authenticated flag. The key design prevents cross-identity or cross-version cache pollution.\n- `GitHubApiTransport.ts` was updated to inject `If-None-Match` on GET requests when a cached entry exists, capture the `etag` from fresh 2xx responses to populate the cache, and handle Octokit's 304 `RequestError` by returning the cached body marked `fromCache: true` with the live response headers. `ServerQuotaMirrorGate.ts` refunds the optimistic quota debit on a cache hit only when decision mode is enabled and the refund would not exceed the header-reported remaining value.",
+			"decisions": "- **Canonical query serialization over string concatenation**: Query parameters are serialized through `URLSearchParams` with sorted keys rather than joined as a raw string. A raw string like `a=1&b=2` is ambiguous when a value itself contains `&` or `=`, which would allow two different parameter sets to produce the same cache key and serve incorrect cached content. The `URLSearchParams` approach percent-encodes values, making the key unambiguous at the cost of slightly more computation per request.\n- **Feature-flagged and allow-listed by default**: The ETag cache defaults to off (`GH_ETAG_CACHE_ENABLED=false`) and is intended to be rolled out path by path. GitHub only guarantees 304s don't count against quota for correctly authorized idempotent GETs, and serving a stale cached body to the wrong identity would be a correctness bug. The conservative default avoids that risk during initial rollout.",
+			"filesAffected": [
+				"backend/src/services/github-gateway/EtagCache.ts",
+				"backend/src/services/github-gateway/GitHubApiTransport.ts",
+				"backend/src/services/github-gateway/gates/ServerQuotaMirrorGate.ts"
+			],
+			"category": "feature",
+			"importance": "minor"
+		},
+		{
+			"title": "Ops alerting for severe GitHub rate-limit events with per-installation throttling",
+			"trigger": "When GitHub rate-limited the application, when a circuit breaker tripped open, or when a request gave up waiting, there was no structured signal for operations staff to act on — only generic log lines that were hard to filter or alert on.",
+			"response": "- `GitHubGatewayAlerts.ts` introduces a `GatewayAlertNotifier` interface and a `createLogAlertNotifier` implementation that emits `error`-level structured logs with a stable `alert: <kind>` field. Alerts are throttled per `(kind, appId, installationId)` using an injected clock, so a storm of rate-limit responses produces at most one alert per installation per configurable window (`GH_ALERT_THROTTLE_MS`, default 5 minutes).\n- `GitHubGateway.ts` fires alerts at three points: when GitHub itself returns a rate-limit response, when a circuit-breaker deny is encountered during admission, and when the wait budget is exhausted and a `RateLimitTimeoutError` is thrown.",
+			"decisions": "Structured log with a stable field marker was chosen over integrating a dedicated alerting service (Sentry, Slack webhook, email). The codebase had no existing oncall infrastructure beyond log aggregation, and adding a new dependency for alerting would increase operational surface area. A CloudWatch metric filter on `{ $.alert = \"*\" }` can page oncall from the existing log pipeline with no new infrastructure. The sink is behind an interface so it can be swapped for a richer implementation later without changing the gateway.",
+			"filesAffected": [
+				"backend/src/services/github-gateway/GitHubGatewayAlerts.ts",
+				"backend/src/services/github-gateway/GitHubGateway.ts"
+			],
+			"category": "feature",
+			"importance": "minor"
+		},
+		{
+			"title": "Space-scoped GitHub installation proxy routes now restricted to the bound installation",
+			"trigger": "Two API routes that listed GitHub installations and repositories for a space were returning tenant-wide data — any user with edit access to one space could enumerate the GitHub installations and repository bindings of every other space in the same organization.",
+			"response": "- A `getConnectedInstallationId` helper was added to `SpaceRouter.ts` that reads the installation binding from the space's own metadata rather than querying the tenant-wide registry. Both proxy routes now call this helper: the installations listing filters the tenant-wide response to only the bound installation (returning an empty list when nothing is bound), and the repos route rejects requests for any installation ID that does not match the bound one with a 403.\n- The `TODO` comment about adding a `bound_to_space_id` database column was removed and replaced with a note explaining that the metadata binding is the authoritative per-space link and the proxy routes now enforce it, making the column unnecessary.",
+			"decisions": "Using the existing space metadata binding rather than adding a new database column was chosen for the fix. The space already stores its connected installation in metadata set at bind time, and every space-scoped read proxy can narrow through that value without a schema migration. Adding a column would have required a migration, DAO changes, and a backfill, all for a constraint that the metadata already expresses. The trade-off is that the enforcement lives in the router rather than the database, but the router is the correct enforcement point for access control on these routes.",
+			"filesAffected": [
+				"backend/src/router/SpaceRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Remove legacy read-only git space concept from the frontend",
+			"trigger": "The frontend had a concept of \"read-only git spaces\" inherited from an older external git mirror feature. This concept was blocking web editing in the new git-backed spaces that the current feature was designed to enable, and the legacy spaces it was meant to protect no longer exist in production.",
+			"response": "- `isReadOnlyGitSpace` was deleted from `common/src/types/Space.ts`. All five call sites across `SpaceTreeNav.tsx`, `Spaces.tsx`, `CommentsRailPanel.tsx`, and `HistoryPanel.tsx` were updated: the tree edit lock was replaced with `isGitBackingSwitching` (locking only during an active repository switch), comments were changed to allow git-backed spaces while still blocking vault spaces, and the history panel's \"not available\" empty state was removed so git history is now visible.\n- `HistoryPanel.content.ts` had its \"Version history is not available for git-backed spaces\" copy deleted, and `ArticleDraft.tsx` had a stale comment updated to reflect that git-backed spaces are now editable.",
+			"decisions": "- **Preserve the repository-switch lock while removing the general read-only lock**: The old helper conflated two distinct conditions — legacy external git mirrors (permanently read-only) and spaces mid-repository-switch (temporarily read-only). Only the switch condition is still relevant. Removing the switch lock along with the legacy lock would have allowed edits during a repository switch, which could produce changes written to a half-configured binding that get lost or overwritten when the switch completes.\n- **Allow comments and history for git-backed spaces**: The previous blocks on comments and history in git-backed spaces were inherited from the legacy mirror model where documents had synthetic identifiers that could not be resolved to database rows. The new git-backed spaces use real database document identifiers, so comments and history work correctly and the blocks were incorrect.",
+			"filesAffected": [
+				"common/src/types/Space.ts",
+				"frontend/src/ui/spaces/SpaceTreeNav.tsx",
+				"frontend/src/ui/Spaces.tsx",
+				"frontend/src/ui/CommentsRailPanel.tsx",
+				"frontend/src/ui/rail/HistoryPanel.tsx"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Lua script behavior verified against a real Redis instance in integration tests",
+			"trigger": "Every gate unit test mocked the Redis eval call, meaning the actual GCRA token bucket, concurrency lease, quota mirror, and circuit breaker Lua scripts had never been executed against a real Redis instance. Bugs in the Lua logic would pass all unit tests undetected.",
+			"response": "- `GatesRedisIntegration.test.ts` was added, connecting to a real Redis instance on database 15 (self-skipping when Redis is absent). It drives the actual Lua scripts for each gate: GCRA burst and refill behavior, lease capacity and TTL-based expiry, quota mirror cold-start seeding and same-window `min` reconciliation, 304 refund capping, and the circuit breaker's single-probe enforcement after the half-open window opens.\n- `GitHubGatewayRedisIntegration.test.ts` was added to verify the full `admit → exec → onResponse` loop with real Redis and a factory-assembled pipeline, including priority-based quota floor enforcement (background traffic cut off at the floor while interactive traffic continues) and the no-leak guarantee after a gate denial.",
+			"decisions": "Running integration tests against a real Redis instance rather than extending the mock-based unit tests was chosen for this layer of verification. The Lua scripts contain atomic operations, time-based token refill, and multi-key state transitions that cannot be meaningfully tested through mocks — a mock that returns a fixed value proves only that the JavaScript wrapper calls eval with the right arguments, not that the script produces correct results. The integration tests use a dedicated database number and self-skip when Redis is unavailable, so they are safe to run in CI environments that have Redis and are simply skipped in environments that do not.",
+			"filesAffected": [
+				"backend/src/services/github-gateway/gates/GatesRedisIntegration.test.ts",
+				"backend/src/services/github-gateway/GitHubGatewayRedisIntegration.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Deprecated secondary-cooldown configuration key removed after rate-limiter deletion",
+			"trigger": "After the old fixed-window rate limiters were deleted, one configuration key they depended on remained in the schema with no consumers, creating dead configuration that could mislead future developers about how the system works.",
+			"response": "`GH_API_SECONDARY_COOLDOWN_MS` was removed from `Config.ts`. The surrounding comment block was updated to explain that secondary-limit backoff is now handled by the circuit breaker via `GH_BREAKER_BASE_OPEN_MS` and `GH_BREAKER_MAX_OPEN_MS`, and that `GH_API_RATE_PER_HOUR` has been demoted to a cold-start fallback rather than a primary decision input.",
+			"decisions": "Removing the key immediately rather than deprecating it was chosen because the key had zero references in the codebase after the limiter deletion — it could not be read by any running code. Keeping a dead configuration key risks future developers treating it as meaningful and writing code that reads it, or operators setting it expecting an effect. The circuit breaker keys that replace its function are already present and documented.",
+			"filesAffected": [
+				"backend/src/config/Config.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		},
+		{
+			"title": "Rate-limiting configuration documented in plain language with tuning guidance",
+			"trigger": "The new rate-limiting subsystem introduced eleven new configuration keys alongside several existing ones, with no single reference explaining what each key controls, what the safe defaults are, or which keys should never be adjusted upward.",
+			"response": "`RateLimitConfig.zh.md` was created in the gateway service directory. It covers all active configuration keys grouped by function (git remote limits, REST concurrency, quota mirror and priority, secondary limit prevention, circuit breaker, scheduling, ETag cache), with plain-language explanations of what each key controls, the default value, and guidance on whether and how to adjust it. Keys that correspond to hard GitHub limits are explicitly marked as unsafe to increase.",
+			"decisions": "Writing the documentation in plain language with analogies (token bucket described as a water tap, circuit breaker as a fuse) rather than in technical terms was chosen after the first draft was judged too dense. The audience includes operators who need to tune the system under pressure without reading the source code, so the document prioritizes \"what happens if I change this\" over \"how it is implemented internally.\"",
+			"filesAffected": [
+				"backend/src/services/github-gateway/RateLimitConfig.zh.md"
+			],
+			"category": "docs",
+			"importance": "minor"
+		}
+	],
+	"recap": "The GitHub rate-limiting subsystem was rebuilt from the ground up. The previous implementation used a local hourly fixed-window counter that ignored the quota information GitHub returns in every response, causing boundary bursts and missed rate-limit signals. The new system mirrors GitHub's actual remaining quota from response headers into Redis, keyed per installation and per resource bucket, and uses sliding token buckets (GCRA) for all local smoothing. A single admission loop in the gateway now handles all wait and fail-fast scheduling, waits the full retry-after duration reported by GitHub, and carries that duration on timeout errors so job queues can reschedule precisely.\n\nTwo bugs discovered during review were fixed before the code shipped. The circuit breaker's half-open state previously admitted every concurrent request as a probe, which could flood a recovering GitHub installation. It now enforces a single probe via a Redis lease with a configurable timeout, and a new probe is only admitted after the lease expires. Separately, a Redis failure during post-operation quota reconciliation could turn a successful GitHub write into a thrown error, causing callers to retry operations that had already completed. Response feedback is now best-effort: each gate's reconciliation runs in an isolated try/catch and failures are logged without affecting the operation result.\n\nA long-standing frontend concept of \"read-only git spaces\" was removed. This concept was inherited from an older external git mirror feature and was incorrectly blocking web editing, comments, and version history in the new git-backed spaces. The tree edit lock was narrowed to apply only during an active repository switch, comments and history were unblocked for git-backed spaces, and the \"Version history is not available\" message was deleted. A separate access-control bug was fixed at the same time: two API routes that listed GitHub installations and repositories for a space were returning tenant-wide data, allowing any user with edit access to one space to enumerate the GitHub bindings of every other space in the organization. Both routes now filter their responses to the single installation the space has explicitly connected.",
+	"transcripts": [
+		"dd5bcb78-dcca-4104-b347-14eb9bd48192",
+		"fe00b66d-2635-42e6-ba9e-233f024f0605",
+		"5fe635a1-2142-4a0f-a8b2-eeee2b0d4052",
+		"126a7893-978d-4f64-92f2-bfa58db7e391"
+	],
+	"diffStats": {
+		"filesChanged": 57,
+		"insertions": 4126,
+		"deletions": 3029
+	},
+	"children": [
+		{
+			"version": 5,
+			"commitHash": "9a8d1e80774831b39776e3e4390baa636a626a9b",
+			"commitMessage": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-06-08T03:01:07.000Z",
+			"branch": "refactor-github-rate-limiting-subsystem",
+			"generatedAt": "2026-06-08T03:20:14.843Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"ticketId": "JOLLI-1597",
+			"transcriptEntries": 5,
+			"conversationTurns": 2,
+			"transcripts": [
+				"dd5bcb78-dcca-4104-b347-14eb9bd48192",
+				"fe00b66d-2635-42e6-ba9e-233f024f0605",
+				"5fe635a1-2142-4a0f-a8b2-eeee2b0d4052"
+			],
+			"diffStats": {
+				"filesChanged": 55,
+				"insertions": 3756,
+				"deletions": 3035
+			},
+			"children": [
+				{
+					"version": 5,
+					"commitHash": "d187e8da7ac5348c8cf5f39fb5b90946e02c2c1c",
+					"commitMessage": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-06-08T03:01:07.000Z",
+					"branch": "refactor-github-rate-limiting-subsystem",
+					"generatedAt": "2026-06-08T03:03:12.651Z",
+					"commitType": "amend",
+					"commitSource": "cli",
+					"ticketId": "JOLLI-1597",
+					"transcriptEntries": 2,
+					"conversationTurns": 1,
+					"transcripts": [
+						"dd5bcb78-dcca-4104-b347-14eb9bd48192",
+						"fe00b66d-2635-42e6-ba9e-233f024f0605"
+					],
+					"diffStats": {
+						"filesChanged": 55,
+						"insertions": 3747,
+						"deletions": 3028
+					},
+					"children": [
+						{
+							"version": 5,
+							"commitHash": "736dbe43af2f0aa0ff943929c92c9c02ece6bd89",
+							"commitMessage": "Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-06-08T03:01:07.000Z",
+							"branch": "refactor-github-rate-limiting-subsystem",
+							"generatedAt": "2026-06-08T03:02:41.526Z",
+							"commitType": "commit",
+							"commitSource": "plugin",
+							"transcriptEntries": 46,
+							"conversationTurns": 23,
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 118829,
+								"outputTokens": 3878,
+								"apiLatencyMs": 94106,
+								"stopReason": "end_turn",
+								"source": "anthropic-config"
+							},
+							"stats": {
+								"filesChanged": 54,
+								"insertions": 3747,
+								"deletions": 3027
+							},
+							"ticketId": "JOLLI-1597",
+							"diffStats": {
+								"filesChanged": 54,
+								"insertions": 3747,
+								"deletions": 3027
+							},
+							"transcripts": [
+								"dd5bcb78-dcca-4104-b347-14eb9bd48192"
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 131383,
+		"outputTokens": 5547,
+		"apiLatencyMs": 136414,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"jolliDocUrl": "https://jolli.ai/very/articles?doc=2445",
+	"jolliDocId": 2445
+}

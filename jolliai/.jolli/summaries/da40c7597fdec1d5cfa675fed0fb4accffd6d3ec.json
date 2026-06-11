@@ -1,0 +1,473 @@
+{
+	"version": 5,
+	"commitHash": "da40c7597fdec1d5cfa675fed0fb4accffd6d3ec",
+	"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-21T18:48:14+08:00",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-22T02:29:08.414Z",
+	"commitType": "rebase",
+	"commitSource": "cli",
+	"topics": [
+		{
+			"title": "New terminal command lets developers trigger a Memory Bank sync manually",
+			"trigger": "The CLI had no way to manually trigger a Memory Bank sync from the terminal — only the IDE plugin exposed a sync action. Users without the IDE open, and scripted or CI environments, had no path to sync, and CLI-only users who had accumulated memory data before a recent upgrade would never have it pushed to their vault.",
+			"response": "- Added `cli/src/commands/SyncCommand.ts` implementing the `jolli sync-memory-bank` command. It runs a new `ensureKBInitAndMigrated` helper before the sync engine starts, which claims the Memory Bank folder for the current repository and runs any pending orphan-branch-to-folder migration — mirroring the initialization sequence the IDE performs on every window open. It then loads the user's config, builds the sync engine via the existing bootstrap, and runs one sync round with `reason: \"manual\"`.\n- The four possible engine states (synced, syncing, conflicts, offline) are mapped to appropriate console output and exit codes: conflicts are reported as exit 0 with guidance to resolve in the IDE panel; offline or auth failures exit 1 with the engine's error code and message.\n- Registered the command in `cli/src/Cli.ts` under the Memory command group and updated the header docstring to list it alongside the other memory commands.\n- `cli/src/sync/SyncBootstrap.ts` and `cli/src/core/KBPathResolver.ts` were updated so that an invalid custom folder path (relative or containing traversal segments) falls back to the default location, preventing a split where the sync engine and the IDE wrote to different directories. Stale misleading hints in `cli/src/commands/ConfigureCommand.ts` and a comment in `cli/src/Types.ts` that referenced a non-existent flag were also corrected to point to the new command.\n- `cli/src/sync/SyncEngine.ts` changed the Tier 2 AI merge provider from a pre-built instance to a per-round factory function, so a change to the Anthropic API key or model in Settings takes effect on the very next conflict merge without requiring a window reload.",
+			"decisions": "- **Top-level command over a configure flag**: Placing sync as a standalone top-level verb keeps action and configuration cleanly separated. A flag implies it modifies a setting rather than performing an action, and burying an imperative operation inside a configuration command makes it harder to discover and document independently.\n- **Command name `sync-memory-bank` over a bare `sync`**: The CLI manages both Memory Bank operations and site-generation workflows, so a bare `sync` would be ambiguous. The longer, explicit name matches the existing naming style of other commands in the codebase and makes the scope of the operation unambiguous in scripts and documentation.\n- **Conflicts exit 0, offline exits 1**: Conflicts are a normal, recoverable state that the IDE panel is designed to handle — treating them as a failure would break scripts that run sync as a routine step. Network or auth failures are genuinely unrecoverable from the terminal and warrant a non-zero exit so CI pipelines can detect them.\n- **Migration errors warn but don't block sync**: If the KB initialization or migration step throws, the command logs a warning and continues to the sync round rather than aborting. Partial disk state is better than no sync at all — the next invocation will retry the migration, and the user gets feedback that something is off without losing the sync attempt entirely.\n- **Mirror rather than share the IDE initialization code**: The CLI's KB init block was written as a structural mirror of the IDE's activation sequence rather than extracting a shared helper. The IDE version also pokes the sidebar webview, which would require threading an IDE-shaped interface into shared code; keeping them separate avoids that coupling at the cost of two places to update if the sequence changes.",
+			"todo": "The `P2: \"skip / resolve later\" conflicts are not persisted` issue was explicitly deferred — skipped conflicts are still lost on process exit and not shown in the IDE conflicts panel.",
+			"filesAffected": [
+				"cli/src/commands/SyncCommand.ts",
+				"cli/src/Cli.ts",
+				"cli/src/sync/SyncBootstrap.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/core/KBPathResolver.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Fix first sync failure against a brand-new empty vault repository",
+			"trigger": "When a user connected a freshly created GitHub repository as their Personal Space vault, the first sync round would always fail. The sync process tried to pull from a remote branch that did not yet exist, hit a fatal error, and never created the initial commit.",
+			"response": "`cli/src/sync/SyncEngine.ts` now checks whether the remote default branch reference exists before attempting a pull-rebase. When the remote is empty, the pull step is skipped entirely and the round proceeds directly to creating the first commit and pushing it, which establishes the remote branch. The existing acceptance test helpers had been seeding a first commit before tests ran, which masked this failure path entirely.",
+			"decisions": "Skipping the pull step when the remote has no default branch is safe because there is provably nothing to integrate — the remote is empty. Catching the git error and recovering would be more fragile, as error message text is not part of git's stable interface; checking for the ref's existence before attempting the pull is a clean, explicit gate with no ambiguity.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix auto-sync not starting after signing in when sync was already enabled",
+			"trigger": "If a user had the auto-sync setting turned on but was not signed in, completing the sign-in flow did not start syncing. The user had to manually save settings, reload the window, or trigger a sync to get it going.",
+			"response": "The IDE's URI authentication callback was updated to call the auto-sync reconciliation step on successful sign-in, matching the behavior already present in the settings-save and sign-out paths.",
+			"decisions": "The fix mirrors the pattern already used in two other places in the same file where auto-sync state is reconciled after an auth change. Adding it to the sign-in callback is the minimal, consistent change — no new mechanism was needed.",
+			"filesAffected": [
+				"vscode/src/Extension.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix sync status bar being overwritten by unrelated memory operations",
+			"trigger": "While a sync was in progress or had just reported a conflict or failure, performing any memory operation such as saving a note would immediately reset the status bar back to the default label, hiding the sync status until the next poll tick.",
+			"response": "`vscode/src/util/StatusBarManager.ts` was updated with a one-way ownership flag. Once the sync subsystem takes control of the status bar, the legacy memory-operation update path becomes a no-op for the lifetime of that sync session, preventing it from overwriting sync-specific states like \"Syncing…\", \"Conflicts\", or \"Sync failed\".",
+			"decisions": "A one-way flag was chosen over a conditional check on each update. The sync subsystem already handles returning the bar to a neutral state when it goes offline, so the legacy path does not need to act as a fallback. A bidirectional handoff would have required coordinating two code paths and introduced a window where they could race.",
+			"filesAffected": [
+				"vscode/src/util/StatusBarManager.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Sign-out now fully tears down the sync session and prevents stale credential reuse",
+			"trigger": "Signing out of the product stopped the background sync polling loop but left the underlying sync session object alive in memory. When the user signed back in, the existing session was reused without re-evaluating the new account's credentials, meaning sync could run under the wrong identity or with stale configuration.",
+			"response": "- In `vscode/src/sync/VsCodeSyncBootstrap.ts`, the sign-out path in `reconcileAutoSync` now fully disposes and nulls the cached orchestrator (rather than only stopping its polling timer) and clears the stored API key and poll interval so the next sign-in always constructs a fresh instance.\n- A new `lastBuiltJolliApiKey` field was added to `SyncRuntime` and is captured at orchestrator construction time. The `ensureBuilt` method now compares the stored key against the current config; a mismatch (account switch) triggers disposal and rebuild before returning.\n- The API key check was also moved to the very top of `ensureBuilt()`, before the cached-orchestrator early return. If the key is absent and a live orchestrator exists, it is disposed and nulled out before returning null, so clicking \"Sync Now\" after signing out surfaces the expected sign-in prompt rather than a generic error.\n- Tests in `vscode/src/sync/VsCodeSyncBootstrap.test.ts` were updated and extended to cover the sign-out disposal path, the account-switch rebuild path, and the missing-key disposal path.",
+			"decisions": "- **Full disposal on sign-out, not just stop**: Stopping the polling timer was insufficient because the orchestrator held references to the authenticated session. Disposing it entirely on sign-out ensures no credentials or configuration from the previous session can leak into a subsequent login, at the cost of a slightly longer rebuild on re-login.\n- **Key comparison at construction time over event-driven invalidation**: Recording the API key at the moment the orchestrator is built and comparing it on each reconcile call was chosen over alternatives like listening to a sign-out event or invalidating on every config change. This approach is self-contained within the bootstrap layer and does not require threading a new event through the extension's activation path.\n- **Dispose only when key is absent, not on every key change**: The orchestrator's internal network client already re-reads credentials on every round, so a key change alone does not require a rebuild for correctness. Disposing only when the key is absent keeps the common case fast while ensuring the sign-out path always produces the clean \"needs sign-in\" experience.",
+			"filesAffected": [
+				"vscode/src/sync/VsCodeSyncBootstrap.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Cold-start sync now clones the remote vault instead of creating a new local one",
+			"trigger": "On a fresh machine with no existing local vault, the first sync was skipping the remote clone and initializing a new local repository instead. This produced a local history with no shared ancestor with the remote, causing push failures and divergent histories that were difficult to recover from.",
+			"response": "- `SyncBootstrap.ts` was changed to call the read-only path resolver (`peekKBPath`) instead of the side-effecting one (`resolveKBPath`). The side-effecting version was writing a config file and creating the directory on disk before the sync engine ran, causing it to fall through to a local init path rather than a true remote clone.\n- A regression test was added to `SyncBootstrap.test.ts` asserting that calling the resolve context function on a fresh directory leaves no files or folders on disk, ensuring the cold-start clone path is preserved.",
+			"decisions": "- **Pure read over side-effecting call**: The codebase already had a read-only variant of the path resolver for cases where only the folder name is needed. Using it avoids the directory pre-creation side effect entirely with no loss of correctness — the actual directory creation and config write happen later, after the clone succeeds. Threading deferred side effects through the shared utility was rejected as it would have added complexity to a widely-used function.\n- **Filesystem-state regression test over engine branching test**: Rather than testing the sync engine's branching logic directly, which would require a heavier integration harness, the test asserts the observable filesystem precondition — that no directory exists after the resolve step. This is the minimal check that would have caught the original bug and will catch any future regression that re-introduces early directory creation.",
+			"filesAffected": [
+				"cli/src/sync/SyncBootstrap.ts",
+				"cli/src/core/KBPathResolver.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Memory Bank folder location change now takes effect on the very next sync",
+			"trigger": "After a user changed the local folder location in the Settings panel, the sync engine continued using the old folder path for the rest of the session. The UI immediately reflected the new location, but sync was still reading from and writing to the old vault.",
+			"response": "- `SyncBootstrap.ts`: changed the default round context resolver from a closure that captured the folder path at engine-build time to an async function that calls `loadConfig()` on every sync round. This means the engine always uses the current folder setting, even if the user changed it after the engine was first constructed.\n- `SyncBootstrap.test.ts`: added a test that builds an engine, changes the config on disk to point at a different folder, then calls the resolver again and asserts it returns the new path — directly pinning the per-round reload behavior.",
+			"decisions": "- **Per-round config reload over dispose-and-rebuild**: Disposing the cached orchestrator when the folder setting changes and rebuilding it on next use was considered, but the per-round reload was chosen because it is a one-line change with no new dispose protocol, no dependency on the Settings UI calling a specific reconciliation hook, and it handles any external config edit automatically. The cost — one extra config file read per round — is negligible compared to the network I/O a round already performs.\n- **Engine instance lifetime left unchanged**: The engine is intentionally kept alive across rounds in both the VS Code extension and the CLI dormant path. Rather than adding lifecycle events to tear it down on every settings change, the per-round reload keeps the engine stateless with respect to folder configuration, which is simpler and more resilient to edge cases like config changes made outside the UI.",
+			"filesAffected": [
+				"cli/src/sync/SyncBootstrap.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Poll interval setting change now takes effect without restarting the editor",
+			"trigger": "When a user changed the auto-sync polling interval in VS Code settings, the change had no effect until the editor window was fully reloaded. The sync process captured the interval at startup and never re-read it.",
+			"response": "- `VsCodeSyncBootstrap.ts` was updated to track the poll interval value that was active when the orchestrator was last built. On each settings reconciliation, if the live config value differs from the stored one, the existing orchestrator is disposed and a new one is built with the updated interval.\n- Two tests were added to `VsCodeSyncBootstrap.test.ts`: one verifying that a changed interval triggers a dispose-and-rebuild cycle, and one verifying that an unchanged interval does not cause unnecessary rebuilds.",
+			"decisions": "Dispose and rebuild over adding an update method: giving the orchestrator a method to update its interval at runtime would have required changes to its internal timer management and introduced new state-transition paths to test. Disposing and rebuilding is simpler, keeps the orchestrator's construction contract clean (interval is fixed at build time), and the cost of a rebuild on a settings change is negligible.",
+			"filesAffected": [
+				"vscode/src/sync/VsCodeSyncBootstrap.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Sync credential fields updated to match redesigned backend API",
+			"trigger": "The backend team restructured the sync credentials response, replacing a field that described storage type with a simpler boolean flag indicating whether a vault was already set up. Every sync attempt fell back to an offline state after this change.",
+			"response": "- `SyncTypes.ts`: replaced `personalSpaceBacking: \"db\" | \"git\"` with `alreadyVaultBound: boolean` on the `GitCredentials` interface, and removed the now-absent `backingType` field from `LegacyContentResponse`. Doc comments on both interfaces were updated to reflect the new semantics.\n- `BackendClient.ts`: updated `MintResponseBody`, the field mapping in `mintGitCredentials()`, and the `missingMintFields()` validation guard, which now checks `typeof body.alreadyVaultBound !== \"boolean\"` instead of comparing against string literals.\n- `SyncEngine.ts`: the condition that triggers the legacy migration path changed from comparing against `\"db\"` to checking `!state.creds.alreadyVaultBound`, preserving identical branching behavior under the new field shape.",
+			"decisions": "- **Client-side rename over client-side fallback**: Treating the missing field as optional and defaulting to a safe value would have masked the backend change and silently broken the database-to-git migration path for any user who had not yet completed it. Renaming the field to match the backend exactly keeps the contract explicit and surfaces mismatches immediately as a validation error rather than a silent wrong-path execution.\n- **Boolean flag adopted directly over internal re-mapping**: The backend chose a plain boolean rather than a two-value string to represent vault state. The client adopted this shape directly rather than re-mapping it internally, keeping the client model a thin reflection of the API and avoiding a translation layer that would need its own tests and could drift.",
+			"filesAffected": [
+				"cli/src/sync/SyncTypes.ts",
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Migration completion now sends required lock token and commit ID to backend",
+			"trigger": "After migrating a vault from legacy database storage to git-backed storage, the backend was rejecting the final confirmation call with a validation error. The call was sending an empty request body, but the backend required both the current commit identifier and a lock ownership token, so subsequent syncs kept attempting the migration repeatedly.",
+			"response": "- `BackendClient.ts` was updated so that `completeMigration` now accepts and forwards both the current commit hash and a lock ownership token. Previously it sent an empty body, which the backend's validation rejected.\n- The lock token is now extracted from the credentials response in `mintGitCredentials` and stored in `SyncTypes.ts` as part of the credentials object.\n- `SyncEngine.ts` was updated so that both call sites of `tryCompleteMigration` pass the current repository HEAD and the stored lock token through to the backend call.",
+			"decisions": "Pass the lock token through the credentials object rather than re-fetching it: the lock token is already returned by the credentials endpoint at the start of each sync round. Storing it on the credentials object and threading it through to the migration completion call avoids an extra network round-trip and keeps the token's lifetime tied to the round that minted it, which matches the backend's lock ownership model.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent silent migration failure on repositories with no initial commit",
+			"trigger": "After a fresh vault is initialized but before any commit exists, the sync engine would attempt to read the current commit hash and crash with an ambiguous-argument error that was silently swallowed. This caused the backend migration-complete signal to never be sent, leaving the vault stuck in a migrating state across rounds.",
+			"response": "- Added `hasHead()` to `cli/src/sync/GitClient.ts`, a lightweight check that returns whether the repository's HEAD currently points to a real commit, avoiding the fatal error that `currentHead()` would throw on an unborn branch.\n- In `cli/src/sync/SyncEngine.ts`, `tryCompleteMigration` now calls `hasHead()` before attempting to read the commit hash; if HEAD is unborn, it logs a deferral message and returns early, letting the next sync round retry after a real commit exists.\n- Also in `SyncEngine.ts`, `ensureOnDefaultBranch` was extended to detect the case where the local branch name matches the default but HEAD is still unborn. When the remote-tracking ref exists, it checks out the tracking branch to make HEAD real; when the remote is also empty, it leaves the branch unborn and relies on callers to guard via `hasHead()`.",
+			"decisions": "- **Defer rather than fail**: The migration completion call is deferred to the next round rather than retried in the same round or treated as a hard error. This keeps the round's error surface clean and avoids introducing retry loops that could mask other problems; the next scheduled sync round will naturally retry once a commit exists.\n- **Guard at the call site, not the helper**: The `hasHead()` check was placed at each call site that needs a real HEAD rather than making `currentHead()` return a nullable value. This preserves the existing contract of `currentHead()` (always returns a string or throws) and makes the unborn-branch handling explicit and auditable at the points where it matters.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Write lock released immediately after legacy database-to-git migration completes",
+			"trigger": "After a legacy migration completed, other devices trying to sync were left waiting several minutes because the signal that releases a shared write lock was never sent. The lock held until it timed out, burning retry budget on every peer device attempting to fetch credentials during that window.",
+			"response": "- In `cli/src/sync/SyncEngine.ts`, `runFirstBindMigration` now calls `notifyPush` immediately after a successful migration push, using the migration commit's SHA and branch. Previously, the follow-up sync pass was almost always a no-op and its notify gate was skipped, leaving the lock held until timeout.\n- Errors from the notify call are caught and logged at debug level without failing the round, consistent with how the steady-state notify path handles failures.\n- Two new test cases in `cli/src/sync/SyncEngine.test.ts` cover this: one asserts that `notifyPush` is called with the migration HEAD SHA rather than a later steady-state HEAD; the other asserts that a `notifyPush` failure on the migration path does not cause the round to fail.",
+			"decisions": "- **Notify immediately after migration push rather than deferring to the steady-state pass**: The steady-state push that follows migration is almost always idempotent, so its transmitted flag is false and the existing notify gate skips it. Waiting for a future round where actual content is written could leave the write lock held for up to nine minutes.\n- **Fire-and-forget with error swallowing**: The notify call is best-effort. A webhook and a background reconciler already provide fallback coverage, so a transient notify failure should not block the migration from completing. Making the call blocking would introduce a new failure mode where a network hiccup during migration leaves the repository in a partially migrated state that is difficult to recover from.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Legacy document paths now mirror the source personal space layout exactly",
+			"trigger": "When documents were synced from a user's legacy personal space into the local vault, the files landed in the wrong folder structure. Each file was placed inside a reconstructed directory tree with an extra prefix folder, producing a layout that diverged from the original personal space.",
+			"response": "- `mapLegacyDocToVaultPath` in `LegacyMigration.ts` was rewritten to use `doc.path` verbatim as the vault-relative file path. The previous logic treated `doc.path` as a directory and constructed a filename from the slug plus a content-type-derived extension, writing files under a `legacy/` prefix. The new logic drops the prefix entirely and trusts the backend-supplied path.\n- A fallback path was added for malformed rows where `doc.path` is empty: the function now derives a filename from the slug and content type (e.g. `root.md`, `data.json`) to avoid silently dropping documents. When both path and slug are absent, it falls back to `doc.md`.\n- The acceptance test fixture in `cli/test/sync-acceptance/11-db-to-git-migration.acceptance.test.ts` was updated to match the current backend contract: `doc.path` now carries the full relative file path including filename and extension. Assertions were updated to expect migrated files at their original source paths rather than under a `legacy/` prefix subtree.",
+			"decisions": "- **Trust the backend path over reconstructing it client-side**: The backend already encodes the full vault-relative file path including filename and extension. Reconstructing the path on the client by combining a directory field with a slug-derived filename introduced a structural mismatch with the source personal space. Deferring to the authoritative backend value eliminates the class of bugs where client-side reconstruction diverges from the server's layout.\n- **Preserve malformed documents rather than dropping them**: When a document row arrives with no path, the code falls back to a slug-derived filename rather than skipping the document. Silently dropping content during a one-time migration is a worse outcome than writing a file with a slightly imperfect name, and the backend already filters out truly binary content, so the worst case is a small text file in an unexpected location.",
+			"filesAffected": [
+				"cli/src/sync/LegacyMigration.ts",
+				"cli/test/sync-acceptance/11-db-to-git-migration.acceptance.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Cross-device folder mapping conflict now surfaces to user instead of being silently overwritten",
+			"trigger": "When two devices disagreed on which local folder a shared repository should occupy, the sync engine silently honored the remote device's stored folder name even though the local device had already written files to a different location, leaving the folder registry and the files on disk permanently out of sync.",
+			"response": "- `resolveOrAssignFolder` in `cli/src/sync/RepoMapping.ts` was extended with a third case: when an existing mapping's stored folder differs from the locally authoritative folder, the function now rewrites the mapping entry in place and returns an updated mapping file for the caller to persist. Previously it returned the stored folder unconditionally, silently discarding the local resolver's decision.\n- `cli/src/sync/SyncEngine.ts` updated its log message from \"allocated\" to \"persisted\" to cover both the new-mapping and rewrite-on-divergence cases.\n- A new test case in `cli/src/sync/RepoMapping.test.ts` pins the rewrite behavior: given a stored mapping pointing at one folder and a locally authoritative folder that differs, the function must return the authoritative folder and produce an updated mapping with the other identity's entry left untouched.",
+			"decisions": "- **Rewrite the registry entry rather than moving files on disk**: The alternative was to make the storage layer physically move files to match whatever folder the registry said. That approach would have intersected with atomic-write logic introduced in a prior commit to fix phantom-numbered folders, risking a new race condition. Rewriting the registry entry is a smaller, safer change that lets the existing conflict-detection path surface the collision to the user after both devices push.\n- **Surface the collision via existing conflict detection rather than blocking sync**: Once both devices push their authoritative mappings, the same folder will appear claimed by two different identities, and the existing notification path prompts the user to rename one side. This keeps the fix self-contained and avoids adding a new blocking error path that could stall sync on a device that has no way to resolve the conflict automatically.",
+			"filesAffected": [
+				"cli/src/sync/RepoMapping.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Transcript files now correctly reach the remote vault during sync",
+			"trigger": "Transcript files were being silently excluded from sync. The list of allowed paths in the sync filter and the list of paths the version-control ignore file permitted had drifted apart, so files that passed one check were blocked by the other and never synchronized.",
+			"response": "- `AllowList.ts` was updated to replace the old `.transcripts/*.txt` pattern with `.jolli/transcripts/<hash>.json`, matching the actual on-disk layout used by the storage layer and the path pattern written into the repository's ignore file by the bootstrap process.\n- All related tests in `AllowList.test.ts` were updated to reflect the new path shape, and a dedicated test was added to confirm the legacy path is now explicitly rejected, documenting the historical drift as a known regression point.",
+			"decisions": "Align the allow-list to the actual storage layout rather than patching the ignore file: the storage layer and the bootstrap-written ignore file already agreed on the correct path shape. The allow-list was the odd one out. Changing it required no modifications to how files are written or how the ignore file is generated, and it closed the gap with the smallest possible blast radius.",
+			"filesAffected": [
+				"cli/src/sync/AllowList.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix type errors and sidebar always showing branch info from the wrong repository",
+			"trigger": "Several TypeScript type errors had accumulated across the codebase, blocking a clean typecheck pass. One of these errors masked a silent runtime bug in the VS Code sidebar where users with multiple repositories open could see branch information from the wrong project.",
+			"response": "- Fixed `cli/src/core/StaleChildMarkdownCleanup.ts`: widened the `prunePotentiallyEmptyMappings` parameter to accept `string | null | undefined` (matching the actual type of legacy index entries), and corrected a comparison from strict `=== null` to loose `== null` so that legacy entries with `undefined` are correctly treated as branch roots rather than being silently pruned.\n- Fixed `cli/src/site/ContentMirror.ts`: replaced `.filter(Boolean)` with a typed predicate `.filter((n): n is string => Boolean(n))` so TypeScript recognises the array element type as narrowed to `string` after filtering, resolving downstream argument type errors.\n- Fixed `vscode/src/views/SidebarWebviewProvider.ts`: corrected a field name from `isCurrentRepo` to `isCurrent` on the `RepoChoice` type, which also resolved the runtime bug where the sidebar always fell back to the first repo in the list rather than the actual current workspace repo. Updated the corresponding test fixtures in `SidebarWebviewProvider.test.ts` to use the renamed field.",
+			"decisions": "- **Fix the semantic bug alongside the type fix in the cleanup file**: The strict-to-loose comparison change was not purely cosmetic — the strict comparison was silently skipping legacy entries, contradicting documented backward-compatibility intent. Widening the type without fixing the comparison would have introduced a regression, so both changes were made as an atomic pair.\n- **Typed predicate over a type assertion for the filter fix**: Using a type predicate in the filter callback is the idiomatic TypeScript solution and carries no runtime cost or behavior change. A type assertion would have achieved the same compiler result but would be less safe if the upstream type ever changed.",
+			"todo": "Branch coverage remains at 95.1% (below the 96% threshold) due to gaps in the sync engine files that predate this work. Closing that gap requires adding targeted test cases across several sync engine files and was explicitly deferred.",
+			"filesAffected": [
+				"cli/src/core/StaleChildMarkdownCleanup.ts",
+				"cli/src/site/ContentMirror.ts",
+				"vscode/src/views/SidebarWebviewProvider.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Isolate acceptance test lock files from the user's live sync process",
+			"trigger": "Running the sync acceptance tests on a machine where the IDE or CLI was actively syncing caused both test cases to time out waiting for a global lock file, meaning the tests never exercised any business logic.",
+			"response": "`cli/src/sync/SyncLock.ts` was updated to respect a `JOLLI_SYNC_LOCK_DIR` environment variable override. The acceptance test helper sets this variable to a temporary directory, so test rounds acquire their own isolated lock and never contend with the user's real sync process.",
+			"decisions": "An environment variable injection point was preferred over patching the home directory for the whole process. Overriding the home directory is a blunt instrument that can affect other file lookups in the same process; a targeted variable for just the lock path is narrower and easier to reason about in test output.",
+			"filesAffected": [
+				"cli/src/sync/SyncLock.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		},
+		{
+			"title": "Remove two no-op sync commands from the command palette",
+			"trigger": "Two commands in the IDE's command palette — \"Sign Out of Memory Bank Sync\" and \"View Memory Bank Sync Conflicts\" — did nothing useful. The sign-out command showed a message explaining there was nothing to sign out of, and the conflicts command simply opened the sidebar without highlighting any conflicts.",
+			"response": "Both commands were removed from the runtime registration, the IDE extension manifest, and their associated tests. The sign-out command was identified as a leftover from a design that was later changed to mint fresh credentials on every sync round. The conflicts command was a placeholder that delegated entirely to the generic sidebar-open command.",
+			"decisions": "- **Delete rather than keep as placeholders**: A command that appears in the palette but does nothing useful is worse than no command — users who find it will either be confused by the non-action or incorrectly conclude that something failed. The correct approach is to add a real conflicts panel when that feature is built, not to maintain a misleading stub in the meantime.\n- **Sign-out command was design debt, not intentional UX**: The original rationale for keeping the sign-out command was that it reassured users there was no cached token to worry about. On review, a toast message triggered by a \"Sign Out\" button is more likely to create confusion than resolve it, and the same information belongs in documentation rather than a fake command.",
+			"filesAffected": [
+				"vscode/src/sync/SyncCommands.ts",
+				"vscode/package.json"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		}
+	],
+	"recap": "A new `jolli sync-memory-bank",
+	"diffStats": {
+		"filesChanged": 41,
+		"insertions": 1592,
+		"deletions": 309
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "7fb106688b58cbd899324845b3119bc7d21f2e12",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T02:29:07.958Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 15199,
+				"outputTokens": 8192,
+				"apiLatencyMs": 189457,
+				"stopReason": "max_tokens",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 28,
+			"conversationTurns": 14,
+			"diffStats": {
+				"filesChanged": 41,
+				"insertions": 1592,
+				"deletions": 309
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "a54ac4d38963e870691a202ba4fb0fb71f148e57",
+					"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-21T10:48:14.000Z",
+					"branch": "device-to-device-sync",
+					"generatedAt": "2026-05-22T01:03:37.411Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 13209,
+						"outputTokens": 7568,
+						"apiLatencyMs": 174270,
+						"stopReason": "end_turn",
+						"source": "anthropic-config"
+					},
+					"transcriptEntries": 6,
+					"conversationTurns": 3,
+					"diffStats": {
+						"filesChanged": 32,
+						"insertions": 1155,
+						"deletions": 217
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "06433e85097e026dcd7478c42714004c4c1798c0",
+							"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-21T10:48:14.000Z",
+							"branch": "device-to-device-sync",
+							"generatedAt": "2026-05-21T16:18:06.017Z",
+							"commitType": "amend",
+							"commitSource": "plugin",
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 11706,
+								"outputTokens": 6267,
+								"apiLatencyMs": 144993,
+								"stopReason": "end_turn",
+								"source": "anthropic-config"
+							},
+							"transcriptEntries": 2,
+							"conversationTurns": 1,
+							"diffStats": {
+								"filesChanged": 31,
+								"insertions": 975,
+								"deletions": 194
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "f056ef863ed4c2e5267ee596e406e2d58ee6b146",
+									"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-21T10:48:14.000Z",
+									"branch": "device-to-device-sync",
+									"generatedAt": "2026-05-21T16:09:01.589Z",
+									"commitType": "amend",
+									"commitSource": "plugin",
+									"llm": {
+										"model": "claude-sonnet-4-6",
+										"inputTokens": 11249,
+										"outputTokens": 5685,
+										"apiLatencyMs": 132323,
+										"stopReason": "end_turn",
+										"source": "anthropic-config"
+									},
+									"transcriptEntries": 8,
+									"conversationTurns": 4,
+									"diffStats": {
+										"filesChanged": 31,
+										"insertions": 911,
+										"deletions": 142
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "f112ad54a835c190234fc69354fcee9178230fd1",
+											"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-21T10:48:14.000Z",
+											"branch": "device-to-device-sync",
+											"generatedAt": "2026-05-21T15:16:40.680Z",
+											"commitType": "amend",
+											"commitSource": "plugin",
+											"llm": {
+												"model": "claude-sonnet-4-6",
+												"inputTokens": 9893,
+												"outputTokens": 4091,
+												"apiLatencyMs": 97379,
+												"stopReason": "end_turn",
+												"source": "anthropic-config"
+											},
+											"transcriptEntries": 12,
+											"conversationTurns": 6,
+											"diffStats": {
+												"filesChanged": 29,
+												"insertions": 659,
+												"deletions": 91
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "b573d871739b8bccc8494e3eb866b4bfcc9af3b5",
+													"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-21T10:48:14.000Z",
+													"branch": "device-to-device-sync",
+													"generatedAt": "2026-05-21T14:16:53.347Z",
+													"commitType": "amend",
+													"commitSource": "plugin",
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 9338,
+														"outputTokens": 3830,
+														"apiLatencyMs": 103917,
+														"stopReason": "end_turn",
+														"source": "anthropic-config"
+													},
+													"transcriptEntries": 8,
+													"conversationTurns": 4,
+													"diffStats": {
+														"filesChanged": 19,
+														"insertions": 620,
+														"deletions": 31
+													},
+													"children": [
+														{
+															"version": 4,
+															"commitHash": "1a266434a02dbcc3c75bda026cbae273638011b0",
+															"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-21T10:48:14.000Z",
+															"branch": "device-to-device-sync",
+															"generatedAt": "2026-05-21T12:01:55.423Z",
+															"commitType": "amend",
+															"commitSource": "plugin",
+															"llm": {
+																"model": "claude-sonnet-4-6",
+																"inputTokens": 8125,
+																"outputTokens": 2471,
+																"apiLatencyMs": 59845,
+																"stopReason": "end_turn",
+																"source": "anthropic-config"
+															},
+															"transcriptEntries": 8,
+															"conversationTurns": 4,
+															"diffStats": {
+																"filesChanged": 14,
+																"insertions": 518,
+																"deletions": 18
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "64a71f58c970525619282bb45f0b7dad218b698a",
+																	"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-21T10:48:14.000Z",
+																	"branch": "device-to-device-sync",
+																	"generatedAt": "2026-05-21T10:48:49.005Z",
+																	"commitType": "commit",
+																	"commitSource": "plugin",
+																	"transcriptEntries": 16,
+																	"conversationTurns": 8,
+																	"llm": {
+																		"model": "claude-sonnet-4-6",
+																		"inputTokens": 16960,
+																		"outputTokens": 1394,
+																		"apiLatencyMs": 34067,
+																		"stopReason": "end_turn",
+																		"source": "anthropic-config"
+																	},
+																	"stats": {
+																		"filesChanged": 10,
+																		"insertions": 326,
+																		"deletions": 7
+																	},
+																	"diffStats": {
+																		"filesChanged": 10,
+																		"insertions": 326,
+																		"deletions": 7
+																	}
+																}
+															]
+														}
+													]
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"7fb106688b58cbd899324845b3119bc7d21f2e12",
+		"a54ac4d38963e870691a202ba4fb0fb71f148e57",
+		"06433e85097e026dcd7478c42714004c4c1798c0",
+		"f056ef863ed4c2e5267ee596e406e2d58ee6b146",
+		"f112ad54a835c190234fc69354fcee9178230fd1",
+		"b573d871739b8bccc8494e3eb866b4bfcc9af3b5",
+		"1a266434a02dbcc3c75bda026cbae273638011b0",
+		"64a71f58c970525619282bb45f0b7dad218b698a"
+	]
+}

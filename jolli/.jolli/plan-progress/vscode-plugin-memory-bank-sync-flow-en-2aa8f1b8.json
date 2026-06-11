@@ -1,0 +1,223 @@
+{
+	"version": 1,
+	"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+	"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+	"commitDate": "2026-05-19T08:41:10.000Z",
+	"planSlug": "vscode-plugin-memory-bank-sync-flow-en-2aa8f1b8",
+	"originalSlug": "vscode-plugin-memory-bank-sync-flow-en",
+	"summary": "The developer implemented the complete backend infrastructure for Personal Memory Bank vault sync (JOLLI-1316), including new API endpoints, GitHub App configuration, provisioning service, and a Redis-cached direct mirror read path for the web UI, then debugged the full end-to-end flow through GitHub App installation issues until sync succeeded.",
+	"steps": [
+		{
+			"id": "phase0-1",
+			"description": "Create GitHub org: jolli-vaults",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase0-2",
+			"description": "Register GitHub App 'Jolli Vault Sync' with required permissions",
+			"status": "in_progress",
+			"note": "The GitHub App was registered and configured during the session, but required multiple debugging rounds: the installation ID was off by one digit (133366477 vs 133366183), the App was initially installed on the personal account instead of the org, and permissions were missing (only contents:read was set, needed contents:write + administration:write). The session resolved these by changing App visibility to 'Any account' and reinstalling on jolli-foster-est org."
+		},
+		{
+			"id": "phase0-3",
+			"description": "Install the App onto jolli-vaults org, obtain installation_id",
+			"status": "in_progress",
+			"note": "App was installed on jolli-foster-est (the dev org analog) with installation_id 133588725 after fixing the 'Only on this account' restriction. Production jolli-vaults org setup is not yet done."
+		},
+		{
+			"id": "phase0-4",
+			"description": "Store private key + installation_id + webhook secret in AWS Parameter Store",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase0-5",
+			"description": "Backend schema additions on personal_spaces table (gitBackend, gitRepoSlug, gitRepoUrl, latestCommitSha)",
+			"status": "in_progress",
+			"note": "The diff adds backingType support to SpaceDao (createPersonalSpaceIfNeeded with opts, new setBackingType method) and the new MEMORY_BANK_SYNC API key scope. The schema uses backing_type on the spaces table rather than the gitRepoSlug/gitBackend columns described in the plan, reflecting the actual implementation approach."
+		},
+		{
+			"id": "phase0-6",
+			"description": "Deploy backend with POST /api/mb-sync/credentials and POST /v1/webhooks/github endpoints",
+			"status": "completed",
+			"note": "The diff adds MemoryBankSyncRouter mounted at /api/mb-sync with credentials, notify-push, ai-merge, legacy-content, and complete-migration endpoints — more than the plan originally specified, reflecting the updated backend contract from jolli-1316-aggregate-merge-design.md. The router is wired into AppFactory.ts behind apiKeyMiddleware."
+		},
+		{
+			"id": "phase1-1",
+			"description": "User logs in to Jolli, plugin obtains device-scoped API key (JOLLI-1519)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase1-2",
+			"description": "Plugin calls POST /api/mb-sync/credentials on first sync",
+			"status": "completed",
+			"note": "Fully implemented in MemoryBankSyncRouter with provisioning service integration. The endpoint is idempotent — re-checks GitHub for repo existence on every call rather than storing a 'provisioned' flag, which self-heals deleted repos. The conversation confirmed this design explicitly when the developer deleted the repo and re-synced."
+		},
+		{
+			"id": "phase1-3",
+			"description": "Backend validates devKey, looks up space.gitRepoSlug (null on first time)",
+			"status": "completed",
+			"note": "Implemented via apiKeyMiddleware + requireApiKeyScope(MEMORY_BANK_SYNC). The MEMORY_BANK_SYNC scope was added to DEFAULT_API_KEY_SCOPES so existing device keys automatically have it."
+		},
+		{
+			"id": "phase1-4",
+			"description": "Backend generates slug, signs App JWT, mints admin token, creates repo on GitHub",
+			"status": "completed",
+			"note": "Implemented in JolliVaultProvisioningService.ensureGithubRepoExists with idempotent GET-then-POST logic and 422 race condition handling. The getVaultGithubApp() function was added to GitHubApp.ts to load credentials from JM_VAULT_GITHUB_APP_INFO config."
+		},
+		{
+			"id": "phase1-5",
+			"description": "Backend writes DB (space.gitRepoSlug, space.gitBackend), mints scoped token, returns to plugin",
+			"status": "completed",
+			"note": "Implemented via spaceContentBackingDao.upsertBacking and mintVaultInstallationToken. The response shape matches the updated contract (token, expiresAt, repoFullName, repoCloneUrl, defaultBranch, githubRepoCreated, personalSpaceBacking)."
+		},
+		{
+			"id": "phase1-6",
+			"description": "Plugin caches token, git clones repo, adds local KB files, commits and pushes",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase1-7",
+			"description": "Plugin calls POST /api/mb-sync/notify-push after push",
+			"status": "completed",
+			"note": "Endpoint implemented with { commitSha, branch } body (matching updated contract, not the { sha } shape in the plan). The ingest service validates .jolli/ aggregate files. The conversation confirmed the notify-push body shape change from the plan."
+		},
+		{
+			"id": "phase2-1",
+			"description": "Plugin detects KB file change (debounced 2s), checks token cache",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase2-2",
+			"description": "Plugin calls POST /api/mb-sync/credentials if token expired",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase2-3",
+			"description": "Plugin git fetch, local merge/AI merge on conflict, commit + push",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase2-4",
+			"description": "Plugin calls POST /api/mb-sync/notify-push after push",
+			"status": "completed",
+			"note": "Same as phase1-7 — endpoint is shared for both first sync and regular sync rounds."
+		},
+		{
+			"id": "phase2-5",
+			"description": "Backend receives notify-push and/or GitHub webhook, fetches into local mirror, updates latestCommitSha",
+			"status": "in_progress",
+			"note": "The notify-push handler and ingest service are implemented. The local mirror pull (ensureMirrorPulled) is implemented in JolliVaultGitMirror. However, the GitHub webhook handler (/v1/webhooks/github) for vault repos is not fully wired — the conversation mentioned it only logs without emitting events. The three-tier triggering (notify-push + webhook + reconciler) from §4.2 is only partially implemented."
+		},
+		{
+			"id": "phase2-6",
+			"description": "Backend optionally triggers downstream indexing/cache invalidation",
+			"status": "completed",
+			"note": "Implemented as Redis-cached direct mirror read (VaultMirrorContentSource) rather than the git_space_docs table approach. This was a significant design decision made during the session: git_space_docs was initially used as a temporary bridge, then replaced with commit-SHA-versioned Redis cache keys that eliminate stale data windows and require only a DEL on push rather than a full table rebuild."
+		},
+		{
+			"id": "phase3-1",
+			"description": "Multi-device login: Device B gets its own device key, calls /credentials, gets same repo URL with new token",
+			"status": "completed",
+			"note": "The credentials endpoint is stateless with respect to device — any valid device key for the same user gets the same repo URL and a fresh token. No device-specific state is stored."
+		},
+		{
+			"id": "phase4-1",
+			"description": "Device revocation: DELETE /v1/devices/B, backend marks devKey as revoked",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase5-1",
+			"description": "Token renewal: plugin detects cache miss, re-mints token mid-sync",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase6-1",
+			"description": "S3 cold backup daily cron: list repos, mint read tokens, git clone --mirror, tar.gz + encrypt, upload to S3",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase7-1",
+			"description": "Disaster recovery: migrate to self-hosted Gitea",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "config-1",
+			"description": "Backend Config.ts additions: JM_VAULT_SYNC_ENABLED, JM_VAULT_GITHUB_APP_INFO, JM_VAULT_INSTALLATION_ID, JM_VAULT_ORG, JM_VAULT_MIRROR_DIR",
+			"status": "completed",
+			"note": "All five config fields added to Config.ts with appropriate types and defaults. JM_VAULT_MIRROR_DIR defaults to /var/lib/jolli/vaults which caused a runtime failure in the session (directory didn't exist, no write permission) — the developer had to manually set it to /home/foste/.jolli-vaults-mirror. This suggests the default path needs pre-creation documentation or a startup check."
+		},
+		{
+			"id": "runbook-14.1",
+			"description": "Create the jolli-vaults GitHub Org",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "runbook-14.2",
+			"description": "Register GitHub App 'Jolli Vault Sync' with correct permissions and webhook",
+			"status": "in_progress",
+			"note": "Done for dev environment (jolli-fosterhan app) but not for production. The session surfaced that the App must be set to 'Any account' visibility to install on orgs, and that Administration:write permission is required for repo creation — both were missing initially."
+		},
+		{
+			"id": "runbook-14.3",
+			"description": "Download and save the private key",
+			"status": "in_progress",
+			"note": "Done for dev environment. The session verified the key fingerprint directly via openssl to diagnose the 404 installation ID mismatch."
+		},
+		{
+			"id": "runbook-14.4",
+			"description": "Install the App onto the jolli-vaults org, record installation_id",
+			"status": "in_progress",
+			"note": "Done for dev org jolli-foster-est with installation_id 133588725. The session went through three wrong installation IDs before landing on the correct one."
+		},
+		{
+			"id": "runbook-14.5",
+			"description": "Write credentials into AWS Parameter Store",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "runbook-14.6",
+			"description": "Backend environment variables / Config.ts additions",
+			"status": "completed",
+			"note": "Config.ts additions are in the diff. The session used .env.local for dev rather than Parameter Store — the conversation noted this should be moved to SSM SecureString for production per existing feedback memory."
+		},
+		{
+			"id": "runbook-14.7",
+			"description": "Verification: manually run a mint flow with the Node.js script",
+			"status": "completed",
+			"note": "The session performed direct API verification via curl rather than the Node.js script in the runbook, which proved more effective for diagnosing the chain of installation ID, org, and permission issues."
+		},
+		{
+			"id": "runbook-14.8",
+			"description": "Troubleshooting guide",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "runbook-14.9",
+			"description": "Rotation / Emergency procedures",
+			"status": "not_started",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 55367,
+		"outputTokens": 3212,
+		"apiLatencyMs": 58680,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

@@ -1,0 +1,442 @@
+{
+	"version": 1,
+	"files": [
+		{
+			"path": "release-personal-space-write-lock-on-sync/fix-stagevault-data-loss-replace-unstagepaths-with-13d7d560.md",
+			"fileId": "13d7d56044000f07c04847a86d02df5bd84f310e",
+			"type": "commit",
+			"fingerprint": "9714fde93d198a16b9a91c00e5bb56633185ed101b91addc96b4a69d3836a6a0",
+			"source": {
+				"commitHash": "13d7d56044000f07c04847a86d02df5bd84f310e",
+				"branch": "release-personal-space-write-lock-on-sync",
+				"generatedAt": "2026-05-27T08:26:11.705Z"
+			},
+			"title": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths"
+		},
+		{
+			"path": "show-sync-status-in-the-same-UI/add-stale-rebase-and-lock-file-self-heal-to-syncen-1df3e3ae.md",
+			"fileId": "1df3e3ae7f4516fb360195a93f01048396c5f336",
+			"type": "commit",
+			"fingerprint": "8d643b500a7401d9550c37f96ac52f32f933a0adc4025fcd314472569a030f6a",
+			"source": {
+				"commitHash": "1df3e3ae7f4516fb360195a93f01048396c5f336",
+				"branch": "show-sync-status-in-the-same-UI",
+				"generatedAt": "2026-05-25T12:10:21.078Z"
+			},
+			"title": "Add stale rebase and lock-file self-heal to SyncEngine and GitClient"
+		},
+		{
+			"path": "bug-clicking-a-renamed-file-in-the-changes-panel/vscode-fix-diff-failure-when-opening-a-renamed-fil-48a2a9b6.md",
+			"fileId": "48a2a9b6c7fe9b6dc8b22b6c326c00777087bd70",
+			"type": "commit",
+			"fingerprint": "c78967995a226bf86eeddb61936f5539e9830c95e5d81acc3015e9fc01a97856",
+			"source": {
+				"commitHash": "48a2a9b6c7fe9b6dc8b22b6c326c00777087bd70",
+				"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+				"generatedAt": "2026-06-02T02:43:31.148Z"
+			},
+			"title": "vscode: fix diff failure when opening a renamed file from the Changes panel"
+		},
+		{
+			"path": "release-personal-space-write-lock-on-sync/fix-stagevault-data-loss-replace-unstagepaths-with-53a89969.md",
+			"fileId": "53a899697fec6e64cc9e3760625ff74daae606c5",
+			"type": "commit",
+			"fingerprint": "787be23b477af9223c8fe9fd353e927e5207c9f956a6cc7e57bd9597d5ab3f9f",
+			"source": {
+				"commitHash": "53a899697fec6e64cc9e3760625ff74daae606c5",
+				"branch": "release-personal-space-write-lock-on-sync",
+				"generatedAt": "2026-05-29T11:52:00.646Z"
+			},
+			"title": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths"
+		},
+		{
+			"path": "show-sync-status-in-the-same-UI/add-vault-write-lock-allowlist-staging-and-self-he-7351583f.md",
+			"fileId": "7351583f42e89d69811cf485484dcd6371374c32",
+			"type": "commit",
+			"fingerprint": "21f68b999c5cd1160677bfa4cd14d902b48047d9bd65a313d151de8427726f70",
+			"source": {
+				"commitHash": "7351583f42e89d69811cf485484dcd6371374c32",
+				"branch": "show-sync-status-in-the-same-UI",
+				"generatedAt": "2026-05-26T22:57:45.943Z"
+			},
+			"title": "Add vault-write lock, allowlist staging, and self-healing sync logic"
+		},
+		{
+			"path": "show-sync-status-in-the-same-UI/add-sync-phase-indicators-and-self-healing-rebasel-8f5b5d4a.md",
+			"fileId": "8f5b5d4abf3fc917eff72b438f484b53e121ca7a",
+			"type": "commit",
+			"fingerprint": "56239ac865622bdd7981f263627cdfb7b22a7113ac114b255cb45b5f0452e358",
+			"source": {
+				"commitHash": "8f5b5d4abf3fc917eff72b438f484b53e121ca7a",
+				"branch": "show-sync-status-in-the-same-UI",
+				"generatedAt": "2026-05-26T01:16:03.641Z"
+			},
+			"title": "Add sync phase indicators and self-healing rebase/lock-file logic"
+		},
+		{
+			"path": "device-to-device-sync/closes-jolli-1563-overhaul-sync-engine-with-securi-94ca91ce.md",
+			"fileId": "94ca91ce5dec2552d4227f4fb6a644098e36d744",
+			"type": "commit",
+			"fingerprint": "7c29da870d579f1d92c37c51a80c9c1d6843c30d345abd9ce48413f987d134ab",
+			"source": {
+				"commitHash": "94ca91ce5dec2552d4227f4fb6a644098e36d744",
+				"branch": "device-to-device-sync",
+				"generatedAt": "2026-05-22T09:55:01.460Z"
+			},
+			"title": "Closes JOLLI-1563: Overhaul sync engine with security hardening, conflict recovery, and space binding support"
+		},
+		{
+			"path": "add-device-lable-support/add-devicelabel-support-to-cli-and-vscode-auth-log-96dd13c3.md",
+			"fileId": "96dd13c39d29bc4ac7678d255e80ef58941dd0b4",
+			"type": "commit",
+			"fingerprint": "dec2ecbd2e4bcf32849b5aea83582761adc6b61eef6f0ff6dbbbde9a4efc93d8",
+			"source": {
+				"commitHash": "96dd13c39d29bc4ac7678d255e80ef58941dd0b4",
+				"branch": "add-device-lable-support",
+				"generatedAt": "2026-05-15T15:29:01.135Z"
+			},
+			"title": "Add device_label support to CLI and VSCode auth login URLs"
+		},
+		{
+			"path": "show-sync-status-in-the-same-UI/add-sync-phase-indicators-and-self-healing-rebasel-bf6d9760.md",
+			"fileId": "bf6d97600d015d0552f272921854d8bc75c53c69",
+			"type": "commit",
+			"fingerprint": "7c2adbde60ca5d59a82ad7ec2d8a31a4c4fe957c18ddd6ad4734cdfd9830ede5",
+			"source": {
+				"commitHash": "bf6d97600d015d0552f272921854d8bc75c53c69",
+				"branch": "show-sync-status-in-the-same-UI",
+				"generatedAt": "2026-05-25T15:43:26.071Z"
+			},
+			"title": "Add sync phase indicators and self-healing rebase/lock-file logic"
+		},
+		{
+			"path": "fix-first-bind-completemigration-409/fix-completemigration-defer-to-also-guard-born-but-bfdddec3.md",
+			"fileId": "bfdddec3a7c0b07a60cb9ffa3b6d0e90c8bd971c",
+			"type": "commit",
+			"fingerprint": "1bce03fc2685f69ec3b33dfc7f8fe6564982327477ddd2435034280e35341040",
+			"source": {
+				"commitHash": "bfdddec3a7c0b07a60cb9ffa3b6d0e90c8bd971c",
+				"branch": "fix-first-bind-completemigration-409",
+				"generatedAt": "2026-06-02T05:27:29.757Z"
+			},
+			"title": "Fix completeMigration defer to also guard born-but-unpushed HEAD"
+		},
+		{
+			"path": "device-to-device-sync/implement-model-2-passive-transcript-toggle-throw-ef13c575.md",
+			"fileId": "ef13c575b5c70c07d371ca804adc40e38bf15806",
+			"type": "commit",
+			"fingerprint": "494b4a801777ba562ce6b785029552d1527f348ef3844407b3cfe10fbb2f3c0e",
+			"source": {
+				"commitHash": "ef13c575b5c70c07d371ca804adc40e38bf15806",
+				"branch": "device-to-device-sync",
+				"generatedAt": "2026-05-23T14:48:38.169Z"
+			},
+			"title": "Implement Model 2 passive transcript toggle, throw on git rm errors"
+		},
+		{
+			"path": "release-personal-space-write-lock-on-sync/plan--eager-forging-bonbon-13d7d560.md",
+			"fileId": "plan:eager-forging-bonbon-13d7d560",
+			"type": "plan",
+			"fingerprint": "eb8be1edaceeb2a3f0180fdda8909ba75d5ca4f7e910f349d8c9e1be3e58a3d7",
+			"source": {
+				"branch": "release-personal-space-write-lock-on-sync"
+			},
+			"title": "JOLLI-1577 — Release Personal Space write-lock on every sync round outcome"
+		},
+		{
+			"path": "release-personal-space-write-lock-on-sync/plan--eager-forging-bonbon-8fbb1615.md",
+			"fileId": "plan:eager-forging-bonbon-8fbb1615",
+			"type": "plan",
+			"fingerprint": "988c1f213ac8d3209d6635d420333a58b41ad3571b7783865431420c2c0de853",
+			"source": {
+				"branch": "release-personal-space-write-lock-on-sync"
+			},
+			"title": "JOLLI-1577 — Release Personal Space write-lock on every sync round outcome"
+		},
+		{
+			"path": "fix-first-bind-completemigration-409/plan--fix-first-bind-completemigration-409-deadlock-094dec18.md",
+			"fileId": "plan:fix-first-bind-completemigration-409-deadlock-094dec18",
+			"type": "plan",
+			"fingerprint": "e138380022639f24c3dd2fe91e107af447138fdcfc5d3aa7bfecfb1f14386abe",
+			"source": {
+				"branch": "fix-first-bind-completemigration-409"
+			},
+			"title": "Plan: Fix first-bind `completeMigration` 409 deadlock (bootstrap-merge regression)"
+		},
+		{
+			"path": "device-to-device-sync/plan--plan-personal-memory-bank-jolly-breeze-3a2cca60.md",
+			"fileId": "plan:plan-personal-memory-bank-jolly-breeze-3a2cca60",
+			"type": "plan",
+			"fingerprint": "6a43211360a6e7824e60ba5e1eb1230961a1fd3c1a5960cc6d9abb4ae0edfaae",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan"
+		},
+		{
+			"path": "device-to-device-sync/plan--plan-personal-memory-bank-jolly-breeze-3fc373e7.md",
+			"fileId": "plan:plan-personal-memory-bank-jolly-breeze-3fc373e7",
+			"type": "plan",
+			"fingerprint": "850b1e76340ef8b4ecd749fcfce617924c387a65f67f2785f0747003252c2c3e",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan"
+		},
+		{
+			"path": "device-to-device-sync/plan--plan-personal-memory-bank-jolly-breeze-a4aa3718.md",
+			"fileId": "plan:plan-personal-memory-bank-jolly-breeze-a4aa3718",
+			"type": "plan",
+			"fingerprint": "da3602f0d2ebf78d6a20f06c49c5399fe5ec6ca956bd90389243bf7565f21032",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan"
+		},
+		{
+			"path": "device-to-device-sync/plan--plan-personal-memory-bank-jolly-breeze-d60fa902.md",
+			"fileId": "plan:plan-personal-memory-bank-jolly-breeze-d60fa902",
+			"type": "plan",
+			"fingerprint": "d22f45987d55d31ffe5edc755876b7630546da4a7e55a5254c3575c8cc954162",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan"
+		},
+		{
+			"path": "device-to-device-sync/plan--plan-personal-memory-bank-jolly-breeze-ef13c575.md",
+			"fileId": "plan:plan-personal-memory-bank-jolly-breeze-ef13c575",
+			"type": "plan",
+			"fingerprint": "18ec909ba6b3470350be246f01045a34b4a85e9096a25c3ebfcea071639746d2",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan"
+		},
+		{
+			"path": "show-sync-status-in-the-same-UI/plan--problem-today-jolli-memory-fuzzy-stallman-01de9f4d.md",
+			"fileId": "plan:problem-today-jolli-memory-fuzzy-stallman-01de9f4d",
+			"type": "plan",
+			"fingerprint": "427de48559d5fc5106a6f75312a8befb8a19409e1a5938bf34015276688f3884",
+			"source": {
+				"branch": "show-sync-status-in-the-same-UI"
+			},
+			"title": "Unify \"Jolli Memory is busy\" UI into the Branch-tab toolbar"
+		},
+		{
+			"path": "show-sync-status-in-the-same-UI/plan--problem-today-jolli-memory-fuzzy-stallman-1df3e3ae.md",
+			"fileId": "plan:problem-today-jolli-memory-fuzzy-stallman-1df3e3ae",
+			"type": "plan",
+			"fingerprint": "764302c94fe45f03e1e60a7c49c88723bdbc5e9e4ad9ca8d101c0b10462ea25d",
+			"source": {
+				"branch": "show-sync-status-in-the-same-UI"
+			},
+			"title": "Unify \"Jolli Memory is busy\" UI into the Branch-tab toolbar"
+		},
+		{
+			"path": "show-sync-status-in-the-same-UI/plan--sync-allowlist-staging-8d158924.md",
+			"fileId": "plan:sync-allowlist-staging-8d158924",
+			"type": "plan",
+			"fingerprint": "cf3306ac0fb740cc0c51eb1140a1e1bc749eca8194f6f734f2b3baf40a35c03a",
+			"source": {
+				"branch": "show-sync-status-in-the-same-UI"
+			},
+			"title": "Sync staging: `git add --all` → owned-path allowlist"
+		},
+		{
+			"path": "release-personal-space-write-lock-on-sync/plan--sync-bootstrap-merge-fresh-local-8fbb1615.md",
+			"fileId": "plan:sync-bootstrap-merge-fresh-local-8fbb1615",
+			"type": "plan",
+			"fingerprint": "63fed2b844bc567e891dc312ec2d5cd23822dfb5a9c5e2395c662e5675018aaa",
+			"source": {
+				"branch": "release-personal-space-write-lock-on-sync"
+			},
+			"title": "Sync — Bootstrap Merge：本地全新 vault + 远端已有仓库"
+		},
+		{
+			"path": "device-to-device-sync/plan--sync-symlink-quarantine-terminal-ef13c575.md",
+			"fileId": "plan:sync-symlink-quarantine-terminal-ef13c575",
+			"type": "plan",
+			"fingerprint": "3518ae09e755a7b923d1106be1fff7d19615622ae46d4b29fc79bb5ccf849527",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Plan: I6 — promote symlink-sweep failures to terminal `symlink_quarantine_failed`"
+		},
+		{
+			"path": "device-to-device-sync/plan--vscode-plugin-memory-bank-final-plan-a4aa3718.md",
+			"fileId": "plan:vscode-plugin-memory-bank-final-plan-a4aa3718",
+			"type": "plan",
+			"fingerprint": "d436f6ac8a4a96a37a881092e0d91bbca82931550e083c14a62fe735697b6a5c",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)"
+		},
+		{
+			"path": "device-to-device-sync/plan--vscode-plugin-memory-bank-final-plan-d60fa902.md",
+			"fileId": "plan:vscode-plugin-memory-bank-final-plan-d60fa902",
+			"type": "plan",
+			"fingerprint": "4dcb354bfce21851e3f32e924a3ddf412b0ef0320842efc11e547778b3236040",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)"
+		},
+		{
+			"path": "device-to-device-sync/plan--vscode-plugin-memory-bank-sync-flow-d60fa902.md",
+			"fileId": "plan:vscode-plugin-memory-bank-sync-flow-d60fa902",
+			"type": "plan",
+			"fingerprint": "a71dc0b83262537b89eb15732b679b7d979ad259a6e49ec333596cf84a458ae0",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank Sync 完整流程"
+		},
+		{
+			"path": "device-to-device-sync/plan--vscode-plugin-memory-bank-sync-flow-en-a4aa3718.md",
+			"fileId": "plan:vscode-plugin-memory-bank-sync-flow-en-a4aa3718",
+			"type": "plan",
+			"fingerprint": "eb0ea679013791af53c8402cad07ec02d11347f8e5c229f7d0d25515c1e75b48",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank Sync — Complete Flow"
+		},
+		{
+			"path": "device-to-device-sync/plan--vscode-plugin-memory-bank-sync-flow-en-d60fa902.md",
+			"fileId": "plan:vscode-plugin-memory-bank-sync-flow-en-d60fa902",
+			"type": "plan",
+			"fingerprint": "f803d4886f02fa737a61e83ef691fa2d48387e5746fb61d4f01f8c461184787f",
+			"source": {
+				"branch": "device-to-device-sync"
+			},
+			"title": "Personal Memory Bank Sync — Complete Flow"
+		},
+		{
+			"path": "fix_some_bug/plan--valiant-percolating-bonbon-815e433d.md",
+			"fileId": "plan:valiant-percolating-bonbon-815e433d",
+			"type": "plan",
+			"fingerprint": "cc1090c8dbddc6feedfb7615e4d2cf894497308ce02804f7b86d15b2bb2dfe86",
+			"updatedAt": "2026-06-11T06:17:00.972Z",
+			"source": {
+				"branch": "fix_some_bug"
+			},
+			"title": "Plan: Add Trace ID to Logs (JOLLI-1451 — client-side share)"
+		},
+		{
+			"path": "fix_some_bug/plan--fix-first-bind-completemigration-409-deadlock-815e433d.md",
+			"fileId": "plan:fix-first-bind-completemigration-409-deadlock-815e433d",
+			"type": "plan",
+			"fingerprint": "8ddf0b434f7856cbe1287d225d7ad62fb3a115d256e1bcd1ebed83b451a4869a",
+			"updatedAt": "2026-06-11T06:17:00.973Z",
+			"source": {
+				"branch": "fix_some_bug"
+			},
+			"title": "Plan: Fix first-bind `completeMigration` 409 deadlock (bootstrap-merge regression)"
+		},
+		{
+			"path": "fix_some_bug/plan--clever-percolating-wirth-815e433d.md",
+			"fileId": "plan:clever-percolating-wirth-815e433d",
+			"type": "plan",
+			"fingerprint": "97b2762046d9a9d64b4162763fe6d6a9537c59ad6fd72d16859dc112fcaafff2",
+			"updatedAt": "2026-06-11T06:17:00.974Z",
+			"source": {
+				"branch": "fix_some_bug"
+			},
+			"title": "Plan: JOLLI-1666 — graceful client diagnostics for \"non-JSON 2xx body\" sync failure"
+		},
+		{
+			"path": "fix_some_bug/fix-sshhttps-transport-split-by-folding-git-remote-6076482f.md",
+			"fileId": "6076482fe9d8b8e21797c2270e20e3beb86870ee",
+			"type": "commit",
+			"fingerprint": "17ebdea74a001b580b8e36537cd01a4afd4984dbb14d64354cc2441bec57ce9c",
+			"source": {
+				"commitHash": "6076482fe9d8b8e21797c2270e20e3beb86870ee",
+				"branch": "fix_some_bug",
+				"generatedAt": "2026-06-11T07:06:47.008Z"
+			},
+			"title": "Fix SSH/https transport split by folding git remotes to canonical https form"
+		},
+		{
+			"path": "_wiki/topic--auth-login-device-label.md",
+			"fileId": "wiki-topic-auth-login-device-label",
+			"type": "wiki",
+			"fingerprint": "8357d79c27f609fa250bda41e5003493f907b5f8fff1bfb8a03fc27f51dda79c",
+			"source": {
+				"generatedAt": "2026-06-11T06:17:34.154Z"
+			},
+			"title": "Device Label Support for CLI and VSCode Auth Login"
+		},
+		{
+			"path": "_wiki/topic--device-to-device-sync.md",
+			"fileId": "wiki-topic-device-to-device-sync",
+			"type": "wiki",
+			"fingerprint": "424dab523dbcc6619e06e8a0936e4af57892b6e4ac5bea200a333bfe275d1d91",
+			"source": {
+				"generatedAt": "2026-06-11T06:17:34.154Z"
+			},
+			"title": "Device-to-Device Sync Engine (Personal Memory Bank)"
+		},
+		{
+			"path": "_wiki/topic--sync-status-ui.md",
+			"fileId": "wiki-topic-sync-status-ui",
+			"type": "wiki",
+			"fingerprint": "c7c404d03192e140a62f9e7f388290e51d557eeac663eacb2e1ffb4fc6a79869",
+			"source": {
+				"generatedAt": "2026-06-11T06:17:34.154Z"
+			},
+			"title": "Unified Sync Status UI and Self-Healing Sync Logic"
+		},
+		{
+			"path": "_wiki/topic--personal-space-write-lock.md",
+			"fileId": "wiki-topic-personal-space-write-lock",
+			"type": "wiki",
+			"fingerprint": "4a1503c6cc5f77873a83ec930c7166bee3581b6a014d3cd6f38f7405dcb00680",
+			"source": {
+				"generatedAt": "2026-06-11T06:17:34.154Z"
+			},
+			"title": "Release Personal Space Write-Lock on Sync"
+		},
+		{
+			"path": "_wiki/topic--complete-migration-409-fix.md",
+			"fileId": "wiki-topic-complete-migration-409-fix",
+			"type": "wiki",
+			"fingerprint": "6961c089126dd9199881765f9d9e3761ae168dc1742bc12eb6fb60f08ba0c205",
+			"source": {
+				"generatedAt": "2026-06-11T06:17:34.154Z"
+			},
+			"title": "Fix completeMigration 409 Deadlock on First Bind"
+		},
+		{
+			"path": "_wiki/topic--vscode-renamed-file-diff.md",
+			"fileId": "wiki-topic-vscode-renamed-file-diff",
+			"type": "wiki",
+			"fingerprint": "516bbb05d371520220a5b2eecb7f45a7af32decf2c0e9efd5271020ba0f0a25f",
+			"source": {
+				"generatedAt": "2026-06-11T06:17:34.154Z"
+			},
+			"title": "VSCode Fix: Diff Failure When Opening Renamed File from Changes Panel"
+		},
+		{
+			"path": "_wiki/topic--transport-and-diagnostics-fixes.md",
+			"fileId": "wiki-topic-transport-and-diagnostics-fixes",
+			"type": "wiki",
+			"fingerprint": "82e95a993c2bb4208e2f5d9af841e205989e21cdd9006fef3f918fa04b667b84",
+			"source": {
+				"generatedAt": "2026-06-11T07:06:47.214Z"
+			},
+			"title": "SSH/HTTPS Transport Fix, Trace ID Logging, and Non-JSON 2xx Diagnostics"
+		},
+		{
+			"path": "_wiki/_index.md",
+			"fileId": "wiki-index",
+			"type": "wiki",
+			"fingerprint": "ee4a278592d61461bfb262b5bafc0d3e301a6152ea1600d7547f40cdad84028d",
+			"source": {
+				"generatedAt": "2026-06-11T07:08:24.327Z"
+			},
+			"title": "jolliai Knowledge Wiki"
+		}
+	]
+}

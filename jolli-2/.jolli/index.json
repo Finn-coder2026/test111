@@ -1,0 +1,1675 @@
+{
+	"version": 3,
+	"entries": [
+		{
+			"commitHash": "f24f7abb2dd46f39eae0b24091c8911cb3946b47",
+			"parentCommitHash": "657d9074daa7baf581db6efc86fbde88738b58ca",
+			"treeHash": "76e3b44391061d8573c3836fd07ef42b4744c478",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T05:25:00.000Z",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-09T08:40:52.078Z"
+		},
+		{
+			"commitHash": "657d9074daa7baf581db6efc86fbde88738b58ca",
+			"parentCommitHash": "b0f8e7051efba93d483904315a6aa25bd921ef91",
+			"treeHash": "a2372762ef67c2f9e93fa8798f29b3e2097086a5",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T05:25:00.000Z",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-09T10:54:10.539Z"
+		},
+		{
+			"commitHash": "e21e003deed670b9102d8e30570a15ef7282fbbe",
+			"parentCommitHash": "e79a8c720256fd02b07af3091e01e620a16a2490",
+			"treeHash": "a2698b6bc7041d6b360ac901195fd8135c770cb0",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1437: Fix title-strip regex and replace JolliMemoryIcon with SpaceIcon in switcher",
+			"commitDate": "2026-05-09T10:13:23.000Z",
+			"branch": "JOLLI-1437-bug-title-before",
+			"generatedAt": "2026-05-09T11:40:40.157Z"
+		},
+		{
+			"commitHash": "e79a8c720256fd02b07af3091e01e620a16a2490",
+			"parentCommitHash": null,
+			"treeHash": "088f53797d10260cb041dd4bde482c7e591db280",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1437: Fix title-strip regex and replace JolliMemoryIcon with SpaceIcon in switcher",
+			"commitDate": "2026-05-09T10:13:23.000Z",
+			"branch": "JOLLI-1437-bug-title-before",
+			"generatedAt": "2026-05-09T11:48:50.762Z",
+			"topicCount": 2,
+			"diffStats": {
+				"filesChanged": 5,
+				"insertions": 189,
+				"deletions": 111
+			}
+		},
+		{
+			"commitHash": "b0f8e7051efba93d483904315a6aa25bd921ef91",
+			"parentCommitHash": "d33776e5fd4cae062f6c8dfc6aa6a9aed817de4e",
+			"treeHash": "20dcc34aa3d78405056b6c421233af2cd963f819",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T05:25:00.000Z",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-09T12:16:49.008Z"
+		},
+		{
+			"commitHash": "d33776e5fd4cae062f6c8dfc6aa6a9aed817de4e",
+			"parentCommitHash": "ec9dcecbe3ca6404c6531c7a846ddfc499177faf",
+			"treeHash": "9458d4c8e39dc75d6db6efdbef0f77f1496d8d2a",
+			"commitType": "rebase",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T13:25:00+08:00",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-09T14:34:37.728Z"
+		},
+		{
+			"commitHash": "ec9dcecbe3ca6404c6531c7a846ddfc499177faf",
+			"parentCommitHash": "bb616c400e6667afb4efd687fd0eaccc6ea30bdf",
+			"treeHash": "e7940e90bcfdadb9f1ef1894cf72fcd901a642ce",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T05:25:00.000Z",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-09T14:38:55.034Z"
+		},
+		{
+			"commitHash": "a060c2167ce6827ef5baff629aa0cddd8584c903",
+			"parentCommitHash": "cd952971d5c7aaa6809e844156e6e231f5556b44",
+			"treeHash": "12f90358ce9d4be6bfe338503b90c9c807715e27",
+			"commitType": "commit",
+			"commitMessage": "Fix CLI re-login by routing http://localhost legacy without state or generate_api_key",
+			"commitDate": "2026-05-11T02:27:55.000Z",
+			"branch": "fix-cli-oauth-state",
+			"generatedAt": "2026-05-11T02:28:23.998Z"
+		},
+		{
+			"commitHash": "cd952971d5c7aaa6809e844156e6e231f5556b44",
+			"parentCommitHash": "30935ed93348e74a0fb24c3b315c4af8049fad49",
+			"treeHash": "e073a704ae5f9a94e68fb6b630925afbc0d808f8",
+			"commitType": "amend",
+			"commitMessage": "Fix CLI re-login by routing http://localhost legacy without state or generate_api_key",
+			"commitDate": "2026-05-11T02:27:55.000Z",
+			"branch": "fix-cli-oauth-state",
+			"generatedAt": "2026-05-11T02:32:12.246Z"
+		},
+		{
+			"commitHash": "30935ed93348e74a0fb24c3b315c4af8049fad49",
+			"parentCommitHash": "8876ae370daa2fb618a7c17719ace67930b4fa47",
+			"treeHash": "8cd84a6dbe478af84aabf30752cd444d2f50c307",
+			"commitType": "amend",
+			"commitMessage": "Fix CLI re-login by routing http://localhost legacy without state or generate_api_key",
+			"commitDate": "2026-05-11T02:27:55.000Z",
+			"branch": "fix-cli-oauth-state",
+			"generatedAt": "2026-05-11T02:36:27.040Z"
+		},
+		{
+			"commitHash": "8bfdd01cc6d0486d353e0c59f8f2bf8a318db6f1",
+			"parentCommitHash": "8876ae370daa2fb618a7c17719ace67930b4fa47",
+			"treeHash": "018625a37a30eca7a8d983dd772dde606dc2ab79",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1450: Revert tools/jollimemory edits — server fix is sufficient",
+			"commitDate": "2026-05-11T03:18:50.000Z",
+			"branch": "fix-cli-oauth-state",
+			"generatedAt": "2026-05-11T03:19:00.134Z"
+		},
+		{
+			"commitHash": "8876ae370daa2fb618a7c17719ace67930b4fa47",
+			"parentCommitHash": null,
+			"treeHash": "018625a37a30eca7a8d983dd772dde606dc2ab79",
+			"commitType": "squash",
+			"commitMessage": "Part of JOLLI-1450: Fix CLI re-login via server-side localhost routing only",
+			"commitDate": "2026-05-11T11:19:17+08:00",
+			"branch": "fix-cli-oauth-state",
+			"generatedAt": "2026-05-11T03:19:17.883Z",
+			"topicCount": 5,
+			"diffStats": {
+				"filesChanged": 6,
+				"insertions": 189,
+				"deletions": 59
+			}
+		},
+		{
+			"commitHash": "bb616c400e6667afb4efd687fd0eaccc6ea30bdf",
+			"parentCommitHash": "eb12aabbd4208e9b2812dd4f2a281e97867b4dee",
+			"treeHash": "e3512c4b993652d632d7b28a5d467678e87e9b24",
+			"commitType": "rebase",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T13:25:00+08:00",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-11T03:34:41.541Z"
+		},
+		{
+			"commitHash": "eb12aabbd4208e9b2812dd4f2a281e97867b4dee",
+			"parentCommitHash": "445de0e2e85d18c2a6a1d9e7bca330f6c040e8e9",
+			"treeHash": "a61bace3b0e8d01f8fdb6a5e7f0d9de78a7dee62",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T05:25:00.000Z",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-11T05:42:58.647Z"
+		},
+		{
+			"commitHash": "445de0e2e85d18c2a6a1d9e7bca330f6c040e8e9",
+			"parentCommitHash": "ddfc20814e0b4f260f01d00a03087fe1107da16b",
+			"treeHash": "0fd6720f613ff42e332401feca514c8f25ea5728",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T05:25:00.000Z",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-11T06:05:18.383Z"
+		},
+		{
+			"commitHash": "ddfc20814e0b4f260f01d00a03087fe1107da16b",
+			"parentCommitHash": null,
+			"treeHash": "8957935dbffe8b128fa93ec30ddb6c92c66c9c5d",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+			"commitDate": "2026-05-09T05:25:00.000Z",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"generatedAt": "2026-05-11T07:07:35.285Z",
+			"topicCount": 17,
+			"diffStats": {
+				"filesChanged": 33,
+				"insertions": 2302,
+				"deletions": 58
+			}
+		},
+		{
+			"commitHash": "cffadea0033d48f3514395da0f8703934600fc22",
+			"parentCommitHash": null,
+			"treeHash": "0b987b775f2489fa10e38e158454bbbce99d4e80",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1453: Add adopt-or-rename path to new-path push handler",
+			"commitDate": "2026-05-13T07:06:37.000Z",
+			"branch": "JOLLI-1453-push-memory-show-DuplicateNameError",
+			"generatedAt": "2026-05-13T07:07:31.260Z",
+			"topicCount": 1,
+			"diffStats": {
+				"filesChanged": 2,
+				"insertions": 705,
+				"deletions": 59
+			}
+		},
+		{
+			"commitHash": "52df7f5f1bdd795fa0380d213e98b460b994a36b",
+			"parentCommitHash": null,
+			"treeHash": "02547036cb9016a9e91d78c02ca962899b62412a",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1520: Add `app` to reserved subdomains in resolveSubdomain",
+			"commitDate": "2026-05-13T09:20:22.000Z",
+			"branch": "JOLLI-1520-login-on-appjolliai-get-cascading-429s",
+			"generatedAt": "2026-05-13T09:21:23.611Z",
+			"topicCount": 1,
+			"diffStats": {
+				"filesChanged": 2,
+				"insertions": 9,
+				"deletions": 3
+			}
+		},
+		{
+			"commitHash": "04912cb50abf2cb124c2df0e31e7443971726862",
+			"parentCommitHash": "0a005f66792a0d094c495a44f4f232c14b4a5bdf",
+			"treeHash": "8c57fd61f9930dfe9be265250a8a1b0b96396753",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1519: Add device_label support for per-device API key scoping",
+			"commitDate": "2026-05-13T11:15:50.000Z",
+			"branch": "JOLLI-1519-vscode-plugin",
+			"generatedAt": "2026-05-13T11:16:40.080Z"
+		},
+		{
+			"commitHash": "0a005f66792a0d094c495a44f4f232c14b4a5bdf",
+			"parentCommitHash": "b7cd94cc2fc4a199dd657c867033dbae9880ee72",
+			"treeHash": "324333690f28d504f3a20a7a056f6ca4446bf910",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1519: Add device_label support for per-device API key scoping",
+			"commitDate": "2026-05-13T11:15:50.000Z",
+			"branch": "JOLLI-1519-vscode-plugin",
+			"generatedAt": "2026-05-15T07:13:12.406Z"
+		},
+		{
+			"commitHash": "b7cd94cc2fc4a199dd657c867033dbae9880ee72",
+			"parentCommitHash": "4baca625db86bdf93cceef24c02688f2ee54b1d4",
+			"treeHash": "069f329fb01c61a5e83e95d9b36dd1cfff7b7eb6",
+			"commitType": "rebase",
+			"commitMessage": "Part of JOLLI-1519: Add device_label support for per-device API key scoping",
+			"commitDate": "2026-05-13T19:15:50+08:00",
+			"branch": "JOLLI-1519-vscode-plugin",
+			"generatedAt": "2026-05-15T07:22:28.418Z"
+		},
+		{
+			"commitHash": "4baca625db86bdf93cceef24c02688f2ee54b1d4",
+			"parentCommitHash": null,
+			"treeHash": "9337f30815df6ecb4b092e41244805e0a557b637",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1519: Add device_label support for per-device API key scoping",
+			"commitDate": "2026-05-13T11:15:50.000Z",
+			"branch": "JOLLI-1519-vscode-plugin",
+			"generatedAt": "2026-05-15T15:23:29.204Z",
+			"topicCount": 3,
+			"diffStats": {
+				"filesChanged": 8,
+				"insertions": 268,
+				"deletions": 3
+			}
+		},
+		{
+			"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+			"parentCommitHash": "bfbf1eb713c43e1d1bbe6e2c3093cb572d0b0249",
+			"treeHash": "e4e7c68e496131d1d74b460d4a5aa053007dd3e3",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+			"commitDate": "2026-05-19T08:41:10.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-19T08:43:49.124Z"
+		},
+		{
+			"commitHash": "3de7f42f9f01df819aa17e84badacb499a7f698b",
+			"parentCommitHash": "91e1629f0f83b436b71829f5da3a1b7a4da3c8ef",
+			"treeHash": "f3a561e02e164daaeb43ea73d4ebba44a96e58f3",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+			"commitDate": "2026-05-20T03:34:49.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T03:35:52.147Z"
+		},
+		{
+			"commitHash": "91e1629f0f83b436b71829f5da3a1b7a4da3c8ef",
+			"parentCommitHash": "8f664533234529d6a47bcb586c08a2e3ab2519d7",
+			"treeHash": "cc11e8b5b6ed3afc6ab559e2a81a08371d285293",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+			"commitDate": "2026-05-20T03:34:49.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T04:59:14.169Z"
+		},
+		{
+			"commitHash": "8f664533234529d6a47bcb586c08a2e3ab2519d7",
+			"parentCommitHash": "e6bde5adc421cea348dafa8386675b186ef5be30",
+			"treeHash": "c67e2b476a46f63b291dea8fcf117773d72fbe4f",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+			"commitDate": "2026-05-20T03:34:49.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T05:41:53.665Z"
+		},
+		{
+			"commitHash": "e6bde5adc421cea348dafa8386675b186ef5be30",
+			"parentCommitHash": "7c9a42c6afce6460888168f78bf8ff3ec5878a62",
+			"treeHash": "11d730a78062728535313305d95da2ac75e0ef44",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+			"commitDate": "2026-05-20T03:34:49.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T06:13:28.664Z"
+		},
+		{
+			"commitHash": "7c9a42c6afce6460888168f78bf8ff3ec5878a62",
+			"parentCommitHash": "aba2f9f5da75ddf0ab50acdb3e0d73b247b5075c",
+			"treeHash": "2a111d9308b22e349ee0f6d6541103e09bd4c29e",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+			"commitDate": "2026-05-20T03:34:49.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T07:21:07.882Z"
+		},
+		{
+			"commitHash": "bfbf1eb713c43e1d1bbe6e2c3093cb572d0b0249",
+			"parentCommitHash": "7d6a5777bfd30ed92f7433f209264364f38cf4a3",
+			"treeHash": "8586d1e4d8c996a6d55f96c8da341cd3079d26c0",
+			"commitType": "rebase",
+			"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+			"commitDate": "2026-05-19T16:41:10+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T07:55:01.745Z"
+		},
+		{
+			"commitHash": "aba2f9f5da75ddf0ab50acdb3e0d73b247b5075c",
+			"parentCommitHash": "7d6a5777bfd30ed92f7433f209264364f38cf4a3",
+			"treeHash": "81a239eefdfe288863e7acc20f6ed604ee71d772",
+			"commitType": "rebase",
+			"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+			"commitDate": "2026-05-20T11:34:49+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T07:55:01.942Z"
+		},
+		{
+			"commitHash": "8bfd147f68db4e1e560f3a6c244fc0367005177e",
+			"parentCommitHash": "6ce088c637fefbb461992a70f2b24801cc0cd4f7",
+			"treeHash": "d5cac4b1e84afe2533130ad0de8dd6d52681f854",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T07:59:26.786Z"
+		},
+		{
+			"commitHash": "6ce088c637fefbb461992a70f2b24801cc0cd4f7",
+			"parentCommitHash": "1c70b35496594454c7c5e3c1842980c9ef51064a",
+			"treeHash": "068901830e1103f283507b10ce205ec1f8d2605e",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T09:14:02.983Z"
+		},
+		{
+			"commitHash": "1c70b35496594454c7c5e3c1842980c9ef51064a",
+			"parentCommitHash": "9a72e197227adb65b3ac4088d9fc9f0c3351edfa",
+			"treeHash": "2dc5685e4f32053ee1ff1cf46dc10c2c4d05c15b",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T09:49:26.655Z"
+		},
+		{
+			"commitHash": "9a72e197227adb65b3ac4088d9fc9f0c3351edfa",
+			"parentCommitHash": "f14a4c41baf97f19a70341c1daa3313289f4fff1",
+			"treeHash": "3f59385d0756c573e86a6afcba83829f929f2f39",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T09:56:28.366Z"
+		},
+		{
+			"commitHash": "f14a4c41baf97f19a70341c1daa3313289f4fff1",
+			"parentCommitHash": "8da53dd59d3c53fd99e5de19373f3d8b65f0ee52",
+			"treeHash": "72083b513433291bf35bb6066c7f7e20c56510c8",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T10:56:12.505Z"
+		},
+		{
+			"commitHash": "8da53dd59d3c53fd99e5de19373f3d8b65f0ee52",
+			"parentCommitHash": "80b1ed411c8c9f6b4f6b2a7c71255d8b3ba9267b",
+			"treeHash": "d7985d8211485dd7b5fe85453c685e8b5d131a70",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T12:32:30.196Z"
+		},
+		{
+			"commitHash": "80b1ed411c8c9f6b4f6b2a7c71255d8b3ba9267b",
+			"parentCommitHash": "92f3aa240460eb719e406efdb9ab113ff763810b",
+			"treeHash": "a640183e448ab8978d4cc724a278132fe1c49b21",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T12:37:46.348Z"
+		},
+		{
+			"commitHash": "92f3aa240460eb719e406efdb9ab113ff763810b",
+			"parentCommitHash": "ab89afff278a5e3db3ca0a1d23556180018fa333",
+			"treeHash": "27128f91899e3b4d79e0606736a5c1998efe05bc",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T14:57:05.266Z"
+		},
+		{
+			"commitHash": "ab89afff278a5e3db3ca0a1d23556180018fa333",
+			"parentCommitHash": "10f59d7cdeac1ad70541076727d07e0d2f83d545",
+			"treeHash": "c7c91a099d2fedad52ebaa473808582b87001498",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T03:28:28.860Z"
+		},
+		{
+			"commitHash": "10f59d7cdeac1ad70541076727d07e0d2f83d545",
+			"parentCommitHash": "7d6a5777bfd30ed92f7433f209264364f38cf4a3",
+			"treeHash": "d7b90090bfe7324203c6aa2f9e36a55a242ef85c",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T06:20:09.071Z"
+		},
+		{
+			"commitHash": "7d6a5777bfd30ed92f7433f209264364f38cf4a3",
+			"parentCommitHash": "bc8dd022b2fffd163fbd9170d71e822876d5d098",
+			"treeHash": "d7b90090bfe7324203c6aa2f9e36a55a242ef85c",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1316: Add Personal Memory Bank cross-device vault sync",
+			"commitDate": "2026-05-21T17:36:43+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T09:40:01.799Z"
+		},
+		{
+			"commitHash": "bc8dd022b2fffd163fbd9170d71e822876d5d098",
+			"parentCommitHash": "093db4f423fb86175a423de33b5a5d431afecb09",
+			"treeHash": "7bfc553e4033c69246defdcf7ccad301f1c6a91c",
+			"commitType": "rebase",
+			"commitMessage": "Closes JOLLI-1316: Add Personal Memory Bank cross-device vault sync",
+			"commitDate": "2026-05-21T17:36:43+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T09:55:22.681Z"
+		},
+		{
+			"commitHash": "093db4f423fb86175a423de33b5a5d431afecb09",
+			"parentCommitHash": "2817f0b18ba019ca29e621b390315047f6c00183",
+			"treeHash": "c2599b8fdc1c84e888765e4a1abb1b6957a0b329",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1316: Add Personal Memory Bank cross-device vault sync",
+			"commitDate": "2026-05-21T09:36:43.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T11:25:06.891Z"
+		},
+		{
+			"commitHash": "b7070569f59cafe20586e67850fc57366f6593c9",
+			"parentCommitHash": "6cede977cdf2b53d392d278a459de32c3843d58c",
+			"treeHash": "74b84735e519cfc69b291b8ec120b9a2ea78daa3",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+			"commitDate": "2026-05-21T11:39:32.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T11:42:44.554Z"
+		},
+		{
+			"commitHash": "6cede977cdf2b53d392d278a459de32c3843d58c",
+			"parentCommitHash": "22316c2b6f9545bd2dfbf1fa86d291e2492c603a",
+			"treeHash": "daf037f13b724a9246b028a5dbd90ab0ab88ac96",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+			"commitDate": "2026-05-21T11:39:32.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T14:30:48.030Z"
+		},
+		{
+			"commitHash": "22316c2b6f9545bd2dfbf1fa86d291e2492c603a",
+			"parentCommitHash": "2f7db7adfd03bb4a6f02d4f018bbf20398060b43",
+			"treeHash": "1bd0a7c6afe60c6d0b655ed27097e533ecc7506f",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+			"commitDate": "2026-05-21T11:39:32.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T16:05:16.504Z"
+		},
+		{
+			"commitHash": "2f7db7adfd03bb4a6f02d4f018bbf20398060b43",
+			"parentCommitHash": "2817f0b18ba019ca29e621b390315047f6c00183",
+			"treeHash": "2de13cef46cb3c5a6d5834ff972db18ed9a5af0d",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+			"commitDate": "2026-05-21T11:39:32.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T02:16:32.468Z"
+		},
+		{
+			"commitHash": "2817f0b18ba019ca29e621b390315047f6c00183",
+			"parentCommitHash": "8e2faf16e4b2a61f3e4d66b8c7b5ef3d5a060c7f",
+			"treeHash": "2de13cef46cb3c5a6d5834ff972db18ed9a5af0d",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1316: Add cross-device Personal Memory Bank vault sync",
+			"commitDate": "2026-05-22T10:19:27+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T02:22:44.354Z"
+		},
+		{
+			"commitHash": "8e2faf16e4b2a61f3e4d66b8c7b5ef3d5a060c7f",
+			"parentCommitHash": "08303cd69273c168335dc2e9681a1fe81fe6eff6",
+			"treeHash": "fe8d456a0663dd17c9148847d8c134887e02c421",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1316: Add cross-device Personal Memory Bank vault sync",
+			"commitDate": "2026-05-22T02:19:27.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T02:34:50.751Z"
+		},
+		{
+			"commitHash": "08303cd69273c168335dc2e9681a1fe81fe6eff6",
+			"parentCommitHash": "28783170fff8b9614bfc34d457592e5daf46c762",
+			"treeHash": "34ef81d1541cfeef10766a0afdc53aa95dd80479",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1316: Add cross-device Personal Memory Bank vault sync",
+			"commitDate": "2026-05-22T02:19:27.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T06:28:39.791Z"
+		},
+		{
+			"commitHash": "455dcbda6d063da5fa05a841626c4eda5394b493",
+			"parentCommitHash": "ae989f2725072ecda43eab9338f85ee5ee5502f5",
+			"treeHash": "28d03a01c2e6a6047bcaf60f756f96d9f746ac6a",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+			"commitDate": "2026-05-22T06:53:51.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T06:54:46.001Z"
+		},
+		{
+			"commitHash": "ae989f2725072ecda43eab9338f85ee5ee5502f5",
+			"parentCommitHash": "716028550503232123f331d1c1568cbe0c73481d",
+			"treeHash": "ce5dd84e325cff158907b7ca90072078b3a874f0",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+			"commitDate": "2026-05-22T06:53:51.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T08:29:47.350Z"
+		},
+		{
+			"commitHash": "716028550503232123f331d1c1568cbe0c73481d",
+			"parentCommitHash": "027cafa4ca306417e98ddee566e9166ca83094c4",
+			"treeHash": "152ead9501ed5509509a4dc2a0321b80b833f7f7",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+			"commitDate": "2026-05-22T06:53:51.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T08:41:46.475Z"
+		},
+		{
+			"commitHash": "027cafa4ca306417e98ddee566e9166ca83094c4",
+			"parentCommitHash": "28783170fff8b9614bfc34d457592e5daf46c762",
+			"treeHash": "0d2c50795de411c47d41b9c1a6cbf862781ea39a",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+			"commitDate": "2026-05-22T06:53:51.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T09:53:27.352Z"
+		},
+		{
+			"commitHash": "28783170fff8b9614bfc34d457592e5daf46c762",
+			"parentCommitHash": "7f822cb1e19e3ae8401e699edcb05a6be49c6170",
+			"treeHash": "0d2c50795de411c47d41b9c1a6cbf862781ea39a",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1316: Add secure cross-device Personal Memory Bank vault sync",
+			"commitDate": "2026-05-22T17:56:42+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T09:59:58.649Z"
+		},
+		{
+			"commitHash": "6dd55bfda4a87205afef3811c35d8757675d3381",
+			"parentCommitHash": null,
+			"treeHash": "8611c76a037a317228179999f735149235831814",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1316: Fix test mocks and add generatePersonalSpaceSlug tests",
+			"commitDate": "2026-05-22T10:04:17.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T10:04:46.649Z",
+			"topicCount": 4,
+			"diffStats": {
+				"filesChanged": 4,
+				"insertions": 22,
+				"deletions": 1
+			}
+		},
+		{
+			"commitHash": "7f822cb1e19e3ae8401e699edcb05a6be49c6170",
+			"parentCommitHash": "f59cbdbeccc5d54293adfdd0304099258eca369c",
+			"treeHash": "b8b37280f94dc798ce75d6f964a37138c34885c4",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1316: Add secure cross-device Personal Memory Bank vault sync",
+			"commitDate": "2026-05-22T20:14:48+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T12:14:49.962Z"
+		},
+		{
+			"commitHash": "f411eb1d5dd6124dee2a61f4ab497c425c0c4686",
+			"parentCommitHash": "f59cbdbeccc5d54293adfdd0304099258eca369c",
+			"treeHash": "4b625d5ba91b5b3ec8f71863d6f17dc41a9239be",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1316: Add readFile single-file fast path to VaultMirrorRepoReader",
+			"commitDate": "2026-05-23T16:04:57.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-23T16:05:03.690Z"
+		},
+		{
+			"commitHash": "f59cbdbeccc5d54293adfdd0304099258eca369c",
+			"parentCommitHash": "65a86e115b51e43ee206ec3c6bd0924b14e33dc2",
+			"treeHash": "4b625d5ba91b5b3ec8f71863d6f17dc41a9239be",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1316: Add secure cross-device Personal Memory Bank vault sync",
+			"commitDate": "2026-05-24T08:18:45+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-24T00:18:46.998Z"
+		},
+		{
+			"commitHash": "ea02f6a362759cb8a850bcf23bfbeea81d0f8d1f",
+			"parentCommitHash": null,
+			"treeHash": "423f54a1a619ed71e95e7d04a4ea59d94cc630ff",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1316: Replace shared \"web\" lock value with per-request nonces and equality-checked cache primitives",
+			"commitDate": "2026-05-24T01:09:44.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-24T01:09:49.407Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 12,
+				"insertions": 475,
+				"deletions": 193
+			}
+		},
+		{
+			"commitHash": "65a86e115b51e43ee206ec3c6bd0924b14e33dc2",
+			"parentCommitHash": null,
+			"treeHash": "61e94a9dea68346bfdd66c659d399b0f5b7d4eaa",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1316: Add secure cross-device Personal Memory Bank vault sync",
+			"commitDate": "2026-05-24T09:54:34+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-24T01:54:37.455Z",
+			"topicCount": 16,
+			"diffStats": {
+				"filesChanged": 89,
+				"insertions": 12680,
+				"deletions": 137
+			}
+		},
+		{
+			"commitHash": "d1df6ba85dca6d5c004845e4dbb264b67e06275c",
+			"parentCommitHash": null,
+			"treeHash": "e6965511f94a2dccc005c29021218bac27cbd780",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1577: Add vault git-log history, SSE lock events, and explicit release-lock endpoint",
+			"commitDate": "2026-05-26T10:09:51.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-26T10:09:56.050Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 16,
+				"insertions": 1014,
+				"deletions": 82
+			}
+		},
+		{
+			"commitHash": "2333ad76e3f50757031178b555aced78b20e0feb",
+			"parentCommitHash": null,
+			"treeHash": "dc9ca1cab9006d5ccef83fcb0ae4bc79a157fd13",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1577: Add vault git-log history, SSE lock events, and explicit release-lock endpoint",
+			"commitDate": "2026-05-26T10:09:51.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T00:55:23.601Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 23,
+				"insertions": 2257,
+				"deletions": 670
+			}
+		},
+		{
+			"commitHash": "554297db06aab69b7731d38ac69045f8dc6ee8a1",
+			"parentCommitHash": null,
+			"treeHash": "9644a75399d36f9b184467fea62409281d5cd13e",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1577: Gate SSE lock_released on releaseVaultLock boolean return and fix stale poll timeout on SSE connect",
+			"commitDate": "2026-05-28T01:38:48.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T02:26:15.698Z",
+			"topicCount": 4,
+			"diffStats": {
+				"filesChanged": 8,
+				"insertions": 234,
+				"deletions": 82
+			}
+		},
+		{
+			"commitHash": "a85c756ac44bfc7791ace375f8e151511db68632",
+			"parentCommitHash": "b24b2a5e3abadeae50555c63f876c323259e96c6",
+			"treeHash": "67e33e90ba761a675bd068b046a3508f0da4f77c",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1577: Fix diff arg order, test stubs, and minor formatting",
+			"commitDate": "2026-05-28T02:23:33.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T02:23:37.078Z"
+		},
+		{
+			"commitHash": "b24b2a5e3abadeae50555c63f876c323259e96c6",
+			"parentCommitHash": "7c64c7b5d42ef6dd320e3e18491d852470a4fe7d",
+			"treeHash": "67e33e90ba761a675bd068b046a3508f0da4f77c",
+			"commitType": "squash",
+			"commitMessage": "Add vault git-log history, SSE lock events, and release-lock endpoint",
+			"commitDate": "2026-05-28T10:23:49+08:00",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T02:28:32.402Z"
+		},
+		{
+			"commitHash": "2a96fa5629b55378ee1cdfb70a9b941bcf3efa92",
+			"parentCommitHash": "7c64c7b5d42ef6dd320e3e18491d852470a4fe7d",
+			"treeHash": "85f6cee2b093059a76c1e4cab49e04342d28f3a9",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1577: Add Mercure cross-replica fan-out for vault lock events",
+			"commitDate": "2026-05-28T02:54:22.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T02:55:58.454Z"
+		},
+		{
+			"commitHash": "66e3644356d083e889638eec105f737f742743ac",
+			"parentCommitHash": null,
+			"treeHash": "8a970755f89dac35fbcda65d6d2e7fe310369911",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1577: Extract classifyPostPushLocalRef and expand VaultLockEventBus test coverage",
+			"commitDate": "2026-05-28T03:32:42.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T03:32:48.394Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 6,
+				"insertions": 327,
+				"deletions": 71
+			}
+		},
+		{
+			"commitHash": "7c64c7b5d42ef6dd320e3e18491d852470a4fe7d",
+			"parentCommitHash": "c843914ddf5471d9ee7bdd09932c11f61b8d0ee3",
+			"treeHash": "f40b5f46a4bd7b749934aeda78a8b1d2056064d7",
+			"commitType": "squash",
+			"commitMessage": "Add vault history, real-time lock sync, and release-lock endpoint",
+			"commitDate": "2026-05-28T14:58:42+08:00",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T06:58:44.678Z"
+		},
+		{
+			"commitHash": "c843914ddf5471d9ee7bdd09932c11f61b8d0ee3",
+			"parentCommitHash": "b6d53d135e5158ea1141b3f92533f26363807d9c",
+			"treeHash": "f40b5f46a4bd7b749934aeda78a8b1d2056064d7",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1577: Add vault history, real-time lock sync, and release-lock endpoint",
+			"commitDate": "2026-05-28T06:58:42.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T07:01:43.198Z"
+		},
+		{
+			"commitHash": "f0a7eb07b6cfdc5ec22411c39a73af361f608158",
+			"parentCommitHash": "f59fdfd419668cf7c24f6699a0538ae61c63a21b",
+			"treeHash": "65c608fbfd9cce2ff308759f3172f88acb633568",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1577: Fix vault write-lock correctness for delete conflicts, history pagination, and commit timestamps",
+			"commitDate": "2026-05-29T01:24:30.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-29T01:26:50.985Z"
+		},
+		{
+			"commitHash": "f59fdfd419668cf7c24f6699a0538ae61c63a21b",
+			"parentCommitHash": "b6d53d135e5158ea1141b3f92533f26363807d9c",
+			"treeHash": "d64e0636c14a08aa62ae4f21dd8d8a9105761db6",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1577: Fix vault write-lock correctness for delete conflicts, history pagination, and commit timestamps",
+			"commitDate": "2026-05-29T01:24:30.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-29T02:14:06.464Z"
+		},
+		{
+			"commitHash": "b6d53d135e5158ea1141b3f92533f26363807d9c",
+			"parentCommitHash": "0717095fbf6338465ee6612b894a398304cbde21",
+			"treeHash": "d64e0636c14a08aa62ae4f21dd8d8a9105761db6",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1577: Add vault history, real-time lock sync, and release-lock endpoint; Fix vault write-lock correctness for delete conflicts, history pagination, and commit timestamps",
+			"commitDate": "2026-05-29T10:24:12+08:00",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-29T02:24:13.695Z"
+		},
+		{
+			"commitHash": "0717095fbf6338465ee6612b894a398304cbde21",
+			"parentCommitHash": "f174ae79993de4feafdd862b035c1e1f13df6dd1",
+			"treeHash": "de36f5f0f0311719faf5250b715b257b0fb9cd33",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1577: Add vault history, real-time lock sync, and release-lock endpoint; Fix vault write-lock correctness for delete conflicts, history pagination, and commit timestamps",
+			"commitDate": "2026-05-29T02:24:12.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-29T02:32:41.499Z"
+		},
+		{
+			"commitHash": "f174ae79993de4feafdd862b035c1e1f13df6dd1",
+			"parentCommitHash": null,
+			"treeHash": "8b8c65c6f351f627e6df0f3f1e7bacf25e2b94d5",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1577: Add vault history, real-time lock sync, and release-lock endpoint; Fix vault write-lock correctness for delete conflicts, history pagination, and commit timestamps",
+			"commitDate": "2026-05-29T02:24:12.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-29T03:46:34.124Z",
+			"topicCount": 10,
+			"diffStats": {
+				"filesChanged": 46,
+				"insertions": 6177,
+				"deletions": 756
+			}
+		},
+		{
+			"commitHash": "e776c6ba50607e1bf1aadd4c9af2a10d0adf6a22",
+			"parentCommitHash": "f0155064b59838455a55d152364ff11415450d89",
+			"treeHash": "6d4e78e79f1578a4dfb9a84c35d98d1ca3203f51",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1451: Add TraceIdReporter to surface backend traceId on failed API requests",
+			"commitDate": "2026-05-29T09:03:27.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-05-29T09:04:15.003Z"
+		},
+		{
+			"commitHash": "f0155064b59838455a55d152364ff11415450d89",
+			"parentCommitHash": "9ddb3a06bcaa3d6cafdf922228c3da6cae165859",
+			"treeHash": "b9b22c636f4f0a9b7c8ff0a7b8adb8090fd276d0",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1451: Add TraceIdReporter to surface backend traceId on failed API requests",
+			"commitDate": "2026-05-29T09:03:27.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-05-29T09:30:47.498Z"
+		},
+		{
+			"commitHash": "9ddb3a06bcaa3d6cafdf922228c3da6cae165859",
+			"parentCommitHash": "f9c54b603f1fe0184a54518173f92fe2a0b6bedb",
+			"treeHash": "140bab1aa0e33c82037fa893417607801c2e4858",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1451: Add TraceIdReporter to surface backend traceId on failed API requests",
+			"commitDate": "2026-05-29T09:03:27.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-05-29T09:37:21.887Z"
+		},
+		{
+			"commitHash": "f9c54b603f1fe0184a54518173f92fe2a0b6bedb",
+			"parentCommitHash": "2c3c76ed0710e7b539843879ff59d9c835a11361",
+			"treeHash": "140bab1aa0e33c82037fa893417607801c2e4858",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1451: Add W3C trace context propagation with traceId surfacing",
+			"commitDate": "2026-05-29T19:47:50+08:00",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-05-29T11:47:52.873Z"
+		},
+		{
+			"commitHash": "2c3c76ed0710e7b539843879ff59d9c835a11361",
+			"parentCommitHash": "c7aebe55d6cdd1092b492a487529852de4ecf2c5",
+			"treeHash": "a989cf810855e5df85311a28f7e096e721b3a50e",
+			"commitType": "rebase",
+			"commitMessage": "Closes JOLLI-1451: Add W3C trace context propagation with traceId surfacing",
+			"commitDate": "2026-05-29T19:47:50+08:00",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T01:15:49.472Z"
+		},
+		{
+			"commitHash": "c7aebe55d6cdd1092b492a487529852de4ecf2c5",
+			"parentCommitHash": "55331b25a095f3ff8d92325a877deab529ec623e",
+			"treeHash": "6fa5b0cfc6f48e78f32f8837c6908ce808e1904b",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1451: Add W3C trace context propagation with traceId surfacing",
+			"commitDate": "2026-05-29T11:47:50.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T01:26:00.725Z"
+		},
+		{
+			"commitHash": "aba3ee2f93462d17b2073eae18e9abb7031cdda9",
+			"parentCommitHash": "9b01ff8e42e83e2572b0dbcc7a3ecadb44b1d9d5",
+			"treeHash": "ac0dc84cd2be59119b1f66a77dcc51d163aa0c4b",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1576: Refactor git CLI into GitExec, GitRepo, and GitClone modules",
+			"commitDate": "2026-06-01T07:14:06.000Z",
+			"branch": "JOLLI-1576-unify-backend-git-cli",
+			"generatedAt": "2026-06-01T09:07:25.004Z"
+		},
+		{
+			"commitHash": "55331b25a095f3ff8d92325a877deab529ec623e",
+			"parentCommitHash": "ade93ec787391257f54dd92adf53bc867ba2b82f",
+			"treeHash": "b4372bafe3f674388915b01307bbc8796ec9885b",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1451: Add W3C trace context propagation with traceId surfacing",
+			"commitDate": "2026-05-29T11:47:50.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T07:43:39.803Z"
+		},
+		{
+			"commitHash": "ade93ec787391257f54dd92adf53bc867ba2b82f",
+			"parentCommitHash": "94360c1bc30bbc88b8e000f4daaae25b0535512d",
+			"treeHash": "02232959fe97ed91c927a116109f54402e81b422",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1451: Add W3C trace context propagation with traceId surfacing",
+			"commitDate": "2026-05-29T11:47:50.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T08:10:43.061Z"
+		},
+		{
+			"commitHash": "94360c1bc30bbc88b8e000f4daaae25b0535512d",
+			"parentCommitHash": "7e4fcf343a1decd3b79e6de0a62f30ad0cfcde8c",
+			"treeHash": "3e7470fcfe090fcc33e3665db1dd81731796b660",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1451: Add W3C trace context propagation with traceId surfacing",
+			"commitDate": "2026-05-29T11:47:50.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T08:47:27.999Z"
+		},
+		{
+			"commitHash": "e3b9bc0f25a5dc550f36077d39b4db7acfc2a1a3",
+			"parentCommitHash": "0b6d30bfa857bf58c0846f7d9ee7cf04fdaa7083",
+			"treeHash": "29a165464ea1c04224d1ceaaae22f09b078ef67a",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1451: Replace W3C traceparent with custom x-jolli-trace header",
+			"commitDate": "2026-06-01T11:13:55.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T11:15:01.264Z"
+		},
+		{
+			"commitHash": "0b6d30bfa857bf58c0846f7d9ee7cf04fdaa7083",
+			"parentCommitHash": "7a7e4398743e116830cc83340dcc6114d618c0f4",
+			"treeHash": "dabb9f8afb1f461be2ab9e89925dfa7135a2062c",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1451: Replace W3C traceparent with custom x-jolli-trace header",
+			"commitDate": "2026-06-01T11:13:55.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T11:16:23.426Z"
+		},
+		{
+			"commitHash": "7a7e4398743e116830cc83340dcc6114d618c0f4",
+			"parentCommitHash": "fa1b64306565d6fd1494107db0f805c2dd7b3220",
+			"treeHash": "e8cfd6f6b01fe2fccfba39388a01f9a22644a1c9",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1451: Replace W3C traceparent with custom x-jolli-trace header",
+			"commitDate": "2026-06-01T11:13:55.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T11:29:33.156Z"
+		},
+		{
+			"commitHash": "fa1b64306565d6fd1494107db0f805c2dd7b3220",
+			"parentCommitHash": "7e4fcf343a1decd3b79e6de0a62f30ad0cfcde8c",
+			"treeHash": "810e7bd4cb2c398071a27a4bd01fa0f6283751d7",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1451: Replace W3C traceparent with custom x-jolli-trace header",
+			"commitDate": "2026-06-01T11:13:55.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T11:33:59.611Z"
+		},
+		{
+			"commitHash": "7e4fcf343a1decd3b79e6de0a62f30ad0cfcde8c",
+			"parentCommitHash": "f4c5489b81962be4557ed4c368e30fe65e7ce947",
+			"treeHash": "810e7bd4cb2c398071a27a4bd01fa0f6283751d7",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1451: Add end-to-end trace correlation across all service layers",
+			"commitDate": "2026-06-01T19:36:00+08:00",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T11:36:02.305Z"
+		},
+		{
+			"commitHash": "f4c5489b81962be4557ed4c368e30fe65e7ce947",
+			"parentCommitHash": "1636ca20917ec1493ced8e600bc90c046aecb24d",
+			"treeHash": "71c0cf75c4f842c8ed975438039189a36f224f95",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1451: Add end-to-end trace correlation across all service layers",
+			"commitDate": "2026-06-01T11:36:00.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T12:10:39.149Z"
+		},
+		{
+			"commitHash": "1636ca20917ec1493ced8e600bc90c046aecb24d",
+			"parentCommitHash": null,
+			"treeHash": "810e7bd4cb2c398071a27a4bd01fa0f6283751d7",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1451: Add end-to-end trace correlation across all service layers",
+			"commitDate": "2026-06-01T11:36:00.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T12:17:15.370Z",
+			"topicCount": 15,
+			"diffStats": {
+				"filesChanged": 34,
+				"insertions": 1470,
+				"deletions": 166
+			}
+		},
+		{
+			"commitHash": "9b01ff8e42e83e2572b0dbcc7a3ecadb44b1d9d5",
+			"parentCommitHash": "8c04699764b8215a08459379ce6ed588ee3192eb",
+			"treeHash": "5d56931ff425f358b557286f9c78f1d8e020453d",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1576: Refactor git CLI into GitExec, GitRepo, and GitClone modules",
+			"commitDate": "2026-06-01T07:14:06.000Z",
+			"branch": "JOLLI-1576-unify-backend-git-cli",
+			"generatedAt": "2026-06-02T02:23:32.996Z"
+		},
+		{
+			"commitHash": "cf7a6a177e1f758f01302b1ef47f2e68ac1fc2f3",
+			"parentCommitHash": "8860f9f18f283e5960c6386879a0bd847ac7a6c8",
+			"treeHash": "03368f655340e576320c1968066417859d359afa",
+			"commitType": "commit",
+			"commitMessage": "Add v0.99.2 prompt template patch with updated prompt versions",
+			"commitDate": "2026-06-02T02:27:10.000Z",
+			"branch": "add-prompt-template-v3",
+			"generatedAt": "2026-06-02T02:27:27.313Z"
+		},
+		{
+			"commitHash": "8860f9f18f283e5960c6386879a0bd847ac7a6c8",
+			"parentCommitHash": null,
+			"treeHash": "03368f655340e576320c1968066417859d359afa",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1632. Add v0.99.2 prompt template patch with updated prompt versions",
+			"commitDate": "2026-06-02T02:27:10.000Z",
+			"branch": "add-prompt-template-v3",
+			"generatedAt": "2026-06-02T02:33:02.175Z",
+			"topicCount": 1,
+			"diffStats": {
+				"filesChanged": 2,
+				"insertions": 120,
+				"deletions": 1
+			}
+		},
+		{
+			"commitHash": "b52340550ffb3280f09ea0595379e95c4cf521a9",
+			"parentCommitHash": "737d8e743e9aa22e813a67ef012390a1de6671a2",
+			"treeHash": "1a198f9c2167ed3d9bef6d4225c89a98f2514ade",
+			"commitType": "commit",
+			"commitMessage": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces",
+			"commitDate": "2026-06-02T03:20:34.000Z",
+			"branch": "add-prompt-template-v3",
+			"generatedAt": "2026-06-02T03:22:55.728Z"
+		},
+		{
+			"commitHash": "737d8e743e9aa22e813a67ef012390a1de6671a2",
+			"parentCommitHash": "9e2a6df7f5ad955491283dc4ee103fcb78b33883",
+			"treeHash": "a37d40eb4ad88fc5ce33bcf77b289bd9feb4fb61",
+			"commitType": "amend",
+			"commitMessage": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces",
+			"commitDate": "2026-06-02T03:20:34.000Z",
+			"branch": "add-prompt-template-v3",
+			"generatedAt": "2026-06-02T05:53:46.526Z"
+		},
+		{
+			"commitHash": "9e2a6df7f5ad955491283dc4ee103fcb78b33883",
+			"parentCommitHash": "bd02c504835f3375cdb4ebfbc81a3a0740a1e305",
+			"treeHash": "c55040becc76f6935f2ae7550c334d2ef432e6b1",
+			"commitType": "amend",
+			"commitMessage": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces",
+			"commitDate": "2026-06-02T03:20:34.000Z",
+			"branch": "add-prompt-template-v3",
+			"generatedAt": "2026-06-02T05:58:29.879Z"
+		},
+		{
+			"commitHash": "bd02c504835f3375cdb4ebfbc81a3a0740a1e305",
+			"parentCommitHash": null,
+			"treeHash": "b5250cdc7a8188ef3805b601c243de82d20e3416",
+			"commitType": "amend",
+			"commitMessage": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces",
+			"commitDate": "2026-06-02T03:20:34.000Z",
+			"branch": "add-prompt-template-v3",
+			"generatedAt": "2026-06-02T06:31:25.935Z",
+			"topicCount": 4,
+			"diffStats": {
+				"filesChanged": 4,
+				"insertions": 345,
+				"deletions": 182
+			}
+		},
+		{
+			"commitHash": "8c04699764b8215a08459379ce6ed588ee3192eb",
+			"parentCommitHash": null,
+			"treeHash": "008ed09848794d70d25944dc6c1a0e51d292817e",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1576: Refactor git CLI into GitExec, GitRepo, and GitClone modules",
+			"commitDate": "2026-06-01T07:14:06.000Z",
+			"branch": "JOLLI-1576-unify-backend-git-cli",
+			"generatedAt": "2026-06-02T11:34:55.310Z",
+			"topicCount": 6,
+			"diffStats": {
+				"filesChanged": 27,
+				"insertions": 1525,
+				"deletions": 1232
+			}
+		},
+		{
+			"commitHash": "156bd683a79cdb90cebaf72baa255c5d349b2474",
+			"parentCommitHash": null,
+			"treeHash": "8fb43ad860a1de6d8c82978eee1cbcb76ec4654d",
+			"commitType": "commit",
+			"commitMessage": "WIP: git-backed spaces snapshot before switching branches",
+			"commitDate": "2026-06-03T09:02:19.000Z",
+			"branch": "feature/jolli-git-backed-spaces",
+			"generatedAt": "2026-06-03T09:06:08.187Z",
+			"topicCount": 8,
+			"diffStats": {
+				"filesChanged": 54,
+				"insertions": 3949,
+				"deletions": 97
+			}
+		},
+		{
+			"commitHash": "61a7784c6122992fcb6e5f7c4b5b1183c30b8293",
+			"parentCommitHash": "ced20365eaec3c9a9287ebceead645c99235999b",
+			"treeHash": "014e022ea6f98229737cb47c41864a434a62b5dc",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1597: Optimize git-backing read path with bulk queries and offset paging",
+			"commitDate": "2026-06-03T11:22:23.000Z",
+			"branch": "wt/JOLLI-1597",
+			"generatedAt": "2026-06-03T11:24:15.092Z"
+		},
+		{
+			"commitHash": "ced20365eaec3c9a9287ebceead645c99235999b",
+			"parentCommitHash": "d4db5d6d4dfd9c4e1a5bf0a2cdcc8eb3f6cc8406",
+			"treeHash": "719a77c2fa3fbd29f489ed60957242e09f2f5126",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1597: Optimize git-backing read path with bulk queries and offset paging",
+			"commitDate": "2026-06-03T11:22:23.000Z",
+			"branch": "wt/JOLLI-1597",
+			"generatedAt": "2026-06-03T11:52:33.342Z"
+		},
+		{
+			"commitHash": "d4db5d6d4dfd9c4e1a5bf0a2cdcc8eb3f6cc8406",
+			"parentCommitHash": "e73a6f9ec44957365c1a22a56264a822a8fdb648",
+			"treeHash": "9ae11bcd133821b66db1e3493332fdfcd87ba1a0",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1597: Optimize git-backing read path with bulk queries and offset paging",
+			"commitDate": "2026-06-03T11:22:23.000Z",
+			"branch": "wt/JOLLI-1597",
+			"generatedAt": "2026-06-04T02:25:15.692Z"
+		},
+		{
+			"commitHash": "5f52a747f027675303dd13044c7694da5bbdee24",
+			"parentCommitHash": "e73a6f9ec44957365c1a22a56264a822a8fdb648",
+			"treeHash": "5d44c7a1f1265f86f52ca7094fc4ac612fddacff",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1597: Add tests for git-backing Space, routers, indexer, and frontend components",
+			"commitDate": "2026-06-04T02:18:17.000Z",
+			"branch": "wt/JOLLI-1597",
+			"generatedAt": "2026-06-04T02:26:47.400Z"
+		},
+		{
+			"commitHash": "e73a6f9ec44957365c1a22a56264a822a8fdb648",
+			"parentCommitHash": "1b69b9514dc0aca82cd83a57af332924f740e315",
+			"treeHash": "5d44c7a1f1265f86f52ca7094fc4ac612fddacff",
+			"commitType": "squash",
+			"commitMessage": "Part of JOLLI-1597: Optimize git-backing read path and expand test coverage",
+			"commitDate": "2026-06-04T10:28:57+08:00",
+			"branch": "wt/JOLLI-1597",
+			"generatedAt": "2026-06-04T02:34:57.961Z"
+		},
+		{
+			"commitHash": "1b69b9514dc0aca82cd83a57af332924f740e315",
+			"parentCommitHash": "762b04c7f3db43e52fe0a2c420fcf9bf78973f76",
+			"treeHash": "44d64e41bafb9a1e05bb5d316dbb820ba3557990",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1597: Optimize git-backing read path and expand test coverage",
+			"commitDate": "2026-06-04T02:28:57.000Z",
+			"branch": "wt/JOLLI-1597",
+			"generatedAt": "2026-06-04T06:01:48.011Z"
+		},
+		{
+			"commitHash": "762b04c7f3db43e52fe0a2c420fcf9bf78973f76",
+			"parentCommitHash": null,
+			"treeHash": "623d305fb17aab07342b9332f467eff0c9bfefc8",
+			"commitType": "amend",
+			"commitMessage": "Part of JOLLI-1597: Optimize git-backing read path and expand test coverage",
+			"commitDate": "2026-06-04T02:28:57.000Z",
+			"branch": "wt/JOLLI-1597",
+			"generatedAt": "2026-06-04T07:02:50.368Z",
+			"topicCount": 43,
+			"diffStats": {
+				"filesChanged": 113,
+				"insertions": 18059,
+				"deletions": 4304
+			}
+		},
+		{
+			"commitHash": "36172b7fe09bc4643668a724d96df9a22d946c14",
+			"parentCommitHash": null,
+			"treeHash": "f3afcfbc4f7b4a6ed9602ca1f4478ed296805186",
+			"commitType": "commit",
+			"commitMessage": "Part of JOLLI-1597: Optimize git-backed read path with targeted DAO queries, lease TTL fixes, and flush-safe JSON autosave",
+			"commitDate": "2026-06-04T08:00:17.000Z",
+			"branch": "wt/JOLLI-1597",
+			"generatedAt": "2026-06-04T08:04:50.642Z",
+			"topicCount": 8,
+			"diffStats": {
+				"filesChanged": 23,
+				"insertions": 614,
+				"deletions": 178
+			}
+		},
+		{
+			"commitHash": "2ceb3b4264ea7a929394ca960132fc013fab0c1a",
+			"parentCommitHash": null,
+			"treeHash": "2b7c12f8b7e7e11056733f5a56a7dd2576cff5f1",
+			"commitType": "commit",
+			"commitMessage": "Add jolli-repo auto-provisioning, seed job, and git-backed space delete cleanup",
+			"commitDate": "2026-06-08T02:16:18.000Z",
+			"branch": "all-git-storage",
+			"generatedAt": "2026-06-08T02:18:02.028Z",
+			"topicCount": 8,
+			"diffStats": {
+				"filesChanged": 51,
+				"insertions": 4413,
+				"deletions": 210
+			}
+		},
+		{
+			"commitHash": "085ce73e1082ba848f0ed1586ce20f54c0c29f50",
+			"parentCommitHash": "34dd146443d1d9fdc1be632126d296798de52372",
+			"treeHash": "3d0d9a139ae5a6c19b7271873d3c9c93bbc908cf",
+			"commitType": "commit",
+			"commitMessage": "Add web-UI-wins conflict rules and staged delete support (JOLLI-1597)",
+			"commitDate": "2026-06-08T04:50:46.000Z",
+			"branch": "conflict-resolution-rules-and-auto-merge-logic",
+			"generatedAt": "2026-06-08T04:51:07.239Z"
+		},
+		{
+			"commitHash": "b83b1fa80a86fe12ebaf12a5eb6967e340d0436b",
+			"parentCommitHash": "34dd146443d1d9fdc1be632126d296798de52372",
+			"treeHash": "d991e1155d47e57e0180f938cd49a317bbbfb79b",
+			"commitType": "commit",
+			"commitMessage": "Closes JOLLI-1695: Add real-git rebase convergence integration test; align NoopConflictUi to web-UI-wins",
+			"commitDate": "2026-06-08T05:33:17.000Z",
+			"branch": "conflict-resolution-rules-and-auto-merge-logic",
+			"generatedAt": "2026-06-08T05:33:23.606Z"
+		},
+		{
+			"commitHash": "34dd146443d1d9fdc1be632126d296798de52372",
+			"parentCommitHash": null,
+			"treeHash": "d991e1155d47e57e0180f938cd49a317bbbfb79b",
+			"commitType": "squash",
+			"commitMessage": "Add web-UI-wins conflict rules, staged delete support, and rebase convergence tests",
+			"commitDate": "2026-06-08T13:33:52+08:00",
+			"branch": "conflict-resolution-rules-and-auto-merge-logic",
+			"generatedAt": "2026-06-08T05:33:52.566Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 12,
+				"insertions": 619,
+				"deletions": 89
+			}
+		},
+		{
+			"commitHash": "2421b98966d669bd8367d9133e67faa086a7cd12",
+			"parentCommitHash": null,
+			"treeHash": "15dc45295b6f99d2b48eef86b10891a1cc4b2614",
+			"commitType": "commit",
+			"commitMessage": "Route git-backed doc deletes through JRN endpoint for vault and docs-table spaces",
+			"commitDate": "2026-06-08T06:07:36.000Z",
+			"branch": "conflict-resolution-rules-and-auto-merge-logic",
+			"generatedAt": "2026-06-08T06:08:01.416Z",
+			"topicCount": 1,
+			"diffStats": {
+				"filesChanged": 5,
+				"insertions": 107,
+				"deletions": 34
+			}
+		},
+		{
+			"commitHash": "89b7d59bbc3d345d4318261455945b29315ea4b6",
+			"parentCommitHash": null,
+			"treeHash": "8fb43ad860a1de6d8c82978eee1cbcb76ec4654d",
+			"commitType": "commit",
+			"commitMessage": "Add git-backed spaces: doc_edits buffer, flush scheduler, and migration service",
+			"commitDate": "2026-06-07T12:33:38.000Z",
+			"branch": "feature/jolli-git-backed-spaces",
+			"generatedAt": "2026-06-07T12:36:15.573Z",
+			"topicCount": 7,
+			"diffStats": {
+				"filesChanged": 54,
+				"insertions": 3949,
+				"deletions": 97
+			}
+		},
+		{
+			"commitHash": "736dbe43af2f0aa0ff943929c92c9c02ece6bd89",
+			"parentCommitHash": "d187e8da7ac5348c8cf5f39fb5b90946e02c2c1c",
+			"treeHash": "95fdbd588fa6cd37943fb8d2c78d8011a04be64c",
+			"commitType": "commit",
+			"commitMessage": "Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+			"commitDate": "2026-06-08T03:01:07.000Z",
+			"branch": "refactor-github-rate-limiting-subsystem",
+			"generatedAt": "2026-06-08T03:02:41.526Z"
+		},
+		{
+			"commitHash": "d187e8da7ac5348c8cf5f39fb5b90946e02c2c1c",
+			"parentCommitHash": "9a8d1e80774831b39776e3e4390baa636a626a9b",
+			"treeHash": "fd18ef7c5d3a2b3e6abc8770d6b492c5b268eef0",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+			"commitDate": "2026-06-08T03:01:07.000Z",
+			"branch": "refactor-github-rate-limiting-subsystem",
+			"generatedAt": "2026-06-08T03:03:12.651Z"
+		},
+		{
+			"commitHash": "9a8d1e80774831b39776e3e4390baa636a626a9b",
+			"parentCommitHash": "66268c29db888fa35a187f74a0357f3d3aeabd3c",
+			"treeHash": "4293bebe5e1ba4f105abe07caff302d6f9a85617",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+			"commitDate": "2026-06-08T03:01:07.000Z",
+			"branch": "refactor-github-rate-limiting-subsystem",
+			"generatedAt": "2026-06-08T03:20:14.843Z"
+		},
+		{
+			"commitHash": "66268c29db888fa35a187f74a0357f3d3aeabd3c",
+			"parentCommitHash": "a6565a2c2c764c5bd884317e98e5d2f3bfaff0da",
+			"treeHash": "1db037c1fde8e7f050c1623ebaa365521be2724e",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+			"commitDate": "2026-06-08T03:01:07.000Z",
+			"branch": "refactor-github-rate-limiting-subsystem",
+			"generatedAt": "2026-06-08T06:20:15.211Z"
+		},
+		{
+			"commitHash": "dadd76ade7c58a4a7a4a27ab66263cef7753a523",
+			"parentCommitHash": null,
+			"treeHash": "15dc45295b6f99d2b48eef86b10891a1cc4b2614",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1695: Fix delete routing and conflicts for git-backed spaces",
+			"commitDate": "2026-06-08T14:08:50+08:00",
+			"branch": "conflict-resolution-rules-and-auto-merge-logic",
+			"generatedAt": "2026-06-08T06:09:19.065Z",
+			"topicCount": 1,
+			"diffStats": {
+				"filesChanged": 15,
+				"insertions": 726,
+				"deletions": 123
+			}
+		},
+		{
+			"commitHash": "a6565a2c2c764c5bd884317e98e5d2f3bfaff0da",
+			"parentCommitHash": "d8a3796249f56378bb419d59f1ec90c836ffc041",
+			"treeHash": "9c1664f569d3f3cd68a6ad98cde278cc1538a648",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+			"commitDate": "2026-06-08T03:01:07.000Z",
+			"branch": "refactor-github-rate-limiting-subsystem",
+			"generatedAt": "2026-06-08T06:43:05.824Z"
+		},
+		{
+			"commitHash": "d8a3796249f56378bb419d59f1ec90c836ffc041",
+			"parentCommitHash": null,
+			"treeHash": "217c5926aeb941f9ff5359c640b1880074ace463",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker",
+			"commitDate": "2026-06-08T03:01:07.000Z",
+			"branch": "refactor-github-rate-limiting-subsystem",
+			"generatedAt": "2026-06-08T07:27:39.296Z",
+			"topicCount": 16,
+			"diffStats": {
+				"filesChanged": 57,
+				"insertions": 4281,
+				"deletions": 3029
+			}
+		},
+		{
+			"commitHash": "733574fa6be23428686bfc41de3b4f799da15958",
+			"parentCommitHash": "110377e6b212af6658ce335664508f9f434f5b6b",
+			"treeHash": "213b49d30cfa99088cbfd0bbaf4f16a0cf96cd60",
+			"commitType": "commit",
+			"commitMessage": "Fix history/diff to use author date and scope commits to current file incarnation",
+			"commitDate": "2026-06-08T10:40:37.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-08T10:41:33.353Z"
+		},
+		{
+			"commitHash": "4f172e5703cd000398bbf7398f86d001c20a4b17",
+			"parentCommitHash": "5305f29036cec377bc3bab8a313d2da263371525",
+			"treeHash": "fe55167f20ad9fd3a8b7d6221d4261bd704e42b3",
+			"commitType": "commit",
+			"commitMessage": "Fix history diff to show previous→this version instead of historical→current",
+			"commitDate": "2026-06-08T11:18:30.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-08T11:19:46.069Z"
+		},
+		{
+			"commitHash": "5305f29036cec377bc3bab8a313d2da263371525",
+			"parentCommitHash": "344abdc3e27411fa926a70927c5156c68e4d9ccb",
+			"treeHash": "8be614af70495969ceb614fe8ad7853b9a481b14",
+			"commitType": "amend",
+			"commitMessage": "Fix history diff to show previous→this version instead of historical→current",
+			"commitDate": "2026-06-08T11:18:30.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-08T11:50:02.601Z"
+		},
+		{
+			"commitHash": "344abdc3e27411fa926a70927c5156c68e4d9ccb",
+			"parentCommitHash": "110377e6b212af6658ce335664508f9f434f5b6b",
+			"treeHash": "175b0bbc51674aff68fb0489a7267e58827553bc",
+			"commitType": "amend",
+			"commitMessage": "Fix history diff to show previous→this version instead of historical→current",
+			"commitDate": "2026-06-08T11:18:30.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-08T13:15:38.605Z"
+		},
+		{
+			"commitHash": "110377e6b212af6658ce335664508f9f434f5b6b",
+			"parentCommitHash": "3a50c4522de3864e841e93136052b4c4a597cb24",
+			"treeHash": "175b0bbc51674aff68fb0489a7267e58827553bc",
+			"commitType": "squash",
+			"commitMessage": "Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T21:45:17+08:00",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-08T13:47:43.623Z"
+		},
+		{
+			"commitHash": "3a50c4522de3864e841e93136052b4c4a597cb24",
+			"parentCommitHash": "6eb58068562bd419080383ea31f39e18e66f730c",
+			"treeHash": "175b0bbc51674aff68fb0489a7267e58827553bc",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T13:45:17.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-08T13:55:17.719Z"
+		},
+		{
+			"commitHash": "6eb58068562bd419080383ea31f39e18e66f730c",
+			"parentCommitHash": "8d9cbf4e8d1c8002132f1ac267aebbc63ed60864",
+			"treeHash": "30c06f5fe521e153af1396299ed8e34e3a7e0b5e",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T13:45:17.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-09T01:05:57.112Z"
+		},
+		{
+			"commitHash": "8d9cbf4e8d1c8002132f1ac267aebbc63ed60864",
+			"parentCommitHash": "8145db238a6649489c45ea8d160df11f7ff2ed9e",
+			"treeHash": "bb53e5de7709b68510b170e3cfac6d6c849666fa",
+			"commitType": "rebase",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T21:45:17+08:00",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-09T01:07:10.902Z"
+		},
+		{
+			"commitHash": "8145db238a6649489c45ea8d160df11f7ff2ed9e",
+			"parentCommitHash": "3821fac1c27a9715f1ddabc0f839b7ea8b264292",
+			"treeHash": "b53d05895acd63d087b3b8561c42d31c20787e64",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T13:45:17.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-09T02:39:10.056Z"
+		},
+		{
+			"commitHash": "3821fac1c27a9715f1ddabc0f839b7ea8b264292",
+			"parentCommitHash": "37e27b08812054f3f7d6950673c3a3f34491dd4e",
+			"treeHash": "bfc48d9a7547e2f2cdf498c2b26ca03aedc6f884",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T13:45:17.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-09T06:10:41.269Z"
+		},
+		{
+			"commitHash": "08ac731ed70cac0c2d3362ad53bc1ad9d71e2d80",
+			"parentCommitHash": "b6d4479ad2f14c4fb0b68f2d8e41178a540a87b7",
+			"treeHash": "9817f24d3669d3c97fc80b8d86e23276cd2f639e",
+			"commitType": "commit",
+			"commitMessage": "Add git-backing push-reindex webhook endpoint and consumer jobs",
+			"commitDate": "2026-06-09T12:16:36.000Z",
+			"branch": "github-app-installation-webhook",
+			"generatedAt": "2026-06-09T12:18:06.459Z"
+		},
+		{
+			"commitHash": "b6d4479ad2f14c4fb0b68f2d8e41178a540a87b7",
+			"parentCommitHash": "d52a7cbfb7bc8b49167952c46e9315f436646a77",
+			"treeHash": "574705693fcbde44e0c8e741c2634d62302bab17",
+			"commitType": "rebase",
+			"commitMessage": "Add git-backing push-reindex webhook endpoint and consumer jobs",
+			"commitDate": "2026-06-09T20:16:36+08:00",
+			"branch": "github-app-installation-webhook",
+			"generatedAt": "2026-06-10T00:55:47.428Z"
+		},
+		{
+			"commitHash": "d52a7cbfb7bc8b49167952c46e9315f436646a77",
+			"parentCommitHash": "c41a9666df55c23d956959baa61dbda8968b0515",
+			"treeHash": "574705693fcbde44e0c8e741c2634d62302bab17",
+			"commitType": "amend",
+			"commitMessage": "Add git-backing push-reindex webhook endpoint and consumer jobs",
+			"commitDate": "2026-06-09T12:16:36.000Z",
+			"branch": "github-app-installation-webhook",
+			"generatedAt": "2026-06-10T01:30:12.966Z"
+		},
+		{
+			"commitHash": "c41a9666df55c23d956959baa61dbda8968b0515",
+			"parentCommitHash": null,
+			"treeHash": "574705693fcbde44e0c8e741c2634d62302bab17",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1714: Add git-backing push-reindex webhook endpoint and consumer jobs",
+			"commitDate": "2026-06-09T12:16:36.000Z",
+			"branch": "github-app-installation-webhook",
+			"generatedAt": "2026-06-10T01:38:06.333Z",
+			"topicCount": 5,
+			"diffStats": {
+				"filesChanged": 21,
+				"insertions": 1299,
+				"deletions": 278
+			}
+		},
+		{
+			"commitHash": "37e27b08812054f3f7d6950673c3a3f34491dd4e",
+			"parentCommitHash": "a9a7782fdd77030c30fe0a88c4c624507cbe78dc",
+			"treeHash": "ab496d3e0737fd1423c1b4146f8e7ff5f6feec7b",
+			"commitType": "rebase",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T21:45:17+08:00",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-10T02:09:44.784Z"
+		},
+		{
+			"commitHash": "a9a7782fdd77030c30fe0a88c4c624507cbe78dc",
+			"parentCommitHash": "a7638c80008ce9e5b7efc1f7ec95d2503ffe2b5d",
+			"treeHash": "98dcb9f1839b1bfd6debadc011309c10aea044ed",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T13:45:17.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-10T04:46:54.490Z"
+		},
+		{
+			"commitHash": "a7638c80008ce9e5b7efc1f7ec95d2503ffe2b5d",
+			"parentCommitHash": "8a30c4c2522c773c5f9e55da1e4d7b67b9c8e260",
+			"treeHash": "6ac9c37a47ddcd67d6316ef6b44301b91e32c5ef",
+			"commitType": "amend",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T13:45:17.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-10T04:47:41.261Z"
+		},
+		{
+			"commitHash": "8a30c4c2522c773c5f9e55da1e4d7b67b9c8e260",
+			"parentCommitHash": "b0e7ab392a102241a066eb5c1eb8b19c828ac97d",
+			"treeHash": "f2a716f608841f4302c90d6bd7a1f7e955ba4b0b",
+			"commitType": "rebase",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, timestamps, and file-scope tracking",
+			"commitDate": "2026-06-08T21:45:17+08:00",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-10T08:19:22.807Z"
+		},
+		{
+			"commitHash": "716fa1c0316e7c9a23ef6808f3554b22efa767b4",
+			"parentCommitHash": "b0e7ab392a102241a066eb5c1eb8b19c828ac97d",
+			"treeHash": "509d823774acb66cd4e1c86dad16a7c3406f9f18",
+			"commitType": "commit",
+			"commitMessage": "Fix history panel rename-tracking, copy-boundary scoping, and git-backing docId routing",
+			"commitDate": "2026-06-10T08:39:57.000Z",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-10T08:41:21.774Z"
+		},
+		{
+			"commitHash": "b0e7ab392a102241a066eb5c1eb8b19c828ac97d",
+			"parentCommitHash": null,
+			"treeHash": "509d823774acb66cd4e1c86dad16a7c3406f9f18",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1698: Fix version history diffs, restore, and git-backing",
+			"commitDate": "2026-06-10T16:43:51+08:00",
+			"branch": "fix-history-and-diff-issue",
+			"generatedAt": "2026-06-10T08:49:51.886Z",
+			"topicCount": 24,
+			"diffStats": {
+				"filesChanged": 55,
+				"insertions": 3000,
+				"deletions": 2771
+			}
+		},
+		{
+			"commitHash": "abbe29e77349d272a83eacfdec43810e34ab11c5",
+			"parentCommitHash": "e38f674ed5b48d9eb17e794ba7faed215bf6f38f",
+			"treeHash": "c39f45752eabcd62234b54d2b46eb2d4cc41c793",
+			"commitType": "commit",
+			"commitMessage": "Unify personal vault spaces with docs-table git-backed spaces",
+			"commitDate": "2026-06-10T15:20:40.000Z",
+			"branch": "keep-personal-space-same-as-git-backed-space",
+			"generatedAt": "2026-06-10T15:22:36.935Z"
+		},
+		{
+			"commitHash": "8cb46d95e71f6d56bcb72c0b372028a370558c04",
+			"parentCommitHash": "aebb66d1cce2445578e78e8432a169ff658787ad",
+			"treeHash": "ba1389acfed1c049976748310e139bd58ad671c6",
+			"commitType": "commit",
+			"commitMessage": "Remove synthetic jrn passthrough from vault doc row builders",
+			"commitDate": "2026-06-10T15:50:59.000Z",
+			"branch": "keep-personal-space-same-as-git-backed-space",
+			"generatedAt": "2026-06-10T15:51:19.672Z"
+		},
+		{
+			"commitHash": "e38f674ed5b48d9eb17e794ba7faed215bf6f38f",
+			"parentCommitHash": null,
+			"treeHash": "1baf4b41111f45ae384f2fc4de8c6c0d0c4e3c61",
+			"commitType": "rebase",
+			"commitMessage": "Unify personal vault spaces with docs-table git-backed spaces",
+			"commitDate": "2026-06-10T23:20:40+08:00",
+			"branch": "keep-personal-space-same-as-git-backed-space",
+			"generatedAt": "2026-06-11T02:55:39.637Z",
+			"topicCount": 6,
+			"diffStats": {
+				"filesChanged": 21,
+				"insertions": 1361,
+				"deletions": 676
+			}
+		},
+		{
+			"commitHash": "aebb66d1cce2445578e78e8432a169ff658787ad",
+			"parentCommitHash": "a7c4a8d00eff4f1973fb07cf351c6730fc8f2f18",
+			"treeHash": "d49b988c0a142f5ad4bdc0ba83316d9c9aa086d5",
+			"commitType": "rebase",
+			"commitMessage": "Remove synthetic jrn passthrough from vault doc row builders",
+			"commitDate": "2026-06-10T23:50:59+08:00",
+			"branch": "keep-personal-space-same-as-git-backed-space",
+			"generatedAt": "2026-06-11T02:55:39.809Z"
+		},
+		{
+			"commitHash": "a7c4a8d00eff4f1973fb07cf351c6730fc8f2f18",
+			"parentCommitHash": null,
+			"treeHash": "6e72a2d08f648c8c92743f60b86365521f9ae68d",
+			"commitType": "amend",
+			"commitMessage": "Remove synthetic jrn passthrough from vault doc row builders",
+			"commitDate": "2026-06-10T15:50:59.000Z",
+			"branch": "keep-personal-space-same-as-git-backed-space",
+			"generatedAt": "2026-06-11T04:40:23.452Z",
+			"topicCount": 2,
+			"diffStats": {
+				"filesChanged": 8,
+				"insertions": 543,
+				"deletions": 713
+			}
+		}
+	],
+	"commitAliases": {
+		"20a70336e81cb6692b47f3f1d70418ba7d902069": "e79a8c720256fd02b07af3091e01e620a16a2490",
+		"4a0371a41af1bb8c5ad13a01b447ecf0109accd4": "52df7f5f1bdd795fa0380d213e98b460b994a36b",
+		"e52b598aa1bb0e59f5ef1fdb62511bc2b900aebc": "8876ae370daa2fb618a7c17719ace67930b4fa47",
+		"7d6a5777bfd30ed92f7433f209264364f38cf4a3": "10f59d7cdeac1ad70541076727d07e0d2f83d545",
+		"2817f0b18ba019ca29e621b390315047f6c00183": "2f7db7adfd03bb4a6f02d4f018bbf20398060b43",
+		"28783170fff8b9614bfc34d457592e5daf46c762": "027cafa4ca306417e98ddee566e9166ca83094c4",
+		"1636ca20917ec1493ced8e600bc90c046aecb24d": "7e4fcf343a1decd3b79e6de0a62f30ad0cfcde8c",
+		"e73a6f9ec44957365c1a22a56264a822a8fdb648": "5f52a747f027675303dd13044c7694da5bbdee24",
+		"1deff7bf2ec73a7af3a8a2658c102e7cfe4981e1": "1636ca20917ec1493ced8e600bc90c046aecb24d",
+		"110377e6b212af6658ce335664508f9f434f5b6b": "344abdc3e27411fa926a70927c5156c68e4d9ccb",
+		"3a67c051d280d87f91f6bed5331ff337a7a5026e": "d8a3796249f56378bb419d59f1ec90c836ffc041",
+		"b0e7ab392a102241a066eb5c1eb8b19c828ac97d": "716fa1c0316e7c9a23ef6808f3554b22efa767b4"
+	}
+}

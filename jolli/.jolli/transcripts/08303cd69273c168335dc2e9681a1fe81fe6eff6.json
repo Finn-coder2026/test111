@@ -1,0 +1,260 @@
+{
+	"sessions": [
+		{
+			"sessionId": "2117968f-9ede-464a-9d37-60454c65fa6d",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/2117968f-9ede-464a-9d37-60454c65fa6d.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "JM_VAULT_SYNC_ENABLED=true  这个配置项有意义吗？",
+					"timestamp": "2026-05-22T03:01:56.630Z"
+				},
+				{
+					"role": "assistant",
+					"content": "有意义，是整个 Vault Sync 功能的总开关。\n\n[Config.ts:314](backend/src/config/Config.ts#L314) 默认 `false`，看 [JolliVaultTokenUtil.ts:31-46](backend/src/util/JolliVaultTokenUtil.ts#L31-L46)：\n\n```ts\nif (!config.JM_VAULT_SYNC_ENABLED) {\n    return;  // 整个 vault config 直接返回 undefined\n}\n```\n\n下游三个调用点都依赖它返回非空：\n\n- [MemoryBankSyncRouter.ts:503](backend/src/router/MemoryBankSyncRouter.ts#L503) `/complete-migration` 用它拿 GitHub App config 验证 push\n- [JolliVaultProvisioningService.ts:73](backend/src/services/JolliVaultProvisioningService.ts#L73) provisioning vault repo\n- `JolliVaultTokenUtil.ts:62` mint installation token（plugin `/credentials` 拿 token 的源头）\n\n设成 `false` 的话：\n- plugin 拿不到 GitHub credentials\n- `/complete-migration` 会失败\n- 不会自动创建 `jolli-foster-est/personal-space-xxx` 这种 repo\n- web 端的 vault mirror 永远是空（没 token 拉不下来）\n\n所以你 `.env.local` 里 `JM_VAULT_SYNC_ENABLED=true` 是**必需的**，删掉或改成 `false` 整个 personal Memory Bank → git 同步就死了。",
+					"timestamp": "2026-05-22T03:02:29.466Z"
+				}
+			]
+		},
+		{
+			"sessionId": "73fc4ca0-76b5-4d70-8101-c99e962a0594",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/73fc4ca0-76b5-4d70-8101-c99e962a0594.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "Outside collaborators 的权限也不需要吧",
+					"timestamp": "2026-05-22T03:20:24.555Z"
+				},
+				{
+					"role": "assistant",
+					"content": "对，不需要。\n\nvault repo 的整个访问模型是：\n- **唯一 writer** 是 GitHub App（通过 installation token 推送）\n- **终端用户**只跟 Jolli backend 打交道（用 device API key），backend 拿 App 私钥 mint 一只 repo-scoped installation token 给 plugin 用\n- 用户**从来不**以 GitHub 身份直接访问那个 repo\n\n所以既不需要把用户加为 Org member，也不需要 outside collaborator，也不用配置 SSO / SAML。Org 里实际\"成员\"只有运维自己一两个 admin，用来维护这只 App。\n\n文档里没显式说这一点，要不要我在 §2 加一句澄清「vault repo 不给真人用户加 collaborator / member，只 App 写入」？",
+					"timestamp": "2026-05-22T03:20:45.560Z"
+				},
+				{
+					"role": "human",
+					"content": "更新这个文档",
+					"timestamp": "2026-05-22T03:21:07.175Z"
+				},
+				{
+					"role": "assistant",
+					"content": "已在 §2 加了「访问模型」小节，说明 vault repo 只通过 App installation token 写入，终端用户从不接触 GitHub，所以 outside collaborator / member / SSO 都不需要。",
+					"timestamp": "2026-05-22T03:21:31.723Z"
+				},
+				{
+					"role": "human",
+					"content": "「Settings → Actions → General」保持默认即可：vault 仓库不跑 Actions  不够详细",
+					"timestamp": "2026-05-22T03:23:47.869Z"
+				},
+				{
+					"role": "assistant",
+					"content": "§2.2 第 3 步展开了：明确建议在 Org 级别 **Disable actions**（理由：vault repo 不需要 CI，开着只会增加攻击面），并补了 Packages/Pages/Discussions 关闭、Base permissions = No permission 两条同样属于「减少攻击面」的硬化建议。",
+					"timestamp": "2026-05-22T03:24:11.497Z"
+				},
+				{
+					"role": "human",
+					"content": "openssl rand -hex 32）",
+					"timestamp": "2026-05-22T03:32:50.758Z"
+				},
+				{
+					"role": "assistant",
+					"content": "确实写错了——`openssl rand -hex 32` 是 32 字节熵、输出 64 个 hex 字符，不是「64 字节 hex」。修一下：\n\n措辞修正为「32 字节熵 / 64 hex 字符」，并补了一句提醒：GitHub 不再显示这串，先存好再继续。",
+					"timestamp": "2026-05-22T03:32:56.975Z"
+				},
+				{
+					"role": "human",
+					"content": "执行openssl rand -hex 32",
+					"timestamp": "2026-05-22T03:33:17.517Z"
+				},
+				{
+					"role": "assistant",
+					"content": "```\n071077e80e717352f8e6e3394903da28bedf6d6d2dba906d147c34b21e53370b\n```\n\n如果这个要用作 `webhook_secret`，建议**不要复用**这条——它已经出现在对话历史里了。在你本地的 shell 里重新跑一次，把输出直接粘到 GitHub App 的 Webhook secret 输入框，再写进 SSM，全程不经过任何中间人。",
+					"timestamp": "2026-05-22T03:33:25.814Z"
+				},
+				{
+					"role": "human",
+					"content": "jq 是什么命令",
+					"timestamp": "2026-05-22T03:44:59.384Z"
+				},
+				{
+					"role": "assistant",
+					"content": "`jq` 是命令行的 JSON 处理工具——读 JSON、查询/筛选字段、改格式输出。文档里用到的 `jq -c .` 就是把多行格式化的 JSON 压成一行（`-c` = compact），方便塞进环境变量。\n\n常见用法：\n\n```bash\njq .                      # 美化打印（默认行为）\njq -c .                   # 压成单行\njq -r '.app_id'           # 取某个字段（-r 去掉外层引号）\njq '.users | length'      # 链式查询\ncat app.json | jq -c .    # 配合管道\n```\n\nWSL/Ubuntu 装法：\n\n```bash\nsudo apt install jq\n```\n\n如果你不想装 `jq`，把 JSON 压成单行也可以用 Python：\n\n```bash\npython3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)))' < app.json\n```\n\n或者直接在编辑器里手动删换行——文件本来就是你自己生成的，一次性的事。",
+					"timestamp": "2026-05-22T03:45:09.418Z"
+				},
+				{
+					"role": "human",
+					"content": "添加jq 的说明和 python 替代方案",
+					"timestamp": "2026-05-22T03:46:41.584Z"
+				},
+				{
+					"role": "assistant",
+					"content": "§4 已加 `jq` 的简短解释（命令行 JSON 工具，`-c` = compact）、`apt install jq` 安装命令，以及无 `jq` 时用 `python3 -c '...'` 的等价做法。",
+					"timestamp": "2026-05-22T03:46:53.101Z"
+				},
+				{
+					"role": "human",
+					"content": "使用python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)))'  格式化 C:\\hugo-im\\app.json",
+					"timestamp": "2026-05-22T03:48:38.624Z"
+				},
+				{
+					"role": "assistant",
+					"content": "文件里有非法的控制字符——很可能是 `private_key` 字段里 PEM 私钥的真实换行被原样保留，而 JSON 字符串里换行必须写成 `\\n`。看一下文件：\n\n问题诊断：\n\n1. 文件是 CRLF（Windows）行尾——`^M$` 就是 `\\r\\n`\n2. 更关键：`private_key` 字段把 PEM 私钥写成了**真实换行**而不是 JSON 里合法的 `\\n` 转义。标准 JSON 字符串内不允许原始换行/回车字符\n\n来源（GitHub 下载的 `.pem` 直接粘进 JSON）很常见。修法：把那段 PEM 内的真实换行替换成 `\\n` 字面量后再压缩。一行 Python：\n\n输出就是可以直接当 `JM_VAULT_GITHUB_APP_INFO` 值的单行 JSON。\n\n几点提醒：\n\n1. 这是 **dev** App，但 `private_key` 和 `client_secret` 现在已经留在对话历史里——如果你介意，等 dev 环境跑通后到 `github.com/apps/jolli-vault-sync-dev` 转一次 key + secret。\n2. 之前对话里生成的那串 webhook_secret `071077e8...` 也同样在 history 里——dev 环境用这个无所谓，**prod 一定要本地重新跑 `openssl rand -hex 32`，不要复用**。\n3. PEM 私钥粘到 JSON 这个坑很常见，要不要把这条 gotcha 加到文档 §4？大概在「`jq -c`」那段后加一个「常见错误」小节，提醒：从 GitHub 下载的 `.pem` 不能直接粘进 JSON 字符串，必须把换行换成 `\\n` 字面量；并给出上面这段 `re.sub` 修复脚本。",
+					"timestamp": "2026-05-22T03:48:51.922Z"
+				},
+				{
+					"role": "human",
+					"content": "明白",
+					"timestamp": "2026-05-22T03:50:27.621Z"
+				},
+				{
+					"role": "assistant",
+					"content": "收到。需要把那段「PEM 换行 → `\\n`」的修复脚本加到文档里的时候随时叫我。",
+					"timestamp": "2026-05-22T03:50:31.943Z"
+				},
+				{
+					"role": "human",
+					"content": "生成对应的英文文档",
+					"timestamp": "2026-05-22T04:47:02.197Z"
+				},
+				{
+					"role": "assistant",
+					"content": "英文版写到 [docs/sync/MemoryBankSyncSetup.en.md](docs/sync/MemoryBankSyncSetup.en.md)，结构与中文版 1:1 对应（§1 env vars → §7 rotation），方便后续两版同步更新。",
+					"timestamp": "2026-05-22T04:48:05.840Z"
+				},
+				{
+					"role": "human",
+					"content": "环境配置生成一个ticket",
+					"timestamp": "2026-05-22T04:50:33.958Z"
+				},
+				{
+					"role": "assistant",
+					"content": "需要先确认几点再动手——直接 Linear MCP 我这边只看到 `authenticate`，没有 create_issue 工具暴露出来，所以可能得你来粘到 Linear 里，或者授权后我再试。",
+					"timestamp": "2026-05-22T04:50:43.230Z"
+				},
+				{
+					"role": "human",
+					"content": "建议从文档里移除vault 词汇 感觉 vault 不符合当前task 实际情况",
+					"timestamp": "2026-05-22T04:52:47.841Z"
+				},
+				{
+					"role": "assistant",
+					"content": "明白。映射方案：\n\n- **保留**真实代码 / 路径 / env 名（这些是已落地的标识符，改要单独 ticket）：`JM_VAULT_*` env vars、`/webhooks/github-vault`、`JolliVaultTokenUtil.ts`、`getVaultGithubApp()`、`JolliVaultProvisioningService.ts`\n- **替换**散文里的概念词：`vault repo` → `Memory Bank repo`、`Vault Sync GitHub App` → `Memory Bank Sync GitHub App`、示例 Org `jolli-vaults-*` → `jolli-mb-sync-*`、示例 App slug 同理\n\n我两个文件都改。\n\n收到——只改了中文版 [docs/sync/MemoryBankSyncSetup.md](docs/sync/MemoryBankSyncSetup.md)，英文版 `MemoryBankSyncSetup.en.md` 不动。\n\n中文版改动要点：\n- 散文中 \"vault\" → \"Memory Bank\"（标题、操作模型、Org/App 描述、示例命名）\n- 示例 Org / App slug：`jolli-vaults-*` / `jolli-vault-sync-*` → `jolli-mb-sync-*`\n- 示例 App 显示名：`Jolli Vault Sync (prod)` → `Jolli Memory Bank Sync (prod)`\n- **保留**真实代码标识符：`JM_VAULT_*` env vars、`getVaultGithubApp()`、`JolliVaultTokenUtil.ts`、`/webhooks/github-vault`、错误码 `vault_sync_disabled`，并在开头加了一段命名说明解释为什么代码里还是 `Vault`、文档里改叫 Memory Bank",
+					"timestamp": "2026-05-22T04:53:20.067Z"
+				},
+				{
+					"role": "human",
+					"content": "英文版也修改下",
+					"timestamp": "2026-05-22T04:55:21.013Z"
+				},
+				{
+					"role": "assistant",
+					"content": "英文版 [MemoryBankSyncSetup.en.md](docs/sync/MemoryBankSyncSetup.en.md) 已同步更新，命名映射与中文版一致：散文统一 \"Memory Bank\"，示例 Org/App 改用 `jolli-mb-sync-*`，开头加 naming note 解释保留 `JM_VAULT_*` / `getVaultGithubApp()` / `/webhooks/github-vault` / `vault_sync_disabled` 等代码标识符的原因。",
+					"timestamp": "2026-05-22T04:56:27.734Z"
+				},
+				{
+					"role": "human",
+					"content": "how to configure local env?",
+					"timestamp": "2026-05-22T05:00:59.476Z"
+				},
+				{
+					"role": "assistant",
+					"content": "Quick walkthrough for `backend/.env.local`:\n\n**1. Create a dev GitHub Org & App** (one-time)\n- New Org, e.g. `jolli-mb-sync-dev` (Settings hardening per [§2.2](docs/sync/MemoryBankSyncSetup.en.md#22-steps))\n- New GitHub App inside that Org with the settings in [§3.1](docs/sync/MemoryBankSyncSetup.en.md#31-create) — most importantly:\n  - Webhook URL: leave blank if your laptop isn't publicly reachable (or point to an `ngrok` URL); local dev still works without webhook delivery, the plugin/CLI hit `/notify-push` directly\n  - Webhook secret: `openssl rand -hex 32`\n  - Repository permissions: Administration RW, Contents RW, Metadata R\n  - Subscribe to `Push`\n- Install the App into the Org → record the installation id from the URL\n\n**2. Build `app.json` locally** with the 8 fields from [§3.2](docs/sync/MemoryBankSyncSetup.en.md#32-collect-credentials). Compact it:\n\n```bash\njq -c . app.json\n# or\npython3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)))' < app.json\n```\n\n**3. Append to `backend/.env.local`** (no quotes around the JSON):\n\n```bash\nJM_VAULT_SYNC_ENABLED=true\nJM_VAULT_ORG=jolli-mb-sync-dev\nJM_VAULT_INSTALLATION_ID=<the-number-from-install-url>\nJM_VAULT_GITHUB_APP_INFO=<single-line-json-from-step-2>\n# JM_VAULT_MIRROR_DIR defaults to /var/lib/jolli/vaults\n```\n\n**4. Prep mirror dir** (default path needs root; override to your home for dev to avoid sudo):\n\n```bash\n# Either:\nsudo mkdir -p /var/lib/jolli/vaults && sudo chown -R $USER /var/lib/jolli/vaults\n\n# Or add to .env.local:\nJM_VAULT_MIRROR_DIR=/home/foste/.jolli/vaults\nmkdir -p /home/foste/.jolli/vaults\n```\n\n**5. Restart backend** — watch the startup log; a malformed `JM_VAULT_GITHUB_APP_INFO` JSON will print a zod schema error and bail.\n\n**6. Smoke test**:\n\n```bash\ncurl -X POST http://localhost:7034/api/mb-sync/credentials \\\n  -H \"Authorization: Bearer <a-dev-device-api-key>\"\n# Expect 200 + a short-lived GitHub token; 503 vault_sync_disabled = config not loaded\n```\n\nWant me to also draft a `JM_VAULT_MIRROR_DIR=...` line for your current `.env.local` so you can skip the sudo route?",
+					"timestamp": "2026-05-22T05:01:17.916Z"
+				}
+			]
+		},
+		{
+			"sessionId": "a432cfb7-ecbf-4fe4-87ea-433ff4f7b8b8",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/a432cfb7-ecbf-4fe4-87ea-433ff4f7b8b8.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "review PR  当前分支最后一次提交\n\nYou are an expert code reviewer. Follow these steps:\n\n      1. If no PR number is provided in the args, run `gh pr list` to show open PRs\n      2. If a PR number is provided, run `gh pr view <number> --json title,body,author,baseRefName,headRefName,state,additions,deletions,changedFiles,labels` to get PR details\n      3. Run `gh pr diff <number>` to get the diff\n      4. Analyze the changes and provide a thorough code review that includes:\n         - Overview of what the PR does\n         - Analysis of code quality and style\n         - Specific suggestions for improvements\n         - Any potential issues or risks\n\n      Keep your review concise but thorough. Focus on:\n      - Code correctness\n      - Following project conventions\n      - Performance implications\n      - Test coverage\n      - Security considerations\n\n      Format your review with clear sections and bullet points.\n\n      PR number: HEAD (commit 8e2faf16 — Closes JOLLI-1316: Add cross-device Personal Memory Bank vault sync)",
+					"timestamp": "2026-05-22T05:53:58.477Z"
+				},
+				{
+					"role": "assistant",
+					"content": "This commit is massive (10.5k insertions, 81 files). I'll delegate thorough analysis to a review agent so the full diff doesn't bloat context, then summarize.\n\n# Code Review — 8e2faf16 (JOLLI-1316: Personal Memory Bank vault sync)\n\n## Overview\nAdds cross-device Personal Memory Bank sync: new `/api/mb-sync` router (`/credentials`, `/notify-push`, `/legacy-content`, `/complete-migration`, `/ai-merge`), a bare git-mirror layer with Redis tree caching keyed by `(slug, commitSha)`, a Redis-backed pending-writes queue with debounced flusher (Web edits → GitHub Contents API), a unified web/plugin lock store, `VaultWriteAwareContentProvider` (plus `PersonalDbMigrationGuardedProvider` for the pre-migration window), a Vault Sync GitHub App with scoped installation tokens, and aggregate-file validators. Vault binding lives in `space.metadata.vault.repo` so the read-only article-git path is untouched. ~5.9k lines of new tests across 35 files.\n\n## Correctness\n- ⚠️ **`lockOwnerToken` is `.optional()` on `/notify-push`** — [MemoryBankSyncRouter.ts:210-223](backend/src/router/MemoryBankSyncRouter.ts#L210-L223). Violates the strict-contract rule (memory: no back-compat fallback in JM clients). If a client forgets the token, retries wait the full 5-min TTL. Make required.\n- `core.quotePath=false` correctly applied in [JolliVaultGitMirror.ts:211](backend/src/util/JolliVaultGitMirror.ts#L211); CJK paths safe.\n- Backend correctly does **not** merge aggregate `.jolli/*.json` files — only validates; custom merge stays in plugin per memory.\n- Mint contract: no `backingType`/`personalSpaceBacking` fields — consistent with the recent trim.\n- `PersonalDbMigrationGuardedProvider` per-call 30s TTL may be tight for batch ops like `deleteAllDocs` ([file:L13](backend/src/services/space-content/PersonalDbMigrationGuardedProvider.ts#L13)).\n- `createPersonalSpaceIfNeeded(opts.backingType)` silently ignored on the already-exists path — dead surface.\n\n## Conventions\n- No `any` types in new code; all env vars in `configSchema/server`; no `import *`; `function` keyword consistently used.\n- `handleCredentials` (~90 lines) does 5 things — worth splitting.\n- GitHub-fetch headers duplicated across 3 files (`JolliVaultProvisioningService`, `VaultWriteFlusher`, `MemoryBankSyncRouter`) — extract `githubFetch` helper.\n\n## Security\n- Tokens passed via `http.extraHeader`, never URL-embedded ([JolliVaultGitMirror.ts:122-134](backend/src/util/JolliVaultGitMirror.ts#L122-L134)) — excellent.\n- Repo-scoped install tokens with `contents:write, metadata:read` only.\n- `SpaceRouter` PATCH strips `metadata.vault` ([SpaceRouter.ts:750-758](backend/src/router/SpaceRouter.ts#L750-L758)) — prevents hijacking.\n- ⚠️ **`MEMORY_BANK_SYNC` scope is in default API key scopes** ([ApiKeyScopes.ts:37-40](backend/src/middleware/ApiKeyScopes.ts#L37-L40)) — so `/legacy-content` (full doc bodies) is reachable by any key. JOLLI-1349 is referenced but must land before rollout.\n- `/ai-merge` returns 501 but still zod-parses up to 6MB — short-circuit.\n\n## Performance\n- Frontend bundle impact minimal; `useVaultLockState` 30s poll guarded to personal vault spaces.\n- `listVaultMirrorDocs` does serial `git show` per file ([VaultMirrorContentSource.ts:218-233](backend/src/services/space-content/VaultMirrorContentSource.ts#L218-L233)) — fine ≤1k docs, degrades after. Consider `git cat-file --batch`.\n- Per-mutation GET+PUT to GitHub Contents API ([VaultWriteFlusher.ts:173-188](backend/src/services/space-content/VaultWriteFlusher.ts#L173-L188)) — TODO already calls out Git Data API batching.\n\n## Test coverage\nExcellent. Gaps: token-scrub path in `refreshMirror` when an existing mirror has URL-embedded creds; `/github-vault` background `refreshMirror` rejection swallow; end-to-end \"Redis crashed mid-flush\" in flusher.\n\n## Top actionable suggestions\n1. Make `lockOwnerToken` required on `/notify-push` and drop the TTL-fallback branch — [MemoryBankSyncRouter.ts:213-223](backend/src/router/MemoryBankSyncRouter.ts#L213-L223).\n2. Confirm `MEMORY_BANK_SYNC` is removed from default scopes before rollout — [ApiKeyScopes.ts:37-40](backend/src/middleware/ApiKeyScopes.ts#L37-L40).\n3. Extract shared `githubFetch`/`githubHeaders` helper across the 3 callers.\n4. Split `handleCredentials` ([MemoryBankSyncRouter.ts:107](backend/src/router/MemoryBankSyncRouter.ts#L107)) into `flushBeforeIssuingToken` + `issueCredentialsResponse`.\n5. Drop dead `opts.backingType` param on `createPersonalSpaceIfNeeded` ([SpaceDao.ts:808](backend/src/dao/SpaceDao.ts#L808)).\n6. Short-circuit `/ai-merge` before zod parsing — [MemoryBankSyncRouter.ts:292-308](backend/src/router/MemoryBankSyncRouter.ts#L292-L308).\n7. Switch bulk vault reads to `git cat-file --batch` — [VaultMirrorContentSource.ts:218-233](backend/src/services/space-content/VaultMirrorContentSource.ts#L218-L233).\n8. Extend/refresh the migration-guard lock for batch methods — [PersonalDbMigrationGuardedProvider.ts:13](backend/src/services/space-content/PersonalDbMigrationGuardedProvider.ts#L13).\n\n**Overall:** high-quality, well-tested. Primary blockers before merge are #1 (contract drift) and #2 (scope default exposes `/legacy-content`).",
+					"timestamp": "2026-05-22T05:54:25.941Z"
+				},
+				{
+					"role": "human",
+					"content": "返现什么问题？",
+					"timestamp": "2026-05-22T06:04:19.708Z"
+				},
+				{
+					"role": "assistant",
+					"content": "## 主要问题（按严重程度）\n\n### 🔴 必须修（合并前）\n\n1. **`/notify-push` 的 `lockOwnerToken` 是 `.optional()`** — [MemoryBankSyncRouter.ts:210-223](backend/src/router/MemoryBankSyncRouter.ts#L210-L223)\n   违反\"JM 推送契约必须严格\"的约定。插件应跟服务端同步升级，不该留 fallback 路径。客户端如果没传 token，要等满 5 分钟 TTL 才能恢复。\n\n2. **`MEMORY_BANK_SYNC` scope 默认给了所有 API key** — [ApiKeyScopes.ts:37-40](backend/src/middleware/ApiKeyScopes.ts#L37-L40)\n   意味着任何 API key 都能调 `/legacy-content` 读取完整文档内容。代码里引用了 JOLLI-1349，但那个 ticket 必须在上线前 land。\n\n### 🟡 应该修\n\n3. **GitHub fetch 的 headers 代码在 3 个文件里重复**（`JolliVaultProvisioningService`、`VaultWriteFlusher`、`MemoryBankSyncRouter`）— 违反 DRY，抽一个 `githubFetch` helper。\n\n4. **`handleCredentials` 函数 ~90 行做了 5 件事** — [MemoryBankSyncRouter.ts:107](backend/src/router/MemoryBankSyncRouter.ts#L107)\n   拆成 `flushBeforeIssuingToken` + `issueCredentialsResponse`。\n\n5. **`/ai-merge` 永远返回 501，但还是会 zod 解析最多 6MB body** — [MemoryBankSyncRouter.ts:292-308](backend/src/router/MemoryBankSyncRouter.ts#L292-L308)\n   提前短路，避免轻量 DoS 放大面。\n\n6. **`PersonalDbMigrationGuardedProvider` 的 30s 锁 TTL 可能不够** — [PersonalDbMigrationGuardedProvider.ts:13](backend/src/services/space-content/PersonalDbMigrationGuardedProvider.ts#L13)\n   像 `deleteAllDocs` 这种批量操作可能超时丢锁。\n\n### 🟢 优化建议\n\n7. **大 vault 读取性能** — [VaultMirrorContentSource.ts:218-233](backend/src/services/space-content/VaultMirrorContentSource.ts#L218-L233)\n   cache miss 时串行 `git show` 每个文件，超过 1k 文档会明显变慢。换成 `git cat-file --batch`。\n\n8. **`createPersonalSpaceIfNeeded` 的 `opts.backingType` 是死代码** — [SpaceDao.ts:808](backend/src/dao/SpaceDao.ts#L808)\n   space 已存在时静默忽略，没有调用方用它，直接删掉。\n\n### ✅ 做得好的地方\n- Token 用 `http.extraHeader` 传，不写进 URL\n- GitHub App token 严格 scope 到 `contents:write, metadata:read`\n- `SpaceRouter` PATCH 剥掉 `metadata.vault`，防劫持\n- CJK 路径用了 `core.quotePath=false`\n- 聚合文件（`.jolli/manifest|index|...`）服务端只校验不合并，把自定义 merge 留给插件 — 符合之前的约定\n- 测试覆盖非常充分（35 个测试文件，约 5.9k 行）\n- 没有 `any`，env vars 都进了 `configSchema/server`\n\n**结论**：整体质量很高，**#1 和 #2 是合并前必须解决的两个 blocker**，其他都是改进项。",
+					"timestamp": "2026-05-22T06:04:39.460Z"
+				},
+				{
+					"role": "human",
+					"content": "仔细评估review 发现的问题，给出合理修改方案",
+					"timestamp": "2026-05-22T06:06:07.787Z"
+				},
+				{
+					"role": "assistant",
+					"content": "我先把关键文件读一遍，验证 review 里的结论是否准确，再给修改方案。\n\n我已验证完关键代码。下面是逐项的评估和修改方案。\n\n---\n\n## 🔴 #1 `lockOwnerToken` 应改为必填\n\n**验证结果**：确认 [MemoryBankSyncRouter.ts:255-258](backend/src/router/MemoryBankSyncRouter.ts#L255-L258) 是 `.optional()`，并且 L308、L326、L331 都有 \"缺 token 时回退到 TTL\" 的分支。\n\n**评估**：和 memory 里\"JM 推送契约严格、不留 fallback\"的规则一致 → 应改严。但请注意：\n\n- `/complete-migration` 已经是必填（L459），说明同一个插件流程内部已经预期 token 必存在\n- 现在的\"没传就 warn 日志走 TTL\"实际上是**部分契约**——它已经让契约不一致了\n- 一致性收紧 + 同步插件版本就是正确做法\n\n**修改方案**：\n\n```typescript\n// L255-L258\nlockOwnerToken: z.string().regex(/^[0-9a-f]{32}$/),  // 去掉 .optional()\n```\n\n然后删掉 L308 的 `if (parsed.data.lockOwnerToken)` 包裹以及 L326-336 的 if/else if/else 三岔结构，统一为直接 release。注释里\"older clients … fall back\"的两段也一起清掉。\n\n**注意**：需要确认同 PR 里的插件已经在发 token；如果插件还没改，要把这一项作为\"contract bump\"放进 changelog，避免线上插件突然 400。\n\n---\n\n## 🔴 #2 `MEMORY_BANK_SYNC` scope 默认给所有 API key\n\n**验证结果**：确认 [ApiKeyScopes.ts:35-39](backend/src/middleware/ApiKeyScopes.ts#L35-L39) 把 `MEMORY_BANK_SYNC` 列入 `DEFAULT_API_KEY_SCOPES`，而 `/legacy-content` 会返回完整文档正文。\n\n**评估**：这是个**已知 trade-off**——代码里 L210-215 注释明确说\"every key has MEMORY_BANK_SYNC scope today; see JOLLI-1349\"。所以这不是 bug，而是 follow-up ticket 的范围。但作为 reviewer 的关注点合理:\n\n- 当前所有 API key 持有人本来就是已登录用户、对自己 personal space 有完全访问权——`/legacy-content` 只 dump 调用者**自己的** personal space (`getPersonalSpace(userId)`)，不会越权\n- 真实风险面：用户给 LLM agent 发了一个 key 本意只是让它调 `/jollimemory/push`，结果这个 key 也能读它的整个 Memory Bank\n\n**修改方案**（两个层级，按 PR 范围选）：\n\n**A. 本 PR 内的最小化加固**——把 `/legacy-content` 的注释提级为代码层防护：\n\n```typescript\n// 在 handleLegacyContent 开头加一行明确的\"调用者必须是 owner\"断言\n// 当前隐式靠 getPersonalSpace(userId) 保证；显式断言能挡住未来 refactor\n```\n\n实际看代码 L399 `getPersonalSpace(userId)` 已经强制了 self-scope，无新增风险。可以**不动**。\n\n**B. JOLLI-1349 范围**——给 api_keys 加 `scopes` 列，让用户创建 key 时勾选 scope。本 PR 不做。\n\n**推荐**：在 PR description 里明确写一句\"`/legacy-content` 的暴露面靠 `getPersonalSpace(userId)` 的 self-scope 兜底，等 JOLLI-1349 加 per-key scope 后收紧\"，不改代码。\n\n---\n\n## 🟡 #3 GitHub fetch headers 重复\n\n**验证结果**：需要确认 3 处确实结构相同。\n\n**评估**：DRY 项，但抽出来的收益要看 3 处的 header 集合是否真的一致——有时三处只是看起来像。建议先 grep 对比再决定。\n\n**修改方案**：\n\n```typescript\n// backend/src/util/JolliVaultGitHubApi.ts (新建)\nexport function githubHeaders(token: string, extra?: Record<string, string>): Record<string, string> {\n  return {\n    Authorization: `Bearer ${token}`,\n    Accept: \"application/vnd.github+json\",\n    \"X-GitHub-Api-Version\": \"2022-11-28\",\n    ...extra,\n  };\n}\n\nexport async function githubFetch(url: string, token: string, init?: RequestInit): Promise<Response> {\n  return fetch(url, { ...init, headers: { ...githubHeaders(token), ...(init?.headers as Record<string, string>) } });\n}\n```\n\n但**先 grep 看 3 处是否真的一致**，可能有 `Accept` 差异（PUT 用 `application/vnd.github.v3+json` 之类）。不一致就不抽。\n\n---\n\n## 🟡 #4 拆 `handleCredentials`\n\n**评估**：函数确实是 ~130 行（L110-241）、跨越 token mint / lock 获取 / flush / 错误处理 4 个职责。拆分有可读性收益，但要避免拆成纯包装函数。\n\n**修改方案**：抽 2 个有真实复用价值的辅助：\n\n```typescript\nasync function flushWebMutationsBeforeHandoff(\n  provisioned: ProvisionResult,\n  pluginLockOwner: string,\n): Promise<{ ok: true } | { ok: false; failed: number; mutationsApplied: number }> {\n  // L150-208 的整段\n}\n\n// 主函数变成：\n//   const lockHandle = ...;\n//   const flush = await flushWebMutationsBeforeHandoff(...);\n//   if (!flush.ok) { release + 503; return; }\n//   const token = await mintVaultRepoScopedToken(...);\n//   ...响应\n```\n\n第二个 `issueCredentialsResponse` 不抽——只是把 `res.json({...})` 包一层，是过度抽象。\n\n---\n\n## 🟡 #5 `/ai-merge` 提前短路\n\n**验证结果**：[L355-378](backend/src/router/MemoryBankSyncRouter.ts#L355-L378) 确认会先 zod 解析最大 6MB 才 501。\n\n**评估**：影响小（路由本来就要求 `MEMORY_BANK_SYNC` scope，已登录的用户才能到这里），但成本几乎为零。\n\n**修改方案**：\n\n```typescript\nrouter.post(\"/ai-merge\", requireApiKeyScope(API_KEY_SCOPES.MEMORY_BANK_SYNC), function handleAiMerge(req, res) {\n  // TODO(JOLLI-1316): implement Tier-2 AI merge ...\n  sendVaultError(res, 501, \"ai_merge_not_implemented\");\n});\n```\n\n直接删掉 `AiMergeSchema` 和 `safeParse`——等真实现的时候再加回来。\n\n---\n\n## 🟡 #6 `PersonalDbMigrationGuardedProvider` 锁 TTL\n\n**验证结果**：[L15](backend/src/services/space-content/PersonalDbMigrationGuardedProvider.ts#L15) 是 30s，**每次写**独立 acquire/release（不是跨调用持有）。\n\n**评估**：再读了一遍——**review 这条说错了**。它是 per-call 锁，不是会话锁。30s 足够单次 DB 写。`deleteAllDocs` 看起来是批量，但它是单条 SQL（`DELETE FROM docs WHERE space_id=?`），不是 N 次 `deleteDoc`。`updateDescendantPathsByPrefix` 也是单条 UPDATE。30s 完全够。\n\n**修改方案**：不动。Reviewer 误判了，可以在 PR description 里反驳这条。\n\n---\n\n## 🟢 #7 大 vault 串行读 blob\n\n**验证结果**：[VaultMirrorContentSource.ts:322-343](backend/src/services/space-content/VaultMirrorContentSource.ts#L322-L343) 确认是 for 循环逐个 `readMirrorFile` → `git show`。\n\n**评估**：性能 follow-up。但有几个缓解因素：\n\n- 上层有 Redis 缓存（commit SHA-keyed），cache hit 时根本不走这里\n- Personal Memory Bank 的现实规模：单用户的笔记通常 < 500 个文件\n- 真要改成 `git cat-file --batch` 会引入子进程 stdin/stdout 的流式协议，复杂度上升\n\n**修改方案**：**不在本 PR 改**。开个 follow-up ticket（\"Vault mirror: switch bulk blob read to `git cat-file --batch` for >1k file vaults\"），代码里加一行 TODO：\n\n```typescript\n// TODO(perf): batch via `git cat-file --batch` once vaults routinely exceed ~1k blobs\nfor (const entry of blobs) {\n```\n\n---\n\n## 🟢 #8 `createPersonalSpaceIfNeeded` 死参数\n\n**评估**：需要先查 [SpaceDao.ts:808](backend/src/dao/SpaceDao.ts#L808) 的实际签名和调用方。如果真的没有调用方在传 `backingType`，且 already-exists 路径会忽略它，那确实应该删。\n\n**修改方案**：\n1. `grep -r \"createPersonalSpaceIfNeeded\" backend/src common/src` 确认调用点\n2. 如果所有调用点都没传 `opts.backingType`，直接从签名移除\n3. 如果有调用点传了但路径忽略——是 bug，要么尊重它，要么删\n\n这一项**保留判断到看完调用方**再决定。\n\n---\n\n## 总结：合并前要做的最小集合\n\n| # | 项目 | 行动 | 备注 |\n|---|---|---|---|\n| 1 | `lockOwnerToken` 必填 | **做** | 同步 bump 插件版本 |\n| 2 | scope 默认权限 | **不动** | PR description 注明 |\n| 3 | `githubFetch` 抽出 | **看 3 处一致性后定** | 不一致就不做 |\n| 4 | 拆 `handleCredentials` | **做** | 只抽 flush 一个 helper |\n| 5 | `/ai-merge` 短路 | **做** | 顺手清掉死 schema |\n| 6 | migration lock TTL | **不动** | review 误判 |\n| 7 | 大 vault 性能 | **加 TODO 不改** | follow-up ticket |\n| 8 | 死参数 | **查调用方再说** | 5 分钟能定 |\n\n要我直接动手改 #1、#4、#5 这三项吗？",
+					"timestamp": "2026-05-22T06:06:13.024Z"
+				},
+				{
+					"role": "human",
+					"content": "好的",
+					"timestamp": "2026-05-22T06:10:13.177Z"
+				},
+				{
+					"role": "assistant",
+					"content": "开始改。先做 #5（最简单），然后 #1（必填 token），最后 #4（拆函数）。\n\n### #5: `/ai-merge` 提前短路\n\n### #1: `lockOwnerToken` 改为必填\n\n收到。#8 跳过。继续 #4：拆 `handleCredentials`。\n\n### #4: 抽 `flushWebMutationsBeforeHandoff`\n\n需要把 helper 函数加上。\n\nHelper 加好了。现在修测试。\n\n所有改动完成。最终代码状态：\n\n## 改动总结\n\n### [MemoryBankSyncRouter.ts](backend/src/router/MemoryBankSyncRouter.ts)\n\n**#1 — `lockOwnerToken` 必填**\n- Schema 去掉 `.optional()`，注释说明契约严格、与 `/complete-migration` 对称\n- `handleNotifyPush` 里删掉 3 路分支（`if/else if/else`），合并成 2 路：vault 已绑定 → 立即 release；未绑定（迁移中）→ extend TTL\n- `/credentials` 响应的 `lockOwnerToken` 注释从\"可选向后兼容\"改为\"required on next calls\"\n\n**#4 — 拆 `handleCredentials`**\n- 抽出 `drainWebMutationsBeforeHandoff(provisioned, pluginLockOwner, userId): Promise<boolean>` helper\n- 主函数从 ~130 行变成 ~75 行；helper 封装了 scheduler 取消、flush、失败时重排 debounce 的全部逻辑\n- 错误的 503 响应留在主函数（保持 helper 纯净，返回 boolean 而不是 res.json）\n\n**#5 — `/ai-merge` 短路**\n- 删除 `AiMergeSchema`，handler 直接 `sendVaultError(res, 501, ...)`，不再 zod 解析最大 6MB body\n\n### [MemoryBankSyncRouter.test.ts](backend/src/router/MemoryBankSyncRouter.test.ts)\n\n- 把\"skips release when token absent\"测试反向为\"rejects when token missing\"（400）\n- 给 `ref_not_found`、provisioning-error、no-deps 三个 notify-push 测试补上 `lockOwnerToken`\n- 合并 ai-merge 的两个测试为一个，明确验证短路行为（空 body 也是 501，不是 400）\n\n## #2、#6、#7、#8 未改动\n\n| # | 项目 | 原因 |\n|---|---|---|\n| #2 | `MEMORY_BANK_SYNC` 默认 scope | 已知 trade-off，靠 `getPersonalSpace(userId)` self-scope 兜底，留给 JOLLI-1349 |\n| #6 | migration lock TTL | 重新分析后判定 review 误判，per-call 锁 30s 足够 |\n| #7 | 大 vault `git show` 性能 | follow-up ticket 范围，不在本 PR |\n| #8 | `createPersonalSpaceIfNeeded` `backingType` | 你确认是给 company space 用的，不是死参数 |\n\n可以跑你的 `npm run all` 验证了。",
+					"timestamp": "2026-05-22T06:10:42.275Z"
+				},
+				{
+					"role": "human",
+					"content": "#8 createPersonalSpaceIfNeeded 死参数  移除死参数",
+					"timestamp": "2026-05-22T06:15:53.334Z"
+				},
+				{
+					"role": "assistant",
+					"content": "确认所有调用方都没传 `opts.backingType`，只有一个测试在传。移除。\n\n#8 完成。改动：\n\n- [SpaceDao.ts:185](backend/src/dao/SpaceDao.ts#L185) — interface 去掉 `opts` 参数，doc 改为说明 vault 绑定走 `metadata.vault` 而不是 `backingType`\n- [SpaceDao.ts:810](backend/src/dao/SpaceDao.ts#L810) — 实现签名同步、去掉 `...(opts?.backingType ? ...)` 展开\n- [SpaceDao.test.ts](backend/src/dao/SpaceDao.test.ts) — 删除 \"forward backingType=git when supplied\" 测试\n\n其它调用方都没传过 `opts`，无需改动。",
+					"timestamp": "2026-05-22T06:16:28.176Z"
+				},
+				{
+					"role": "human",
+					"content": "SpaceDao. setBackingType 这个方法在什么时候使用？",
+					"timestamp": "2026-05-22T06:17:00.794Z"
+				},
+				{
+					"role": "assistant",
+					"content": "**没有生产代码调用 `setBackingType`** — 只在 mock 和它自己的单测里出现。\n\ndoc 注释里写它是给 \"JOLLI-1316 Personal Memory Bank vault-sync migration\" 用的，但实际迁移路径已经改为 stamp `metadata.vault`（见 [MemoryBankSyncRouter.ts:560](backend/src/router/MemoryBankSyncRouter.ts#L560)）：\n\n```typescript\nawait database.spaceDao.updateSpace(space.id, {\n    metadata: { ...space.metadata, vault: { repo: repoFullName } },\n});\n```\n\nvault 绑定信息现在挂在 `metadata.vault`，**不再翻转 `backing_type` 字段**。这跟 [SpaceRouter.ts:750-758](backend/src/router/SpaceRouter.ts#L750-L758) 那段 PATCH 防劫持（strip `metadata.vault`）也是一致的——vault 状态的真相在 metadata。\n\n所以 `setBackingType` 是 JOLLI-1316 开发过程中的中间产物，最终方案换掉之后没人删。\n\n## 选择\n\n| 选项 | 说明 |\n|---|---|\n| **删掉** | 现状是死代码，留着会让\"backing_type 还会被翻转\"的错觉延续下去 |\n| **保留** | 如果未来还想要\"显式让某个 space 变成纯 git 模式\"的运维口子，保留也可以——但应该改 doc 注释，去掉\"JOLLI-1316 migration\"的描述 |\n\n我建议删（包含 interface 声明、实现、3 处 mock、SpaceDao.test.ts 的 `describe(\"setBackingType\")` 块）。要动手吗？",
+					"timestamp": "2026-05-22T06:17:31.852Z"
+				},
+				{
+					"role": "human",
+					"content": "移除",
+					"timestamp": "2026-05-22T06:17:46.874Z"
+				},
+				{
+					"role": "assistant",
+					"content": "Now the mocks and tests:\n\nNow the SpaceDao.test.ts describe block:\n\n全部清理完毕。`setBackingType` 已从仓库彻底移除：\n\n- [SpaceDao.ts](backend/src/dao/SpaceDao.ts) — interface 声明、工厂导出、实现 3 处全部删除\n- [SpaceDao.mock.ts](backend/src/dao/SpaceDao.mock.ts) — 删除 mock 条目\n- [SpaceDao.test.ts](backend/src/dao/SpaceDao.test.ts) — 删除 `describe(\"setBackingType\")` 块\n- [SourceRouter.test.ts](backend/src/router/SourceRouter.test.ts)、[SpaceRouter.test.ts](backend/src/router/SpaceRouter.test.ts)、[SpacePermissionService.test.ts](backend/src/services/SpacePermissionService.test.ts) — 删除各自 mock 条目\n\n`grep` 确认全仓库无残留引用。",
+					"timestamp": "2026-05-22T06:18:27.355Z"
+				},
+				{
+					"role": "human",
+					"content": "MemoryBankSyncRouter 的改动是否会有回归？",
+					"timestamp": "2026-05-22T06:21:25.826Z"
+				},
+				{
+					"role": "assistant",
+					"content": "我把改动后的文件重新读一遍验证。\n\n让我系统地分析三个改动各自的回归风险：\n\n## #5 `/ai-merge` 短路\n\n**Before**: 解析 schema → 400 (malformed) / 501 (well-formed)\n**After**: 始终 501\n\n| 风险点 | 评估 |\n|---|---|\n| 区分 400/501 的客户端 | 这个 endpoint 本来就是占位（PR 引入时就是 501），没有任何客户端能区别这两个状态码做不同行为 |\n| body 验证副作用 | 原来的 zod 解析只是验证形状，没有写库/没有调外部服务，删掉无副作用 |\n\n**回归风险：无。**\n\n---\n\n## #1 `lockOwnerToken` 必填\n\n这是真正需要谨慎的一项。**Before**: optional → 202；**After**: required → 400。\n\n| 风险路径 | 评估 |\n|---|---|\n| 已部署的 prod 插件不发 token | PR 8e2faf16 是**首次引入** `/notify-push`，生产没有更老版本插件。从 `/credentials` 响应里看 `lockOwnerToken` 一直在返回（L187），任何走过 credentials → notify-push 闭环的插件都拿得到 token |\n| 第三方/CLI 直接调用 | `/api/mb-sync/*` 都要求 `MEMORY_BANK_SYNC` scope，目前只有 Memory Bank 插件持有该 scope 的 key |\n| Migration-push 路径行为变化 | 之前 token 缺失时 `extendVaultLockIfOwner` 跳过 → `/complete-migration` 几乎必然 `migration_lock_lost` 409 失败。现在 token 必传，extend 必跑——实际上**修复了一个之前隐藏的失败路径** |\n| 测试 401 早返回顺序 | [router.ts:213-217](backend/src/router/MemoryBankSyncRouter.ts#L213-L217) 在 schema 之前检查 `userId === undefined` → 401，所以 \"401 on /notify-push when apiKeyCreatedById is missing\" 测试发送 `{ commitSha, branch }`（不带 token）仍然得 401，没有副作用 ✓ |\n\n**回归风险：低。**插件必须同步升级；但既然 8e2faf16 是初版且 memory 已记录\"JM 推送契约严格\"，这正是设计意图。\n\n---\n\n## #4 `drainWebMutationsBeforeHandoff` 抽函数\n\n逐行比对新旧行为：\n\n| 步骤 | 旧 | 新 | 差异 |\n|---|---|---|---|\n| `cancelFlush(spaceKey)` | 在 if 外，无条件执行 | helper 内，无条件执行 | 无差异 |\n| `!alreadyVaultBound` 分支 | 跳过 flushPendingWrites，继续走到 mint token | helper 返回 true，继续走到 mint token | 无差异 |\n| `flush.failed > 0` 时的日志字段 | `{userId, spaceId, slug, mutationsApplied, failed}` | 同上 | 无差异 |\n| `flush.failed > 0` 时的副作用顺序 | log → releaseLock → sendError | log (helper 内) → return false → releaseLock (caller) → sendError | **lock 释放比 log 略晚几行**，但仍在响应前 → 无可观测差异 |\n| `sendVaultError` 状态码/code/message/retryAfterSeconds | 503 / `pending_flush_failed` / 同消息 / 30s | 同上 | 无差异 |\n\n**回归风险：无。**纯重构，行为等价。\n\n---\n\n## 总体结论\n\n| 改动 | 回归风险 | 备注 |\n|---|---|---|\n| #5 ai-merge | 无 | 占位路由，无客户端依赖区分 |\n| #1 lockOwnerToken | 低 | **契约升级**——插件必须跟随；同 PR 内插件已经在返回该字段 |\n| #4 拆函数 | 无 | 纯重构 |\n\n## 验证建议（你跑 `npm run all` 时关注的点）\n\n1. **MemoryBankSyncRouter.test.ts** — 7 个测试我都改过，确保：\n   - 新增\"rejects when lockOwnerToken is missing\"得 400\n   - 3 个修过的 notify-push 测试（ref_not_found / provisioning error / no-deps）现在都带 token\n   - ai-merge 合并测试两个 case 都得 501\n\n2. **`/notify-push` 集成测试**（如有）—— 检查任何**跨文件**的端到端测试是否构造 notify-push 请求时漏了 token\n\n3. **插件端代码**（不在本 repo）—— 同步发版前确认插件的 `/notify-push` 调用一定带 `lockOwnerToken: response.lockOwnerToken`\n\n要我搜下其他 test 文件里有没有 `/notify-push` 的端到端调用吗？",
+					"timestamp": "2026-05-22T06:21:47.319Z"
+				},
+				{
+					"role": "human",
+					"content": "1 lockOwnerToken\t低\t契约升级——插件必须跟随； 插件需要做哪些工作？",
+					"timestamp": "2026-05-22T06:23:52.459Z"
+				}
+			]
+		}
+	]
+}

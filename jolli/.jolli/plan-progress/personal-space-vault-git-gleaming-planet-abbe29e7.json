@@ -1,0 +1,115 @@
+{
+	"version": 1,
+	"commitHash": "abbe29e77349d272a83eacfdec43810e34ab11c5",
+	"commitMessage": "Unify personal vault spaces with docs-table git-backed spaces",
+	"commitDate": "2026-06-10T15:20:40.000Z",
+	"planSlug": "personal-space-vault-git-gleaming-planet-abbe29e7",
+	"originalSlug": "personal-space-vault-git-gleaming-planet",
+	"summary": "Developer implemented docs-table unification for Personal Vault spaces, migrating them from synthetic path-derived document IDs to real database rows with stable JRNs, and enabled comments functionality for vault documents.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "New `backend/src/services/space-content/VaultDocTreeReconciler.ts` (~300 lines)",
+			"status": "completed",
+			"note": "Stateless set-diff reconciler implemented with lazy backfill via Redis HEAD marker and in-flight guard. Crucially discovered and fixed a non-cascading retirement bug during review: legacy adoption preserves old parentId links (vault tree is mirror-derived, not row-based), so using DAO's cascading soft-delete would orphan adopted children whose files still exist. All three retirement paths now use plain `updateDoc` with `deletedAt` set. Adoption matching uses exact-path then unique basename↔slug tiers as designed."
+		},
+		{
+			"id": "2",
+			"description": "Modify `VaultWriteAwareContentProvider.ts` (+150/-50)",
+			"status": "completed",
+			"note": "Provider now persists real docs rows on create (jrn explicitly passed through as synthetic `git_<12hex>` to preserve stability—only docId changes from synthetic to real), resolves by row-first on read/update/delete, and lazily reconciles on tree load. Duplicate-path collision on create recovers existing row identity. Non-cascading retirement helper added to match reconciler semantics. Review identified and fixed regression: `materializeGitBackedBodyIfNeeded` gate needed vault added so empty-content rows get body materialized from mirror."
+		},
+		{
+			"id": "2b",
+			"description": "Modify `DocRouter.ts` (+5, review new addition)",
+			"status": "completed",
+			"note": "Gate at line 300 now includes `isPersonalVaultSpace(space)` alongside `isDocsTableGitBacking`. This was identified during review as a critical regression that would have silently returned empty content for vault documents read by ID—the empty-content row shape is identical to git-backing rows, so the same materialization path applies."
+		},
+		{
+			"id": "3",
+			"description": "Modify `MemoryBankSyncRouter.ts` (+30)",
+			"status": "completed",
+			"note": "Both `notify-push` (post-binding) and `complete-migration` now await forced reconcile after their core work. Failures downgrade to warn—push/migration must not fail due to row convergence hiccups; lazy read-path reconcile self-heals. Endpoint contracts unchanged, mb-sync plugin requires no lockstep release. Non-fatal wrapper helper added to centralize error handling."
+		},
+		{
+			"id": "4",
+			"description": "Modify `DocHistoryRouter.ts` (+80/-150)",
+			"status": "completed",
+			"note": "Vault and git-backing now unified under docId keying; `(jrn, path)` mechanism (~150 lines) deleted entirely including regex, digest validation, and dual-parameter dispatch. Gate changed to `isDocsTableGitBacking(space) || isPersonalVaultSpace(space)`. Reader dispatch now selects `createVaultHistoryReader` or `createGitBackingHistoryReader` by space type. Both `vault-<sha>` and `git-backing-<sha>` prefixes resolve identically through docId. Conversation flagged this as high-risk for hidden regressions—all git-source row consumers audited (step 7)."
+		},
+		{
+			"id": "5",
+			"description": "Frontend changes: HistoryPanel.tsx, Spaces.tsx, useSpaceTree.ts (net -100 lines)",
+			"status": "completed",
+			"note": "HistoryPanel unified to `?docId=` for all space types, removed `editorDoc` dependency and vault-loading branch. Spaces.tsx deleted `isLikelySyntheticVaultDocId` heuristic (probabilistic workaround that could misclassify real DB ids in high range). useSpaceTree comment corrected (deletion flow already used JRN endpoint, behavior unchanged). Conversation noted old bookmarks with synthetic docIds will fallback to first-doc, mentioned in release notes."
+		},
+		{
+			"id": "6",
+			"description": "One-shot backfill script (admin endpoint)",
+			"status": "completed",
+			"note": "DevToolsRouter now exposes `POST /api/dev-tools/vault/reconcile-doc-rows` to batch-reconcile all personal vault spaces in tenant. Reuses same reconciler entry point as lazy read-path and push/migration triggers, ensuring idempotent adoption logic. Placed behind existing dev-tools access gate."
+		},
+		{
+			"id": "7",
+			"description": "Git-source row consumer audit (review new addition)",
+			"status": "completed",
+			"note": "Conversation identified this as high-risk for hidden regressions. Review confirmed: three GitBacking* jobs filter by `isDocsTableGitBacking` at space layer (vault excluded); `getTrashContent`/`hasDeletedDocs` return empty for vault. DocRouter empty-content materialization gate was the one regression caught and fixed. Other consumers (SiteRouter, NextraGenerationUtil, SourceRouter, SpaceRouter, WorkflowSourceResolver, LinkSourceToSpaceTool, DocDao) either don't touch vault spaces (site/source flows) or handle empty content identically to git-backing."
+		},
+		{
+			"id": "8",
+			"description": "Cleanup: delete `synthesizeDoc`, downgrade `syntheticRowId`, remove comments",
+			"status": "completed",
+			"note": "`synthesizeDoc` deleted from provider. `syntheticRowId` now only used for folders and mirror-overlay rows, comment updated. Stale comments in Spaces.tsx removed. `softDelete` comment in provider corrected to reflect that vault now has real rows but no user-facing trash (git is source of truth)."
+		},
+		{
+			"id": "comments",
+			"description": "Enable comments for Personal Vault spaces (bonus: docs-table unification side effect)",
+			"status": "completed",
+			"note": "CommentsRailPanel gate removed—vault documents now have real docIds that `/api/comments?docId=` can resolve. Conversation noted this as a secondary benefit: pre-migration comments anchored to legacy row ids are automatically restored when those rows are adopted by reconciler. File rename behavior matches git-backing (comments stay on retired row, don't follow new row)."
+		},
+		{
+			"id": "test_reconciler",
+			"description": "Test VaultDocTreeReconciler (~400 lines)",
+			"status": "completed",
+			"note": "16 test cases cover guards (no-op on pre-first-commit, marker check, force bypass, in-flight guard, marker stamping), set-diff (create flat rows, filter non-markdown/.jolli/, idempotence, soft-delete stale, skip pending), and legacy adoption (exact-path match, basename fallback, ambiguity handling, non-cascading retire). Non-cascading retirement bug discovered and fixed during review."
+		},
+		{
+			"id": "test_provider",
+			"description": "Test VaultWriteAwareContentProvider (rewrite existing + new identity tests)",
+			"status": "completed",
+			"note": "Existing read-method tests required docDao/sequelize fixtures (regression caught during test run). New identity-persistence tests verify flat git-source row shape, jrn passthrough, and duplicate-path collision recovery. Conversation flagged that test fixtures must include docDao or provider construction throws—empty rowStore makes identity map empty so mirror-synthesized ids flow through unchanged, preserving existing assertions."
+		},
+		{
+			"id": "test_history",
+			"description": "Test DocHistoryRouter vault branch (20 URL conversions, 6 jrn-validation deletions)",
+			"status": "completed",
+			"note": "All vault test cases converted from `?jrn=&path=` to `?docId=` form. Six jrn-validation test cases deleted (regex miss, digest mismatch, missing params). New test added: spoofed `path` query param is ignored (docs row is sole path source). Git-backing tests unchanged. Conversation noted this as high-risk for hidden regressions—all conversions verified in diff."
+		},
+		{
+			"id": "test_mb_sync",
+			"description": "Test MemoryBankSyncRouter (mock reconciler, assert post-binding/complete-migration triggers)",
+			"status": "completed",
+			"note": "Reconciler mocked to avoid hitting real mirror/cache. Post-binding push and complete-migration paths assert `mockReconcileVaultDocTree` called with `force: true`. Pre-binding push asserts reconcile NOT called (space not vault-bound yet). Conversation noted reconcile failures must not break push/migration—all paths use non-fatal wrapper."
+		},
+		{
+			"id": "test_factory",
+			"description": "Test SpaceContentProviderFactory (verify new docDao/sequelize injection)",
+			"status": "completed",
+			"note": "Factory test now asserts vault provider receives docDao and sequelize deps alongside existing repoReader/scheduler. Conversation noted this was a straightforward fixture gap—provider now calls listDocs/readDocById unconditionally on read path."
+		},
+		{
+			"id": "lint_format",
+			"description": "Fix lint and formatter violations",
+			"status": "completed",
+			"note": "Five `useAwait` warnings fixed: `createGitSpaceReaderForTarget` now awaits git-backing branch; test DAO mocks dropped `async` modifier. Five formatter violations fixed (line wrapping, import grouping). All workspaces pass lint cleanly."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 70935,
+		"outputTokens": 2416,
+		"apiLatencyMs": 40624,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

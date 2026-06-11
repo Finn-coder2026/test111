@@ -1,0 +1,351 @@
+{
+	"version": 5,
+	"commitHash": "541d00e4ede7f6f137c7297a2e9d7172079b49d6",
+	"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-22T06:08:14.000Z",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-22T07:47:44.146Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 12803,
+		"outputTokens": 6911,
+		"apiLatencyMs": 159565,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 2,
+	"conversationTurns": 1,
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-a4aa3718",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 11,
+			"addedAt": "2026-05-20T03:19:59.600Z",
+			"updatedAt": "2026-05-22T06:08:52.763Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-final-plan-a4aa3718",
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)",
+			"editCount": 4,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-22T06:08:52.769Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-a4aa3718",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 9,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-22T06:08:52.771Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Server push rejection now surfaces as a permanent sync failure",
+			"trigger": "When a server refused a push due to branch protection rules, a pre-receive hook, or a payload size limit, users had no indication the server had actively refused their content — the engine silently retried indefinitely as if the failure were a temporary network blip.",
+			"response": "- Added `isServerRejectionMessage` in `GitClient.ts` with a dedicated pattern set covering pre-receive hook declines, protected-branch policies, permission denials, and oversized payloads. The function is checked before the network classifier because server-side refusals often close the socket in ways that resemble network errors at the string level.\n- Wired the new classifier into both push-failure branches in `SyncEngine.ts`, producing a new `push_rejected` error code that routes to the terminal (red \"Sync failed\") path rather than the silent transient retry path.\n- Added `push_rejected` to `SyncTypes.ts` as a `TerminalSyncErrorCode` and gave it a dedicated status-bar visual (\"Push rejected — see Memory Bank log for details\") in `StatusBarManager.ts`'s new exhaustive switch.",
+			"decisions": "- **Detection order — rejection before network**: Server rejection patterns are tested before network patterns. Server-side refusals frequently close the connection mid-stream, producing socket-hangup messages that are indistinguishable from a dropped network at the string level. Checking rejection first ensures these cases are never silently retried.\n- **Terminal rather than retryable classification**: A server that has declined content due to policy will decline it again on the next round. Retrying wastes cycles and hides the real problem; the user must act (fix permissions, reduce payload, contact an admin) before any retry can succeed.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"vscode/src/util/StatusBarManager.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Status bar failure display refactored into exhaustive per-code visuals",
+			"trigger": "Adding a new sync error code required manually updating an if/else chain in the status bar, and any omission silently fell back to a generic \"Sync failed\" label with no compile-time warning.",
+			"response": "- Replaced the if/else chain in `StatusBarManager.ts` with a `terminalCodeVisual` function containing an exhaustive switch over `TerminalSyncErrorCode`. Each code gets its own text, headline, and background color. A `default` branch with an `assertNever`-style pattern catches any future unhandled code at compile time and falls back gracefully at runtime.\n- `SyncTypes.ts` was split into `TransientSyncErrorCode` (just `\"network\"`) and `TerminalSyncErrorCode` (everything else), with `SyncErrorCode` as their union. An `isTerminalSyncError` predicate replaces all `code !== \"network\"` comparisons throughout the codebase.",
+			"decisions": "- **Compile-time exhaustiveness over runtime fallback**: Encoding the visual mapping as a typed switch means adding a new terminal error code is a build error until a UI treatment is chosen. The previous if/else chain accepted new codes silently and displayed a generic label, making omissions invisible until a user reported a confusing status bar message.\n- **Splitting the union type**: Separating transient from terminal codes in the type system lets call sites express intent precisely. Replacing scattered `!== \"network\"` checks with a named predicate makes the classifier boundary explicit, and a future split of the transient category becomes a single-file change rather than a grep-and-replace.",
+			"filesAffected": [
+				"vscode/src/util/StatusBarManager.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"vscode/src/sync/StatusOrchestrator.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Sync engine refuses to initialize an unrelated folder as a Memory Bank",
+			"trigger": "If a user pointed the Memory Bank at a folder that already contained unrelated files, the engine would silently run a git initialization, commit everything in that folder, and push it to the user's personal-space remote — potentially leaking documents they never intended to share.",
+			"response": "- Added `dirLooksLikeMemoryBank` helper in `SyncEngine.ts` that reads the directory listing and returns true only for empty directories or directories containing a `.jolli/` marker.\n- The first-bind initialization path now calls this helper before running `git init`. A non-Memory-Bank folder returns a new terminal error (`not_memory_bank_folder`) with a message directing the user to choose an empty folder or an existing Memory Bank location.",
+			"decisions": "- **Guard on first-bind path only**: The check runs only when no `.git/` directory is present yet, leaving existing repositories unaffected. This keeps the scope minimal and avoids disrupting users who have already set up a valid Memory Bank.\n- **Error rather than confirmation prompt**: Returning an error rather than asking \"use anyway?\" keeps the engine stateless and pushes the confirmation UX to the UI layer, which can implement it without coupling the engine to a specific interaction model.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Intermediate symlink check added to Memory Bank directory scan",
+			"trigger": "The bootstrap scan that locates per-repo summary directories only checked whether the final directory entry was a symlink. A race condition could swap a parent directory for a symlink between the earlier symlink-sweep step and the scan, causing a quarantine rename to move files into an attacker-controlled location.",
+			"response": "- Added `intermediateContainsSymlink` helper in `MemoryBankBootstrap.ts` that walks each path segment above the leaf using `lstat` and returns true on the first symlink found.\n- The summaries scan now calls this helper before `lstat`-ing the leaf directory, skipping any repo whose intermediate path contains a symlink and logging a warning.",
+			"decisions": "- **Walk intermediate segments with `lstat`**: The standard `lstat` call follows symlinks on all intermediate segments and only reports symlink status for the final component, so checking only the leaf left parent segments unguarded. Walking each intermediate segment closes the time-of-check/time-of-use window entirely.\n- **Missing intermediate treated as safe**: The helper bails early on a missing intermediate segment rather than treating it as suspicious, preserving existing behavior for repos whose directories have not been created yet.",
+			"filesAffected": [
+				"cli/src/sync/MemoryBankBootstrap.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Self-locked sync detection and shorter wait after a failed sync attempt",
+			"trigger": "When a sync attempt failed partway through, the backend lock it had acquired was never released. The next sync attempt would show a misleading \"Personal Space is being synced by another device\" message and force the user to wait up to nine minutes, even though the lock was left by their own previous failed attempt on the same machine.",
+			"response": "- Added a `selfLocked` detection path in `SyncEngine.ts` that records when the current device's own previous sync left a dangling lock. The orchestrator now persists a `previousTerminalFailure` field so the next sync attempt can distinguish \"blocked by another device\" from \"blocked by my own last failure,\" and the VS Code status bar shows a more accurate message in the self-locked case.\n- Tightened the retry backoff schedule so the maximum wait after a self-locked state is six minutes instead of nine.",
+			"decisions": "- **Self-release ruled out as unsafe**: The backend lock has no per-token epoch — a \"release this user's lock\" call cannot distinguish between the current device's lock and a lock that has since expired and been claimed by a different device on the same account. Releasing blindly could interrupt an active sync on another machine, potentially causing data corruption or lost writes.\n- **Client-side UX improvement shipped ahead of root-cause fix**: A backend endpoint that accepts a lock token and releases only the matching lock would be the correct long-term fix, but that requires a coordinated backend change. The shorter wait and accurate \"your own last sync failed\" messaging carry zero risk of cross-device interference and deliver meaningful user experience improvement immediately.",
+			"todo": "The backend team needs to add a lock-release endpoint that accepts a per-mint token so the client can safely release its own dangling lock without risking releasing another device's active lock. This was explicitly deferred pending that backend work.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/BackendClient.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Migration completion failure now surfaces as a visible sync error",
+			"trigger": "When the final step of a legacy migration failed to notify the backend, the sync engine swallowed the error and reported a successful sync. The backend's migration flag never flipped, so the next round re-ran the entire migration from scratch while the user saw a green \"Synced\" indicator throughout.",
+			"response": "- Changed `tryCompleteMigration` in `SyncEngine.ts` from a fire-and-forget call to a discriminated union result type. On failure it now returns `{ ok: false, code: \"migration_failed\", … }` instead of logging and returning silently.\n- Both call sites now propagate the failure result immediately, so the round exits with a terminal error that the status bar renders as red \"Sync failed\" until the backend recovers.",
+			"decisions": "Surfacing the error as terminal rather than swallowing it trades a misleading green indicator for a visible red one. The backend's completion endpoint is idempotent, so the next round retries cleanly once the backend recovers — the user sees red until recovery, then green, rather than a permanently misleading green with silent repeated re-migration.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Lock ownership token now forwarded with every push notification",
+			"trigger": "The server had no way to verify that the client sending a push notification was the same one that acquired the write lock during credential fetch, meaning any caller could release another session's lock.",
+			"response": "- `BackendClient.ts` `notifyPush` now accepts and forwards `lockOwnerToken` as a required field in the request body. The docstring was updated to clarify that a 400 response signals a client-side programming error rather than a recoverable runtime condition.\n- `SyncEngine.ts` was updated at both call sites — the steady-state push path and the first-bind migration push path — to pass `state.creds.lockOwnerToken` into `notifyPush`. The `GitCredentials` type already carried this field; it was simply not being forwarded.\n- `BackendClient.test.ts` was updated to assert that `lockOwnerToken` is included in the push notification request body, and a new test case confirms that a 400 `invalid_request` response surfaces as a typed error rather than being swallowed. `SyncEngine.test.ts` was updated at both `notifyPush` call assertions to include the lock ownership token.",
+			"decisions": "- **Thread existing field rather than introduce a new type**: Rather than creating a new session wrapper type or changing the credential storage shape, the fix threads the already-present token from the existing credentials object through to the one function that calls the notify endpoint. This kept the change minimal and avoided ripple effects across the VS Code and IntelliJ surfaces that bundle the same sync engine.\n- **400 treated as a client bug, not a retry trigger**: A missing or malformed token is rejected by the server with a 400 status. Retry logic was explicitly not added for this case — if it occurs it means the token was never threaded correctly, which is a programming error that should surface loudly in logs. A dedicated test makes the distinction between this case and transient 5xx errors visible and prevents future refactors from accidentally collapsing the two into the same handling path.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Fix missing committer identity when continuing a rebase in CI",
+			"trigger": "Sync rounds that hit a merge conflict and needed to continue a rebase were failing in CI with an \"empty ident name\" error, because CI runners have no global git identity configured.",
+			"response": "- `GitClient.rebaseContinue()` now accepts an optional author parameter and injects `-c user.name=… -c user.email=…` flags into the git invocation, mirroring the approach already used by `commit()`.\n- `ConflictResolver` was updated to accept and store an `author` field in its options, passing it through to `rebaseContinue()` when advancing the rebase after conflict resolution.\n- `SyncEngine.buildResolver` now threads `ctx.author` into the resolver at construction time via both the default and injected factory paths.\n- Two integration tests in `GitClient.test.ts` that called `rebaseContinue()` without arguments were updated to pass a synthetic identity, keeping the test suite representative of real call sites.",
+			"decisions": "- **Committer injection via per-invocation flags over environment variables or config files**: Injecting via per-invocation flags keeps the override scoped to a single git call with no side effects on the process environment, and matches the pattern already established by the `commit()` function. Consistency with the existing approach reduces the number of identity-sourcing paths that could diverge over time.\n- **Author threaded from round context rather than looked up independently**: Passing the author down from the round context through `ConflictResolver` keeps identity sourcing in one place. A second independent config-lookup path inside `rebaseContinue` could diverge from what `commit()` uses, producing inconsistent committer fields across different git operations in the same sync round.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/ConflictResolver.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Detect and surface invalid Memory Bank folder path as a named error",
+			"trigger": "When a user configured a relative or path-traversal-containing folder path in Settings, the sync engine silently fell back to the default folder location. Content appeared to vanish while the Settings panel continued to show the user's chosen path.",
+			"response": "- `KBPathResolver.ts` gained two new exports: `isValidLocalFolder` (a pure predicate) and `assertValidLocalFolder` (a throwing variant that raises `InvalidLocalFolderError` when the path is present but not absolute or contains `..`). `InvalidLocalFolderError` carries the offending value and a human-readable message.\n- `SyncBootstrap.deriveMemoryBankRoot` now calls `assertValidLocalFolder` before delegating to `resolveKbParent`, converting the sync write path from a warn-and-fallback to a hard throw. The lenient fallback behavior in `resolveKbParent` is preserved for read-only callers such as UI discovery and migration preview.\n- `SyncEngine.runRound`'s outer catch block was extended to detect `InvalidLocalFolderError` and map it to the new `SyncErrorCode` value `\"localfolder_invalid\"`, so the status bar renders a specific \"Memory Bank folder invalid\" message rather than a generic offline indicator.",
+			"decisions": "- **Strict on write, lenient on read**: The decision to throw only on the sync write path — and keep the warn-and-fallback on read paths — was deliberate. Read-only callers like the UI folder picker and migration preview can tolerate a fallback gracefully; the sync engine cannot, because silently using a different folder than the one shown in Settings is a data-integrity hazard.\n- **Named error code over generic failure**: Mapping the invalid-path condition to its own error code rather than the catch-all `sync_failed_after_retries` allows the UI to show a targeted message pointing the user at the Settings input. A generic \"Sync failed\" gives no actionable direction and makes the condition harder to diagnose in production.",
+			"filesAffected": [
+				"cli/src/core/KBPathResolver.ts",
+				"cli/src/sync/SyncBootstrap.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Git URL comparison now case-insensitive for GitHub, GitLab, and Bitbucket",
+			"trigger": "GitHub and similar forges treat repository owner and name as case-insensitive — a rename changes the canonical casing but old URLs still resolve. When the backend returned a URL with different casing than what was stored locally, the engine reported a permanent vault-mismatch error with no automatic recovery.",
+			"response": "Added a `CASE_INSENSITIVE_PATH_HOSTS` set in `VaultMarker.ts` containing GitHub, GitLab, and Bitbucket. The `normalizeGitUrl` function now lowercases the URL path only when the host is in this set, leaving self-hosted servers unchanged.",
+			"decisions": "- **Opt-in lowercasing per host over universal lowercasing**: Applying lowercase universally would break self-hosted Gitea or Gogs instances on case-sensitive filesystems where `MyRepo` and `myrepo` are genuinely different repositories. Maintaining an explicit allowlist of known case-insensitive forges is the safe default — false negatives (a mismatch on an unlisted forge) are recoverable by the user; false positives (merging two distinct repos) are not.\n- **Path only, not host**: The host is always lowercased regardless of forge, since DNS is universally case-insensitive. Separating host and path normalization keeps the rules aligned with actual protocol semantics.",
+			"filesAffected": [
+				"cli/src/sync/VaultMarker.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Conflict resolution loop no longer silently drops unresolved conflicts",
+			"trigger": "When a user viewed the diff between conflicting file versions more than eight times before making a decision, the conflict was silently treated as \"skip\" and disappeared without any record. Users who needed to compare both sides multiple times before deciding lost their conflict entirely after the eighth view.",
+			"response": "Replaced the capped `for` loop in `ConflictResolver.ts` with an unbounded `while (true)` loop. The loop now exits only when the user makes an explicit pick; repeated diff views loop indefinitely until a real choice is made. The previous silent `\"skip\"` fallback and its comment were removed.",
+			"decisions": "Removing the cap is safe because every loop iteration awaits a real user interaction — the loop cannot spin without a human click. The original cap was intended to guard against a runaway UI autoclicking the diff button, but that scenario is the UI's responsibility to prevent. Encoding a safety bound in the sync engine caused data loss for legitimate users and obscured the real problem rather than surfacing it.",
+			"filesAffected": [
+				"cli/src/sync/ConflictResolver.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Status orchestrator now logs and classifies unexpected engine exceptions",
+			"trigger": "When the sync engine threw an unexpected exception, the orchestrator caught it silently, set the status to \"Offline\" with no log output, and fired a round-finished event with no error detail — making failures completely invisible and indistinguishable from a dropped network connection.",
+			"response": "- Updated the catch block in `StatusOrchestrator.ts` to log the exception message and full stack trace, then construct a `SyncRoundResult` with `lastError: { code: \"sync_failed_after_retries\", message }` and pass it through `setState`, `recordRoundOutcome`, and `fireRoundFinished` — the same path a normal failed round takes.\n- A new test covers the `InvalidLocalFolderError` mapping and a second test verifies that the generic uncaught-error path now attaches `lastError`.",
+			"decisions": "Routing unexpected exceptions through the same result path as classified failures ensures the status bar, round-outcome recorder, and round-finished listeners all receive consistent data. The previous bare offline state-set bypassed the detail-building path entirely, so even if a listener tried to inspect the error it would find nothing. Reusing the existing rendering path — which already distinguishes transient offline from terminal failure — avoided introducing new branching logic.",
+			"filesAffected": [
+				"vscode/src/sync/StatusOrchestrator.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Replace misleading IDE panel conflict guidance with actionable file list",
+			"trigger": "When a sync round ended with unresolved conflicts, the CLI printed a message directing users to open the IDE's Conflicts panel — a feature that was not yet wired up end-to-end, leaving users with no actionable recovery path.",
+			"response": "`SyncCommand.ts` was updated to print the actual conflicting file paths and instruct the user to edit them manually and re-run the sync command. The module-level comment was corrected to note that the conflicts store is not yet persisted (with a backlog note). The corresponding test description and assertions were updated to match the new output.",
+			"decisions": "Printing the file list and a concrete re-run instruction was chosen over retaining the IDE panel reference because the panel integration does not exist yet. Showing a non-functional UI destination would leave users stuck with no recovery path, while the file list gives them something they can act on immediately in any editor.",
+			"todo": "The conflicts store is not yet persisted across sessions. Once persistence is added, the CLI output and the IDE panel integration should be revisited together.",
+			"filesAffected": [
+				"cli/src/commands/SyncCommand.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Test coverage expanded for sync engine, push notification, and core utilities",
+			"trigger": "CI was failing because branch coverage for the sync module and overall project fell below the required threshold after new code was added.",
+			"response": "- Added `LockPrimitives.test.ts` covering all branches of the process-liveness check: invalid PIDs, the self-PID fast path, successful signal delivery, and the three distinct error codes (process-not-found, permission-denied, and unknown errors).\n- Extended `GitClient.test.ts` with roughly a dozen new cases targeting error-classification branches inside the git subprocess wrapper: missing executable, numeric exit codes, empty stderr fallback, timeout-killed processes with and without a signal name, and malformed-output paths in the unmerged-paths parser. Two existing tests were also updated to pass a synthetic author identity to `rebaseContinue()`.\n- Extended `ConflictResolver.test.ts` and `ConfigureCommand.test.ts` with targeted cases for aggregate file merge paths (including the repos-mapping merge branch) and configuration validation rules for poll interval, token limits, and boolean flag parsing.\n- Updated `BackendClient.test.ts` to assert that `lockOwnerToken` is included in the push notification request body and added a dedicated test confirming that a 400 `invalid_request` response surfaces as a typed error. Updated `SyncEngine.test.ts` at both `notifyPush` call assertions to include the lock ownership token.",
+			"decisions": "- **No production code changes to chase coverage numbers**: Early in the session several source-code changes were made — swapping in locale-aware string sorting, replacing conditional chains with a lookup table, and removing defensive fallback values — purely to reduce branch count. All were reverted after review identified concrete correctness risks: the sorting change would have broken byte-stable JSON output across devices causing permanent merge conflicts, and the lookup table introduced a prototype-chain vulnerability. The final approach was to write tests that exercise real branches and accept that genuinely untestable defensive paths remain uncovered.\n- **Defensive branches annotated rather than removed**: For branches that cannot be reliably triggered in tests (filesystem race conditions, permission errors on exotic mounts, default factory functions never called in practice), inline ignore annotations were added with explanatory comments. This preserves an honest coverage signal — a reader seeing a gap knows it is intentional and documented — rather than hiding it by deleting the defensive code.\n- **400 case given a dedicated test rather than folded into 5xx coverage**: The 400 response for a missing or malformed token carries different semantic weight than a transient 5xx server error. A dedicated test makes the distinction visible and prevents future refactors from accidentally collapsing the two into the same handling path.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.test.ts",
+				"cli/src/sync/SyncEngine.test.ts",
+				"cli/src/core/LockPrimitives.test.ts",
+				"cli/src/sync/GitClient.test.ts",
+				"cli/src/sync/ConflictResolver.test.ts"
+			],
+			"category": "test",
+			"importance": "major"
+		},
+		{
+			"title": "Warning log added when AI-assisted merge silently fails",
+			"trigger": "When the AI merge tier failed due to an authentication error, quota exhaustion, or a response parsing bug, the failure was caught and discarded with no log output, making production incidents invisible.",
+			"response": "`ConflictResolver.tryAiMerge` now logs a `warn`-level message including the file path and error message when the AI call throws. A `createLogger` instance was added to the module for this purpose.",
+			"decisions": "Using `warn` rather than `error` was deliberate: the failure is recoverable because the next resolution tier handles the file, but a rejected API key or a hit quota limit is worth surfacing in the debug log on first occurrence. Logging at `error` would imply the sync round itself failed, which it did not.",
+			"filesAffected": [
+				"cli/src/sync/ConflictResolver.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		}
+	],
+	"recap": "Several reliability and data-safety gaps in the sync engine were closed across this batch of work. The most impactful additions address situations where the engine was silently doing the wrong thing with no user-visible signal. Push rejections from server-side policies — branch protection rules, pre-receive hooks, oversized payloads — now immediately surface as a permanent red \"Sync failed\" indicator with a specific message, ending a pattern where the engine retried indefinitely and gave users no feedback. The status bar's failure display was rebuilt as a fully exhaustive mapping so every error code gets a deliberate visual treatment and any future omission is caught at compile time rather than silently falling back to a generic label.\n\nTwo data-safety issues were resolved. The engine previously allowed itself to be pointed at a folder full of unrelated files and would silently commit and push that content to the user's personal remote during first-time setup; it now refuses to initialize any folder that lacks a Memory Bank marker and returns a clear error directing the user to choose an appropriate location. The bootstrap scan that locates per-repo summary directories also gained an intermediate symlink check, closing a race-condition window where a parent directory swapped for a symlink could redirect a quarantine rename into an attacker-controlled path.\n\nLock handling received two meaningful improvements. When a sync attempt failed partway through, the dangling lock it left behind caused the next attempt to show a misleading \"another device is syncing\" message and impose up to a nine-minute wait. The engine now recognises this self-locked state, shows an accurate explanation in the status bar, and caps the wait at six minutes. Separately, the lock ownership token acquired during credential fetch was never being forwarded to the server when the client notified it that a push had completed; both the normal sync path and the first-time repository binding path now carry this token through to the notification call, and the server rejects requests with a missing or malformed token with a hard error that surfaces in logs rather than a silent retry.\n\nSeveral other long-standing silent failures were also addressed. Migration completion failures and unexpected engine exceptions now propagate as classified errors that the status bar renders as red \"Sync failed\" until the underlying condition clears. A misconfigured Memory Bank folder path in Settings now stops the sync round immediately and surfaces a specific error pointing the user at the Settings input, rather than silently writing files to a fallback location. The conflict resolution loop no longer silently discards a conflict after a user previews the diff more than eight times — the loop now waits for a real choice regardless of how many previews are requested. CI failures caused by missing git identity on rebase continuation were fixed, and the CLI's conflict output was corrected to list the actual conflicting file paths with instructions to edit them and re-run, replacing a reference to an IDE panel that was not yet functional.",
+	"diffStats": {
+		"filesChanged": 31,
+		"insertions": 1537,
+		"deletions": 125
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "7ab1615ed7f67336991a7af5bb0dfc0a330a1daf",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-22T06:08:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T07:01:33.387Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 9750,
+				"outputTokens": 4192,
+				"apiLatencyMs": 98662,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 6,
+			"conversationTurns": 3,
+			"diffStats": {
+				"filesChanged": 30,
+				"insertions": 1188,
+				"deletions": 59
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "75c9a6af730e36959ea79c561bff58253841e447",
+					"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-22T14:08:14+08:00",
+					"branch": "device-to-device-sync",
+					"generatedAt": "2026-05-22T06:48:49.799Z",
+					"commitType": "rebase",
+					"commitSource": "cli",
+					"diffStats": {
+						"filesChanged": 22,
+						"insertions": 1008,
+						"deletions": 30
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "67d0cb833adf6af09c83b359ec29b609460c99de",
+							"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-22T06:08:14.000Z",
+							"branch": "device-to-device-sync",
+							"generatedAt": "2026-05-22T06:31:44.225Z",
+							"commitType": "amend",
+							"commitSource": "plugin",
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 7776,
+								"outputTokens": 2081,
+								"apiLatencyMs": 51605,
+								"stopReason": "end_turn",
+								"source": "anthropic-config"
+							},
+							"transcriptEntries": 4,
+							"conversationTurns": 2,
+							"diffStats": {
+								"filesChanged": 22,
+								"insertions": 1008,
+								"deletions": 30
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "a4aa3718755236271b9987bb9426218b38b7d91d",
+									"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-22T06:08:14.000Z",
+									"branch": "device-to-device-sync",
+									"generatedAt": "2026-05-22T06:09:17.454Z",
+									"commitType": "commit",
+									"commitSource": "plugin",
+									"transcriptEntries": 25,
+									"conversationTurns": 12,
+									"llm": {
+										"model": "claude-sonnet-4-6",
+										"inputTokens": 35463,
+										"outputTokens": 1442,
+										"apiLatencyMs": 37302,
+										"stopReason": "end_turn",
+										"source": "anthropic-config"
+									},
+									"stats": {
+										"filesChanged": 20,
+										"insertions": 961,
+										"deletions": 14
+									},
+									"diffStats": {
+										"filesChanged": 20,
+										"insertions": 961,
+										"deletions": 14
+									}
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"541d00e4ede7f6f137c7297a2e9d7172079b49d6",
+		"7ab1615ed7f67336991a7af5bb0dfc0a330a1daf",
+		"67d0cb833adf6af09c83b359ec29b609460c99de",
+		"a4aa3718755236271b9987bb9426218b38b7d91d"
+	]
+}

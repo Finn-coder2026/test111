@@ -1,0 +1,73 @@
+{
+	"version": 5,
+	"commitHash": "bf6d97600d015d0552f272921854d8bc75c53c69",
+	"commitMessage": "Add sync phase indicators and self-healing rebase/lock-file logic",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-25T15:41:52.000Z",
+	"branch": "show-sync-status-in-the-same-UI",
+	"generatedAt": "2026-05-25T15:43:26.071Z",
+	"commitType": "amend",
+	"commitSource": "cli",
+	"transcriptEntries": 3,
+	"conversationTurns": 1,
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 36,
+		"insertions": 1779,
+		"deletions": 288
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "4f85f828f9deee1aaafcf2ea246376b7aac3729d",
+			"commitMessage": "Add sync phase indicators and self-healing rebase/lock-file logic",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-25T23:41:52+08:00",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-25T15:41:52.898Z",
+			"commitType": "squash",
+			"commitSource": "plugin",
+			"diffStats": {
+				"filesChanged": 36,
+				"insertions": 1779,
+				"deletions": 288
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "eca65414b56234f8fd897e0f678ad6d9ebb5e96b",
+					"commitMessage": "Add per-phase sync indicator to sidebar Branch toolbar",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-25T11:42:18.000Z",
+					"branch": "show-sync-status-in-the-same-UI",
+					"generatedAt": "2026-05-25T11:42:24.142Z",
+					"commitType": "commit",
+					"commitSource": "plugin",
+					"transcriptEntries": 69,
+					"conversationTurns": 34,
+					"llm": {
+						"model": "unknown",
+						"inputTokens": 0,
+						"outputTokens": 0,
+						"apiLatencyMs": 0,
+						"stopReason": "error"
+					},
+					"stats": {
+						"filesChanged": 28,
+						"insertions": 915,
+						"deletions": 245
+					},
+					"diffStats": {
+						"filesChanged": 28,
+						"insertions": 915,
+						"deletions": 245
+					}
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"bf6d97600d015d0552f272921854d8bc75c53c69",
+		"eca65414b56234f8fd897e0f678ad6d9ebb5e96b"
+	]
+}

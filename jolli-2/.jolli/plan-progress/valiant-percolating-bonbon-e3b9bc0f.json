@@ -1,0 +1,49 @@
+{
+	"version": 1,
+	"commitHash": "e3b9bc0f25a5dc550f36077d39b4db7acfc2a1a3",
+	"commitMessage": "Part of JOLLI-1451: Replace W3C traceparent with custom x-jolli-trace header",
+	"commitDate": "2026-06-01T11:13:55.000Z",
+	"planSlug": "valiant-percolating-bonbon-e3b9bc0f",
+	"originalSlug": "valiant-percolating-bonbon",
+	"summary": "The developer worked on replacing the W3C-standard `traceparent` header format with a simpler Jolli-internal `x-jolli-trace` format (dropping version and sampling bytes) across the backend, common, and frontend layers, and also fixed auth audit events losing their request correlation ID after the tracing changes.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "New ambient trace-context module (CLI core) — new file cli/src/core/TraceContext.ts with generateTraceId, generateSpanId, buildTraceparent, AsyncLocalStorage store, runWithTrace, getCurrentTraceId, currentTraceparent",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Stamp traceId into local logs — update cli/src/Logger.ts formatLogMessage with optional traceId param, read getCurrentTraceId() in createLogger's inner log(), update Logger.test.ts",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Set the trace boundary (runWithTrace) — wrap entry of each logical operation in CLI hooks, QueueWorker, SyncEngine, and Cli.ts; add traceId field to GitOperation; propagate via JOLLI_TRACE_ID env-var for cross-process spans",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "Inject traceparent on every outbound Jolli-backend call — CLI LlmClient.ts callProxy, BackendClient.ts request(), CliExchange.ts; VS Code buildJolliApiHeaders with newTraceparent(); IntelliJ TraceContext.kt and JolliApiClient.kt",
+			"status": "in_progress",
+			"note": "The diff covers the backend/common/frontend layer of this step: the header was renamed from `traceparent` to `x-jolli-trace` and the format simplified to `<traceId>-<spanId>` (dropping version and sampling bytes), with `TRACE_HEADER_NAME` exported as a shared constant to prevent drift. This was triggered by the developer's observation that version and sampling carry no actionable meaning in Jolli's closed loop, and that using the W3C-reserved `traceparent` name with a non-W3C value risked silent rejection by standards-aware middleboxes. The CLI, VS Code, and IntelliJ injection sites specified in the plan are not yet present in the diff — those remain in the jolliai client repo which is the primary target of this plan step."
+		},
+		{
+			"id": "5",
+			"description": "(Dropped) Surface traceId in the VS Code error banner — removed by design; do not add summaryErrorTraceId to CommitSummary",
+			"status": "completed",
+			"note": "This step was explicitly dropped by design before the session began and no code implementing it appears in the diff, consistent with the governing principle that trace IDs should not be persisted into git-synced content."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 46155,
+		"outputTokens": 768,
+		"apiLatencyMs": 19671,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

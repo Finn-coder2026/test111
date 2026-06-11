@@ -1,0 +1,49 @@
+{
+	"version": 1,
+	"commitHash": "ac6a828403222f87804876f1b17b10ce8146f83f",
+	"commitMessage": "Refactor git-source doc row building into shared GitSourceDocRow module",
+	"commitDate": "2026-06-11T07:22:23.000Z",
+	"planSlug": "JOLLI-1597-github-ratelimit-redesign-ac6a8284",
+	"originalSlug": "JOLLI-1597-github-ratelimit-redesign",
+	"summary": "Developer consolidated git document row construction into a shared module (#6) and added vault reconciler marker refresh logic (#7), then debugged and fixed test failures from the prior mirror-module unification work.",
+	"steps": [
+		{
+			"id": "#6",
+			"description": "git-source row construction unified into single shared module",
+			"status": "completed",
+			"note": "New `GitSourceDocRow.ts` exports `buildGitSourceDocRow(args)` and `refreshGitSourceDocMarker(existing, args)` with optional parameters expressing the four callers' semantic differences (commitSha/workBranch markers, template passthrough, user title vs. filename). All four call sites (`GitBackingDocTree`, `GitBackedTreeStructureWriter`, `VaultDocTreeReconciler`, `VaultWriteAwareContentProvider`) now delegate to the shared builder, preserving their existing output byte-for-byte so existing test assertions act as regression guards. Decision to exclude `adoptLegacyRow` from the shared module because it updates existing rows in place (different semantics from constructing new rows)."
+		},
+		{
+			"id": "#7",
+			"description": "Vault reconciler refreshes stale content markers when files change",
+			"status": "completed",
+			"note": "Reconciler now detects when a file's blobSha has changed in the mirror and calls `refreshGitSourceDocMarker` to update `sourceMetadata.commitSha/path` and `contentMetadata.gitCommitSha/blobSha` while preserving identity fields (id, jrn, title). Implements equality check so blobSha match produces zero writes, maintaining idempotency—second run against same HEAD writes nothing. `VaultReconcileResult` adds `refreshed` counter. This is foundational for future lost-update detection and read-path unification work."
+		},
+		{
+			"id": "test-fixes",
+			"description": "Fix test failures from mirror-module unification",
+			"status": "completed",
+			"note": "Three independent root causes fixed: (1) `DocHistoryRouter.test.ts` was using deprecated `(jrn, path)` query format instead of `?docId=`—migrated to new format and added missing `vaultDocDao()` parameter to `setTenantDatabase`. (2) `GitBackingMirror.test.ts` mock was too broad, hiding `renamedFromPath` that shared layer now depends on—switched to partial mock using `importOriginal` to preserve real parsing while stubbing only file I/O. (3) Six vault mirror wrapper functions were accidentally changed from async to sync during rebase, breaking rejection contracts—restored `async` and added `await` to satisfy both `useAwait` lint rule and preserve rejection semantics for sync `mirrorPathFor()` validation throws."
+		},
+		{
+			"id": "deferred-3",
+			"description": "DocHistoryRouter two readers merge (deferred)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "deferred-4",
+			"description": "Vault batch content read with cat-file --batch (deferred)",
+			"status": "not_started",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 37611,
+		"outputTokens": 794,
+		"apiLatencyMs": 14477,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

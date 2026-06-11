@@ -1,0 +1,96 @@
+{
+	"version": 4,
+	"commitHash": "455dcbda6d063da5fa05a841626c4eda5394b493",
+	"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-22T06:53:51.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-22T06:54:46.001Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 11,
+	"conversationTurns": 5,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 38988,
+		"outputTokens": 918,
+		"apiLatencyMs": 23066,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 5,
+		"insertions": 99,
+		"deletions": 31
+	},
+	"topics": [
+		{
+			"title": "Extract shared GitHub API headers into a reusable vault utility",
+			"trigger": "Three separate files in the vault sync code path each duplicated the same GitHub API headers and base URL inline. A code review flagged this as a maintenance risk and the team agreed it was worth cleaning up in the same batch of work.",
+			"response": "- Created `backend/src/util/JolliVaultGitHubApi.ts` exporting `GITHUB_API_BASE` and `githubHeaders(token)`. The file includes a doc comment explaining why `JolliVaultTokenUtil` is intentionally excluded — it uses a different header set for JWT-based installation token minting.\n- Removed the private `githubHeaders` function and `GITHUB_API_BASE` constant from `VaultWriteFlusher.ts` and replaced all four inline header objects in `JolliVaultProvisioningService.ts` with calls to the shared helper. POST requests that need `Content-Type` spread the shared headers alongside it.",
+			"decisions": "- **Scope of the extraction**: `JolliVaultTokenUtil` was explicitly left out of the shared helper. That file calls the GitHub App JWT endpoint, which requires a different authorization scheme. Merging the two would have created a misleading abstraction and risked a future caller using the wrong header set against the wrong endpoint family.\n- **Placement as a standalone util rather than a class method**: The helper is a pure function with no state, so a module-level export was simpler and easier to test than attaching it to a class or service. It also keeps the import surface flat for the two callers that already exist.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitHubApi.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts",
+				"backend/src/services/JolliVaultProvisioningService.ts"
+			],
+			"category": "refactor",
+			"importance": "minor"
+		},
+		{
+			"title": "Add tests for mirror token-scrub ordering and webhook error swallowing",
+			"trigger": "A review identified two untested failure paths in the vault sync flow: the order in which git operations run when refreshing a mirror (which matters for credential safety), and whether a background mirror refresh failure would accidentally cause GitHub to redeliver webhooks.",
+			"response": "- Added a test in `JolliVaultGitMirror.test.ts` asserting that `remote set-url` is called before `fetch` during a mirror refresh, and that the URL passed to `set-url` contains no `@` character (the universal marker for credentials embedded in a URL).\n- Added two tests in `WebhookRouter.test.ts`: one verifying that a rejected background `refreshMirror` call still results in a `200` response to GitHub (preventing spurious redelivery), and one confirming that non-push events such as `ping` do not trigger a mirror refresh at all.",
+			"decisions": "- **Using `setImmediate` to drain the microtask queue in the webhook test**: the background refresh is fire-and-forget, so the test needed a way to let the `.catch` handler run before the assertion. A single `setImmediate` tick is the minimal reliable mechanism for this without introducing artificial delays or restructuring the production code.\n- **Asserting URL shape rather than exact value for the token-scrub test**: checking that the new remote URL contains no `@` is a stronger and more durable assertion than matching a specific token string. It catches any future regression where credentials leak into the URL regardless of how the token is formatted.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.test.ts",
+				"backend/src/router/WebhookRouter.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		}
+	],
+	"ticketId": "JOLLI-1316",
+	"diffStats": {
+		"filesChanged": 5,
+		"insertions": 99,
+		"deletions": 31
+	},
+	"plans": [
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-455dcbda",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 1,
+			"addedAt": "2026-05-22T01:20:28.692Z",
+			"updatedAt": "2026-05-22T06:54:14.991Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-final-plan-455dcbda",
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)",
+			"editCount": 1,
+			"addedAt": "2026-05-22T01:20:28.692Z",
+			"updatedAt": "2026-05-22T06:54:14.995Z"
+		},
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-455dcbda",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 5,
+			"addedAt": "2026-05-22T01:20:28.692Z",
+			"updatedAt": "2026-05-22T06:54:14.999Z"
+		},
+		{
+			"slug": "MemoryBankSyncSetup-455dcbda",
+			"title": "Personal Memory Bank — 跨设备同步配置指南",
+			"editCount": 6,
+			"addedAt": "2026-05-22T02:08:04.041Z",
+			"updatedAt": "2026-05-22T06:54:15.002Z"
+		},
+		{
+			"slug": "MemoryBankSyncSetup.en-455dcbda",
+			"title": "Personal Memory Bank — Cross-Device Sync Setup Guide",
+			"editCount": 2,
+			"addedAt": "2026-05-22T04:48:05.949Z",
+			"updatedAt": "2026-05-22T06:54:15.004Z"
+		}
+	]
+}

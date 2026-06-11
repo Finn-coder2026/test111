@@ -1,0 +1,38 @@
+{
+	"sessions": [
+		{
+			"sessionId": "64e18526-0530-4736-8729-38ee6100def6",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/64e18526-0530-4736-8729-38ee6100def6.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "提交信息里没有包含 Closes JOLLI-1632",
+					"timestamp": "2026-06-02T02:31:38.834Z"
+				},
+				{
+					"role": "assistant",
+					"content": "HEAD 这条 `cf7a6a17` 就是 prompt patch 的提交，确实没带 ticket。先确认它没被 push，再 amend 消息。\n\n本地提交、未推送，安全 amend。",
+					"timestamp": "2026-06-02T02:32:52.286Z"
+				}
+			]
+		},
+		{
+			"sessionId": "6d64cac6-e67b-43ab-8352-628146f6aa77",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/6d64cac6-e67b-43ab-8352-628146f6aa77.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "生成一个英文需求： add prompt template v3 支持新版本cli & plugin",
+					"timestamp": "2026-06-02T02:29:08.797Z"
+				},
+				{
+					"role": "assistant",
+					"content": "我先看一下现有的 prompt template / patches 结构，这样生成的需求才能贴合实际代码。\n\n基于现有的 patch registry 机制，我整理了一份英文需求文档。\n\n---\n\n# Requirement: Add Prompt Template v3 to Support New CLI & Plugin Versions\n\n## Background\n\nThe manager applies versioned prompt-template patches at startup via the patch registry in [manager/src/lib/prompts/patches/index.ts](manager/src/lib/prompts/patches/index.ts). Each patch is a verbatim copy of a `jollimemory` CLI export's `manifest.json`, named `<cliVersion>-cli-prompt-template.json`, and is applied idempotently by [applyPromptPatches.ts](manager/src/lib/prompts/applyPromptPatches.ts): for every `(action, version, template)` it inserts, updates, or skips the DB row at `(key, revision=version)`.\n\nCurrently two patches are registered: `0.98.0` and `0.99.2`. A new release of the Jolli Memory CLI and its companion plugin introduces updated prompt templates that the manager must serve.\n\n## Goal\n\nAdd **prompt template v3** so the manager serves the prompt revisions required by the new CLI & plugin versions, without breaking clients pinned to existing revisions.\n\n## Functional Requirements\n\n1. **New patch file** — Add `manager/src/lib/prompts/patches/<newCliVersion>-cli-prompt-template.json`, exported verbatim from the new CLI release (`jolli export-prompt`). It must conform to the `PromptPatch` shape in [PromptPatch.ts](manager/src/lib/prompts/PromptPatch.ts): `exportedAt`, `cliVersion`, and a `prompts[]` array of `{ action, version, template, placeholders? }`.\n\n2. **Register the patch** — Import the new JSON in [index.ts](manager/src/lib/prompts/patches/index.ts) and append it to `PROMPT_PATCHES` in chronological order. Existing patches stay in place (applying twice is a no-op).\n\n3. **Revision bump to v3** — Prompt entries whose templates changed for this release must carry `version: 3` so they are written as DB `revision = 3`. Unchanged actions keep their current version and are skipped by the applier.\n\n4. **CLI / plugin pinning** — The new CLI and plugin versions must request the `(key, revision=3)` templates. Verify the client pins to revision 3 (no implicit MAX-revision / \"active\" selection exists — every revision is independently addressable).\n\n5. **Backward compatibility** — Clients on older CLI/plugin versions continue reading their pinned revisions (1/2) unchanged. No existing revision content is mutated unless it is an intentional hot-fix within the same version.\n\n## Non-Functional Requirements\n\n- **Idempotency** — Re-running the applier with the v3 patch present must produce no further inserts/updates (skipped only).\n- **Cache invalidation** — The `changed` list returned by `applyPromptPatches` must cover the exact `(key, revision)` pairs mutated, so the backend can invalidate the corresponding Redis cache entries.\n- **No transformation** — The patch JSON is dropped in verbatim from the CLI export; the optional `placeholders` field is preserved but ignored by the applier.\n\n## Acceptance Criteria\n\n- [ ] New `<cliVersion>-cli-prompt-template.json` present and registered in `PROMPT_PATCHES`.\n- [ ] On manager startup, changed prompts are inserted at `revision = 3`; unchanged ones are skipped.\n- [ ] New CLI & plugin versions resolve their prompts from revision 3.\n- [ ] Existing clients pinned to revisions 1/2 are unaffected.\n- [ ] Re-running startup is a clean no-op (idempotent).\n- [ ] Unit coverage added/updated in [applyPromptPatches.test.ts](manager/src/lib/prompts/applyPromptPatches.test.ts).\n\n---\n\n需要我把它调整成 Linear ticket 格式（带 title / description），或者用中文也写一份吗？另外注意：你工作区里已经有一个未跟踪的 [manager/src/lib/prompts/patches/0.99.2-cli-prompt-template.json](manager/src/lib/prompts/patches/0.99.2-cli-prompt-template.json),如果 v3 对应的是更新的 CLI 版本号,文件名要相应调整。",
+					"timestamp": "2026-06-02T02:29:12.779Z"
+				}
+			]
+		}
+	]
+}

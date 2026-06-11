@@ -1,0 +1,115 @@
+{
+	"version": 1,
+	"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+	"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+	"commitDate": "2026-05-19T08:41:10.000Z",
+	"planSlug": "vscode-plugin-git-backend-comparison-2aa8f1b8",
+	"originalSlug": "vscode-plugin-git-backend-comparison",
+	"summary": "The developer implemented the backend sync API endpoints for Personal Memory Bank vault provisioning (GitHub App credentials, repo creation, migration flow) and debugged a chain of GitHub App configuration issues (wrong installation ID, App installed on personal account instead of org, insufficient permissions) until end-to-end sync succeeded. They also designed and implemented a Redis-cached local git mirror read path for vault spaces, replacing a temporary git_space_docs cache bridge.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "GitHub Private Repo + GitHub App as v1 backend (overall recommendation)",
+			"status": "completed",
+			"note": "The entire session operationalizes the GitHub App recommendation from §4: a dedicated 'Jolli Vault Sync' App (app_id 2653046) was registered, configured with Contents+Administration write permissions, installed on the jolli-foster-est org, and wired into the backend via JM_VAULT_GITHUB_APP_INFO/JM_VAULT_INSTALLATION_ID env vars. The debugging session (503→500→502→success) validated the installation token mint flow described in §3.1."
+		},
+		{
+			"id": "2",
+			"description": "Per-user repo auto provisioning (R6) via ensureGithubRepoExists",
+			"status": "completed",
+			"note": "JolliVaultProvisioningService.ensurePersonalRepoForUser implements idempotent provisioning: GET /repos first, POST /orgs/{org}/repos only on 404, with a 422 race-condition guard. The decision to re-check on every /credentials call (rather than storing a 'provisioned' flag) was explicit — self-heals if repo is manually deleted, at cost of one extra GitHub API call per mint."
+		},
+		{
+			"id": "3",
+			"description": "Backend-mediated token mint endpoint (POST /api/mb-sync/credentials)",
+			"status": "completed",
+			"note": "MemoryBankSyncRouter implements /credentials with master-switch guard (JM_VAULT_SYNC_ENABLED), user context check, provisioning, token mint via mintVaultInstallationToken, and structured error responses (503/502/401). The router is registered in AppFactory.ts under apiKeyMiddleware with the new MEMORY_BANK_SYNC scope added to DEFAULT_API_KEY_SCOPES."
+		},
+		{
+			"id": "4",
+			"description": "Per-device credential isolation (R2) — device-scoped API key alignment",
+			"status": "completed",
+			"note": "The new MEMORY_BANK_SYNC scope is added to ApiKeyScopes.ts and DEFAULT_API_KEY_SCOPES, meaning each device's API key independently gates access to the mint endpoint. The router checks req.apiKeyCreatedById (the user who created the key) to scope provisioning to the correct user's vault repo."
+		},
+		{
+			"id": "5",
+			"description": "Short-lived token (R4) — installation token TTL handling",
+			"status": "completed",
+			"note": "The /credentials response includes expiresAt computed as now + INSTALLATION_TOKEN_TTL_SECONDS. The plan notes GitHub's fixed 1h TTL as the only meaningful weakness vs self-hosted; the implementation accepts this constraint and the mitigation (token not persisted, logs redacted) is implicit in the design."
+		},
+		{
+			"id": "6",
+			"description": "Webhook handler for catalog sync (R8) — POST /api/mb-sync/notify-push",
+			"status": "completed",
+			"note": "The /notify-push endpoint validates the commit SHA format, calls ensurePersonalRepoForUser to get repoFullName, then delegates to JolliVaultIngestService.ingest which pulls the mirror and validates .jolli/ aggregate files. The ingest service was later stripped of its temporary git_space_docs reindex bridge in favor of the Redis-cached mirror read path."
+		},
+		{
+			"id": "7",
+			"description": "Plugin-driven migration flow — GET /legacy-content and POST /complete-migration",
+			"status": "completed",
+			"note": "Both endpoints are implemented and tested: /legacy-content returns alive docs for db-backed spaces (filtered by deletedAt) and alreadyMigrated=true for git-backed ones; /complete-migration calls spaceDao.setBackingType to flip db→git and is idempotent. The decision to expose raw primitives and let the plugin orchestrate (rather than a background job) was explicit — keeps migration observable and recoverable from the client side."
+		},
+		{
+			"id": "8",
+			"description": "SpaceDao.setBackingType and createPersonalSpaceIfNeeded opts.backingType",
+			"status": "completed",
+			"note": "Both DAO methods are implemented with tests: setBackingType does UPDATE + re-fetch and returns undefined on no-match; createPersonalSpaceIfNeeded accepts optional backingType that is only applied on row creation (existing spaces preserve their current backing_type, which the caller must inspect — documented in the interface JSDoc)."
+		},
+		{
+			"id": "9",
+			"description": "getVaultGithubApp() — separate GitHub App for vault repos",
+			"status": "completed",
+			"note": "GitHubApp.ts adds getVaultGithubApp() reading from JM_VAULT_GITHUB_APP_INFO config (distinct from the core GITHUB_APPS_INFO app). Config.ts adds the full set of vault-related env vars (JM_VAULT_SYNC_ENABLED, JM_VAULT_GITHUB_APP_INFO, JM_VAULT_INSTALLATION_ID, JM_VAULT_ORG, JM_VAULT_MIRROR_DIR) with appropriate defaults and Zod schemas."
+		},
+		{
+			"id": "10",
+			"description": "Redis-cached local git mirror as web UI read path (O8 / §8.4)",
+			"status": "completed",
+			"note": "VaultMirrorContentSource implements listVaultMirrorDocs with commit-SHA-versioned Redis keys (space:tree:<id>:<sha>) so old entries expire via TTL without explicit invalidation. The decision to use commit-SHA keys over explicit DEL was deliberate — eliminates the stale window between push and cache invalidation. SpaceContentProviderFactory routes personal+git spaces to this provider; article spaces are untouched. The temporary git_space_docs reindex bridge in JolliVaultIngestService was removed."
+		},
+		{
+			"id": "11",
+			"description": "Scope guard: all new code restricted to personal spaces only",
+			"status": "completed",
+			"note": "JolliVaultIngestService.reindexUserMarkdown (now removed) had an explicit !space.isPersonal guard with warn+short-circuit. The plan §1 scope guard box was added explicitly after the developer flagged 'this change is only for personal space' — preventing accidental interference with JOLLI-1398 git-backed article spaces which share some infrastructure."
+		},
+		{
+			"id": "12",
+			"description": "Remove 2026-05-19-0000-clean-vault-git-space-docs once-migration",
+			"status": "completed",
+			"note": "The migration script was deleted after the developer questioned its necessity — since no user had completed a db→git migration yet, there were no vault rows in git_space_docs to clean up. The plan O8 was updated to note 'no migration needed' for the same reason."
+		},
+		{
+			"id": "13",
+			"description": "Web UI editing of git-backed personal spaces (O5 / §8.5)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "14",
+			"description": "D1-D9 decision points alignment (org naming, secrets storage, repo naming schema, backup, privacy policy, token cache, retry policy, user-facing copy, migration dry-run)",
+			"status": "in_progress",
+			"note": "D1 (new org jolli-foster-est created and used), D3 (repo named personal-space-<slug> using existing space slug), and D6 (token TTL via INSTALLATION_TOKEN_TTL_SECONDS constant) are operationalized in code. D2 (AWS Secrets Manager) was flagged in the transcript as a post-session production hardening step. D4/D5/D8/D9 remain unaddressed."
+		},
+		{
+			"id": "15",
+			"description": "End-to-end dry run — mint flow, isomorphic-git compatibility, token boundary verification (§7 step 1)",
+			"status": "completed",
+			"note": "The dry run happened in production debugging rather than as a planned exercise: the full chain (GitHub App JWT → installation token mint → repo create → plugin git fetch/push) was validated live. The token boundary (installation token only accesses the specified repo) was confirmed by the 403 'Resource not accessible by integration' error when the App was installed on the wrong account, which proved the scoping works."
+		},
+		{
+			"id": "16",
+			"description": "API contract draft — /credentials, /webhooks/github, plugin isomorphic-git wrapper shape (§7 step 2)",
+			"status": "in_progress",
+			"note": "The /credentials and /notify-push request/response shapes are implemented and tested in MemoryBankSyncRouter.test.ts, effectively serving as the contract. The /ai-merge stub returns 501 with ai_merge_not_implemented. The plugin-side isomorphic-git wrapper interface was not addressed in this session."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 52801,
+		"outputTokens": 2369,
+		"apiLatencyMs": 56042,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

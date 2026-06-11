@@ -1,0 +1,120 @@
+{
+	"version": 4,
+	"commitHash": "6cede977cdf2b53d392d278a459de32c3843d58c",
+	"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-21T11:39:32.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-21T14:30:48.030Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1316",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 8373,
+		"outputTokens": 2299,
+		"apiLatencyMs": 58845,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 38,
+	"conversationTurns": 19,
+	"plans": [
+		{
+			"slug": "jolli-1316-aggregate-merge-design-b7070569",
+			"title": "JOLLI-1316 — Device-to-Device Sync: `.jolli/` Aggregate File Design",
+			"editCount": 5,
+			"addedAt": "2026-05-21T10:27:32.379Z",
+			"updatedAt": "2026-05-21T11:42:19.743Z"
+		}
+	],
+	"notes": [
+		{
+			"id": "note-d28e-b7070569",
+			"title": "Jolli Backend",
+			"format": "markdown",
+			"addedAt": "2026-05-20T09:01:28.233Z",
+			"updatedAt": "2026-05-21T11:42:19.792Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Vault storage binding moved from backing type to space metadata",
+			"trigger": "Marking a personal memory bank space as vault-connected by changing its backing type to \"git\" was colliding with a separate, unrelated feature that uses the same \"git\" backing type for read-only article spaces. The two paths needed to be cleanly separated so changes to one could never accidentally affect the other, and the sync plugin had been left permanently broken after a server-side refactor changed the response fields the plugin depended on.",
+			"response": "- `MemoryBankSyncRouter.ts` was updated throughout to replace all checks against the raw backing type string with calls to a shared `isPersonalVaultSpace` helper that inspects `space.metadata?.vault` instead. The `/credentials` response field was renamed from `personalSpaceBacking` (a `\"db\"|\"git\"` string) to `alreadyVaultBound` (a boolean), and the `/legacy-content` and `/complete-migration` responses no longer include a `backingType` field. The full old-to-new field mapping was documented so the plugin can update its three read sites without ambiguity.\n- The `/complete-migration` handler was changed to stamp `spaces.metadata.vault = { repo }` via `spaceDao.updateSpace` rather than calling `spaceDao.setBackingType`. The repo name is now derived at runtime from the vault org config and the space slug rather than being read from a `space_content_backings` row, eliminating the dependency on that table for the migration flip path. A mock correction in `MemoryBankSyncRouter.test.ts` ensured the `getVaultSyncConfig` stub returns `{ org: \"jolli-vaults\" }` so the derived repo name resolves correctly in tests.\n- `Space.ts` model validation was extended to accept and validate a `metadata.vault` object, requiring `repo` to be a non-empty string when present.\n- `VaultMirrorContentSource.ts` gained two new exported interfaces — `VaultMirrorSnapshot` and `VaultMirrorRepoReader` — defining the vault-specific read contract. The `createVaultMirrorRepoReader` factory now returns `VaultMirrorRepoReader` instead of the article-git reader type, and `read()` takes no arguments, capturing repo info from `space.metadata.vault.repo` at construction time via closure. `VaultWriteAwareContentProvider.ts` updated its `repoReader` dependency type accordingly, and dead-code branches in `synthesizeDoc` and `resolveCreatePath` that the type system already ruled out were removed.",
+			"decisions": "- **Metadata over backing type**: Storing vault state in `metadata.vault` rather than in `backing_type` keeps the \"git\" backing type exclusively reserved for the article-space read path. Personal vault spaces keep `backing_type='db'` permanently; the discriminator that routes them to vault-aware logic is the presence of `metadata.vault`. This avoids a shared enum value carrying two incompatible meanings and prevents future changes to either path from silently breaking the other.\n- **No separate backing row for migration**: The earlier design read the vault repo name from a `space_content_backings` row during migration completion. That row is now bypassed entirely — the repo name is derived from the vault org constant and the space slug at call time. This removes a failure mode where the migration flip could be blocked by a missing or stale backing row, and keeps the vault binding self-contained in a single JSONB field on the space record.\n- **Vault reader owns its own interface rather than reusing the article-git one**: The article-git reader requires a backing argument on every call, but vault repos are bound at construction time. Forcing vault callers to pass a dummy argument was a type-safety hole and a leaky abstraction. Defining a separate no-argument interface makes the vault path self-contained and prevents future callers from accidentally passing stale or wrong backing config.\n- **Plugin contract updated rather than shimmed**: The refactor renamed the credentials field and removed the backing type field from two other endpoints. Rather than adding a compatibility shim on the server to re-emit the old field names, the full mapping was documented so the plugin side could update its three read sites cleanly. A shim would have left dead server code indefinitely and obscured which side owned the contract.\n- **Derived state, not stored state**: Migration status is expressed entirely by whether `metadata.vault` is present or absent — there is no separate migration-phase table or status column. This keeps the data model minimal and the idempotency logic trivial, since the vault binding itself is the complete record of migration completion.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts",
+				"backend/src/services/space-content/VaultMirrorContentSource.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/model/Space.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Full test coverage for vault content provider, error handling, and metadata validation",
+			"trigger": "After the vault decoupling refactor, branch coverage on the vault content provider sat at roughly 90% and several important runtime-guard paths — vault-not-bound errors, read-only rejections for all mutation methods, search match types, and the metadata validator — had no tests at all.",
+			"response": "- `VaultWriteAwareContentProvider.test.ts` gained parameterized test tables covering all six doc-tree mutation methods and all six site/changeset methods, each asserting the canonical read-only error is thrown. New describe blocks cover `getTreeContent` with three parentId variants, `readDocument` for document/folder/missing cases, `search` for title-only/content-only/both match types, `createDoc` slug derivation from title and the `\"untitled\"` fallback, and the vault-not-bound guard on `enqueue`.\n- `SpaceContentErrors.test.ts` was created to cover `ReadOnlyGitBackedSpaceError` (default message, custom message) and `rethrowReadOnlyGitBackedSpaceError` (rethrow path and no-op path for non-matching errors).\n- `Space.test.ts` gained seven cases for the `metadata.vault` shape validator: valid binding, null, non-object, array, missing repo, empty repo string, and non-string repo — ensuring malformed vault bindings are caught at the database write layer.",
+			"decisions": "- **Defensive runtime guards tested even though the factory prevents the bad state**: The vault provider factory only constructs a vault provider for spaces that are already vault-bound, so a missing repo at write time should never happen in production. The guard and its test were kept anyway to catch future callers that bypass the factory, making the failure loud and attributable rather than a silent no-op or a confusing downstream error.\n- **Unreachable branches deleted rather than tested**: Several fallback branches existed for states the type system already prevents. Rather than writing tests that force those branches via unsafe casts, the branches were removed. This keeps the coverage metric honest — 100% statement and line coverage now reflects real reachable code, not artificially exercised dead paths.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/services/space-content/SpaceContentErrors.test.ts",
+				"backend/src/model/Space.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Extract reorder-at body parser into helper to satisfy lint complexity limit",
+			"trigger": "The route handler for document reordering contained several consecutive validation guards that pushed it over the linter's cognitive complexity threshold, causing the lint check to fail.",
+			"response": "Extracted the four validation guards from the reorder-at route handler in `DocRouter.ts` into a standalone `parseReorderAtBody` helper function. The helper returns either a validated result object or an error string, and the route handler calls it in a single conditional check. The logic itself is unchanged; only its location moved.",
+			"decisions": "The extraction was driven purely by the linter's complexity limit rather than a design preference. Returning a string-or-result union from the helper avoids introducing a new exception type and keeps the call site a single conditional check.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		}
+	],
+	"recap": "Personal Memory Bank vault binding was decoupled from the space's backing type field and moved into a dedicated metadata property on the space record. Previously, the same backing type value was shared between vault-connected personal spaces and a separate read-only article space feature, meaning changes to either path could silently affect the other. After this change, personal vault spaces keep their backing type set to the database value permanently, and the presence of a vault property in the space's metadata is the sole signal that vault storage is active.\n\nThe migration completion endpoint now stamps that metadata property directly, deriving the vault repository name at runtime from the org configuration and the space identifier. A failure mode where a missing configuration row could block the migration flip was eliminated entirely. The plugin-facing credentials endpoint also updated its response shape: the field that previously reported a raw backing type string now returns a simple boolean indicating whether the vault binding is already in place, and the full old-to-new field mapping was documented so the plugin can update its read sites without ambiguity.\n\nThe vault content reader was also given its own dedicated interface, capturing the repository reference at construction time. This made the vault read path self-contained and closed a gap where callers could have accidentally passed stale configuration on every read. Dead defensive fallbacks that the type system already ruled out were removed throughout, leaving the vault provider's assumptions explicit and compiler-enforced.",
+	"diffStats": {
+		"filesChanged": 28,
+		"insertions": 1319,
+		"deletions": 712
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "b7070569f59cafe20586e67850fc57366f6593c9",
+			"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-21T11:39:32.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T11:42:44.554Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 7,
+			"conversationTurns": 3,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 23823,
+				"outputTokens": 1149,
+				"apiLatencyMs": 165939,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"stats": {
+				"filesChanged": 23,
+				"insertions": 805,
+				"deletions": 688
+			},
+			"ticketId": "JOLLI-1316",
+			"diffStats": {
+				"filesChanged": 23,
+				"insertions": 805,
+				"deletions": 688
+			}
+		}
+	]
+}

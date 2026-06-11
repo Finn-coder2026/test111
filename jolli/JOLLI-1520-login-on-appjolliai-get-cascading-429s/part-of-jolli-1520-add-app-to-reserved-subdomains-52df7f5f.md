@@ -1,0 +1,79 @@
+---
+commitHash: 52df7f5f1bdd795fa0380d213e98b460b994a36b
+branch: JOLLI-1520-login-on-appjolliai-get-cascading-429s
+author: foster.han
+date: 2026-05-13T09:20:22.000Z
+type: commit
+commitType: commit
+filesChanged: 2
+insertions: 9
+deletions: 3
+---
+# Part of JOLLI-1520: Add `app` to reserved subdomains in resolveSubdomain
+
+- **Commit:** `52df7f5f1bdd795fa0380d213e98b460b994a36b`
+- **Branch:** `JOLLI-1520-login-on-appjolliai-get-cascading-429s`
+- **Author:** foster.han
+- **Date:** May 13, 2026 at 5:21 PM
+- **Duration:** 1 day
+- **Changes:** 2 files changed, +9 insertions, −3 deletions
+- **Conversations:** 20 turns
+
+---
+
+## Quick recap
+
+Free-tier users were being locked out of the product shortly after a successful login. Every API call made from the free-tier frontend host was silently failing inside the backend's tenant resolution layer, and after ten such failures within a minute the backend began rejecting all further requests from that IP address with a rate-limit error. The fix adds the free-tier host identifier to the backend's list of reserved names that should never be treated as tenant lookups, stopping the failure accumulation entirely. The VSCode plugin login flow, which opens a browser tab on the free-tier host during OAuth, was particularly affected: login completed successfully but the plugin could not make any subsequent calls until the rate-limit window expired.
+
+---
+
+## E2E Test (1)
+
+### 1. Free-tier user can use the app normally after signing in via the VSCode plugin
+
+**Preconditions:** Have a free-tier account ready. Have the VSCode plugin installed and signed out.
+
+**Steps:**
+1. Open VSCode and sign in to the plugin using your free-tier account credentials.
+2. Wait for the sign-in to complete and confirm the plugin shows you as logged in.
+3. Open the app in your browser at the main app address (for example, app.jolli.app).
+4. Perform a few normal actions in the app, such as opening a project or navigating between sections.
+5. Wait about 30 seconds and continue clicking around the app normally.
+6. Check whether any error messages appear, particularly anything mentioning "too many requests" or a blocked connection.
+
+**Expected Results:**
+- The app should load and respond normally after sign-in with no error banners or messages.
+- Navigating between sections should work without interruption.
+- No "too many requests" or similar error messages should appear at any point during normal use.
+
+---
+
+## Summary (1)
+
+### 01 · Free-tier users getting blocked from the app after signing in `bugfix`
+
+**⚡ Why This Change**
+
+A free-tier user reported receiving "too many requests" errors on the Mercure config endpoint immediately after a successful VSCode plugin login. The login itself worked, but every subsequent call to the backend was being rejected.
+
+**💡 Decisions Behind the Code**
+
+- **Minimal change over structural refactor**: An earlier attempt moved the reserved subdomain list into a shared package so both the registration layer and the runtime resolution layer would draw from a single source. The user rejected this as too broad for a bug fix. The final change touches only the two backend files directly responsible for the broken behavior, leaving the structural debt as a known follow-up item.
+- **Hardcoded entry over dynamic lookup**: Rather than wiring the backend to consult the registration layer's comprehensive list at runtime, a single string entry was added to the existing local array. This keeps the fix self-contained and avoids introducing a cross-package dependency on a hot path, at the cost of the two lists remaining out of sync until a future cleanup ticket addresses it.
+
+**✅ What Was Implemented**
+
+- Added `"app"` to the reserved subdomain list in `backend/src/tenant/DomainUtils.ts`. The previous list contained only three entries and omitted `"app"`, causing the backend to treat the free-tier frontend host as a tenant slug lookup on every request, which accumulated failures in the per-IP rate-limit bucket until all API traffic was blocked.
+- Extended the corresponding test in `backend/src/tenant/DomainUtils.test.ts` to cover `"app"` explicitly, with a comment referencing the ticket so the regression guard is self-documenting.
+
+**📋 Future Enhancements**
+
+- The registration layer and the runtime tenant resolver still maintain two separate reserved-subdomain lists. Any new system subdomain added to the registration blocklist will silently fail open at runtime until someone manually mirrors the change. A follow-up ticket should consolidate these into a single shared source.
+- The per-IP failure bucket counts tenant-mismatch failures even when the request carries a fully valid session token. A logged-in user whose URL host doesn't match their tenant slug should not be treated the same as an enumeration attacker. This was discussed as a separate hardening improvement worth its own ticket.
+
+**📁 FILES**
+- `backend/src/tenant/DomainUtils.ts`
+
+---
+
+*Generated by Jolli Memory · June 2, 2026 at 1:06 PM*

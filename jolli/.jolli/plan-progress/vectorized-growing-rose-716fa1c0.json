@@ -1,0 +1,145 @@
+{
+	"version": 1,
+	"commitHash": "716fa1c0316e7c9a23ef6808f3554b22efa767b4",
+	"commitMessage": "Fix history panel rename-tracking, copy-boundary scoping, and git-backing docId routing",
+	"commitDate": "2026-06-10T08:39:57.000Z",
+	"planSlug": "vectorized-growing-rose-716fa1c0",
+	"originalSlug": "vectorized-growing-rose",
+	"summary": "Developer fixed version-history restore + diff semantics for both DB-backed and git-backed articles, plus resolved four follow-up issues: shallow clone limiting history to one version, git-backed space deletion blocking, history panel not following document switches, and rename-tracking across file renames in both vault and git-backing spaces.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Add DOC_VERSION_RESTORED_EVENT to DocHistoryEvents.ts with dispatch helper and guard",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Extract reloadDocInPlace in ArticleEditorPane.tsx and listen for DOC_VERSION_RESTORED_EVENT",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Update HistoryPanel.tsx handleConfirmRestore to dispatch DOC_VERSION_RESTORED_EVENT after saveNow",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "Add getPreviousDocHistory to DocHistoryDao interface + implementation",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "Extend DocHistoryDetailResponse with previousSnapshot in both DB and git-space handlers",
+			"status": "completed",
+			"note": "Git-backing detail now fetches previous commit via `listBackingCommits(..., { before: sha })` and reads its content; vault mirrors the same pattern. Both handlers attach `previousSnapshot` when a predecessor exists, omit for oldest version. Rename-aware path resolution (`resolveBackingPathAtCommit` / `resolveMirrorPathAtCommit` with `atParent` flag) ensures pre-rename commits can be read correctly."
+		},
+		{
+			"id": "6",
+			"description": "Add previousSnapshot to VersionHistoryTypes.ts DocHistoryDetailResponse",
+			"status": "completed",
+			"note": "Type extended in common/src/types/VersionHistoryTypes.ts to include optional `previousSnapshot?: DocSnapshot`."
+		},
+		{
+			"id": "7",
+			"description": "Update HistoryPanel.tsx getDiffContent/getDiffTitle to use previous vs current, remove currentDocRef",
+			"status": "completed",
+			"note": "Diff now compares `previousSnapshot?.content ?? \"\"` (old) against `docSnapshot.content` (new), showing exactly what that version introduced. Removed the now-unused `currentDocRef` fetch and `docResponse` prefetch; the `currentDocVersion` / `currentReferVersion` badges still work via the list endpoint. Git-backing now queries by `docId` (backend derives repo path from docs row), vault keeps `(jrn, path)` form."
+		},
+		{
+			"id": "8",
+			"description": "Add i18n keys for diff labels in HistoryPanel.content.ts",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "9",
+			"description": "Mark newest commit as current in git-space list (isCurrent flag)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "10",
+			"description": "Add isCurrent to VersionHistoryTypes.ts DocHistorySummary",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "11",
+			"description": "Update VersionHistoryItem.tsx to derive isLatestVersion from isCurrent for vault items",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Part A tests",
+			"description": "Write tests for restore event dispatch, reload in place, and autosave race closure",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Part B tests",
+			"description": "Write tests for previous-vs-this diff, DAO getPreviousDocHistory, detail previousSnapshot",
+			"status": "completed",
+			"note": "Router tests verify `previousSnapshot` is returned for mid-history versions (both DB and git-space) and omitted for oldest; DAO test covers `getPreviousDocHistory` returning next-lower version and undefined for oldest. Git-backing and vault both have pre-rename detail tests asserting correct path resolution and predecessor lookup."
+		},
+		{
+			"id": "Part C tests",
+			"description": "Write tests for git-space current badge, vault isCurrent rendering",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Follow-up: shallow clone",
+			"description": "Fix version history showing only one version due to --depth=1 shallow clone",
+			"status": "completed",
+			"note": "New clones drop `depth: 1` entirely; existing shallow mirrors auto-migrate via `isShallowRepo` probe + `--unshallow` on next refresh fetch. Boundary: legacy mirrors only migrate when an update runs through `cloneOrFetch` (rebase or re-bind), not on history-read alone."
+		},
+		{
+			"id": "Follow-up: git-backed delete",
+			"description": "Allow deletion of git-backed spaces (remove 409 guard, defer cleanup, warn in UI)",
+			"status": "completed",
+			"note": "DELETE now soft-deletes git-backed spaces without blocking; PR, work branch, and mirror are left untouched for deferred cleanup. DAO filters added `deleted_at IS NULL` to prevent deleted space's backing row from blocking repo re-binding. Frontend warns user to manually close PR and delete work branch on GitHub."
+		},
+		{
+			"id": "Follow-up: history panel doc switch",
+			"description": "Fix history panel freezing on old document after switching (InfiniteScroll generation counter + stale-editor guard)",
+			"status": "completed",
+			"note": "InfiniteScroll now uses generation counter: each initial load (fetchData identity change, e.g., doc switch) opens a new generation and supersedes in-flight requests; pagination still queues. HistoryPanel added `isEditorDocStale` check for vault (git-backing queries by docId and needs no editor state). Conversation topic 4 notes the generation-counter approach was chosen over cancellation to avoid abort-signal propagation complexity."
+		},
+		{
+			"id": "Follow-up: git-backed rootPath double-prefix",
+			"description": "Fix git-backed history empty when space has rootPath configured (docId routing + canonical path from docs row)",
+			"status": "completed",
+			"note": "Git-backing now routes by `docId` (like DB-backed docs); backend reads canonical full repo path from docs row's `sourceMetadata.path`, eliminating the double-prefix bug. Vault retains `(jrn, path)` form since it has no docs rows. Explicit 400 rejection of jrn-form queries against git-backing spaces makes the contract unambiguous."
+		},
+		{
+			"id": "Follow-up: rename tracking in git-backed",
+			"description": "Fix 404 errors and missing diffs when clicking pre-rename versions in git-backed history",
+			"status": "completed",
+			"note": "Added `resolveBackingPathAtCommit` (with `atParent` flag) to replay `--follow --name-status` chain and resolve file's name at any historical commit. Added `findBackingCopyBoundary` to exclude unrelated commits when git's similarity detection mistakenly chains files; copy events mark incarnation start (renames are not boundaries). Git-backing reader now resolves path before reading, and uses parent-side name for `before`-cursor walks. Conversation topic 2 notes copy boundary was chosen over rename boundary because only copies represent a new incarnation; renames legitimately carry full history."
+		},
+		{
+			"id": "Follow-up: rename tracking in vault",
+			"description": "Fix 404 errors and missing diffs when clicking pre-rename versions in Personal Vault history",
+			"status": "completed",
+			"note": "Mirrored all three git-backing fixes to vault's independent JolliVaultGitMirror implementation: `resolveMirrorPathAtCommit` (with `atParent`), `findMirrorCopyBoundary`, and updated vault reader's `listCommits` / `readFileAtCommit` / `readPreviousFile` to use path resolution. Same design rationale as git-backing: copy boundary stops false-positive `--follow` chains, `atParent` flag handles parent-side names for pagination cursors."
+		},
+		{
+			"id": "Follow-up: biome formatting",
+			"description": "Fix biome linting issues across multiple files",
+			"status": "completed",
+			"note": "Removed stray blank lines, collapsed single-line maps and assertions per biome rules in SpaceGitBackingUpdateJobs.test.ts, SpaceRouter.ts, and SpaceStorageSettings.test.tsx."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 48565,
+		"outputTokens": 2251,
+		"apiLatencyMs": 29099,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

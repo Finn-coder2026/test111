@@ -1,0 +1,37 @@
+{
+	"version": 1,
+	"commitHash": "e776c6ba50607e1bf1aadd4c9af2a10d0adf6a22",
+	"commitMessage": "Part of JOLLI-1451: Add TraceIdReporter to surface backend traceId on failed API requests",
+	"commitDate": "2026-05-29T09:03:27.000Z",
+	"planSlug": "frontend-traceparent-interceptor-path-b-e776c6ba",
+	"originalSlug": "frontend-traceparent-interceptor-path-b",
+	"summary": "The developer implemented the frontend traceId surfacing feature by creating a read-only fetch interceptor (TraceIdReporter) that reads the backend-echoed traceparent header on failed API responses and logs the traceId to the browser console, along with wiring it into Main.tsx and writing comprehensive tests.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "NEW `frontend/src/util/TraceIdReporter.ts` (~35 lines)",
+			"status": "completed",
+			"note": "Implemented as designed, mirroring RateLimitInterceptor pattern. A key mid-session decision was changing the failure guard from `!response.ok` to `response.status >= 400` after recognizing that 304 Not Modified responses are extremely common in dev.log and would generate false-positive warnings — this was flagged during a live log analysis session. The direction itself was chosen over the send-interceptor approach after a Codex review identified that the common HTTP client in jolli-common already generates its own traceparent headers, making grouping via a global fetch wrapper incomplete; the read-response approach sidesteps all those concerns entirely."
+		},
+		{
+			"id": "2",
+			"description": "EDIT `frontend/src/Main.tsx` (+1 import, +1 call)",
+			"status": "completed",
+			"note": "Added import and installTraceIdReporter() call adjacent to installRateLimitInterceptor() at line 17, before init()'s early fetches. Placement was explicitly required by the plan as a hard constraint after the Codex review flagged that the interceptor must be installed before any early fetch calls in init()."
+		},
+		{
+			"id": "3",
+			"description": "NEW `frontend/src/util/TraceIdReporter.test.ts`",
+			"status": "completed",
+			"note": "170-line test file covering all plan-specified cases plus two additional cases (304 Not Modified and 3xx redirect) that were added after the mid-session discovery that `!response.ok` would produce noisy false positives on cache hits. The vi.hoisted pattern was required to work around a vitest limitation where hoisted vi.mock factories cannot reference top-level consts — a practical constraint not mentioned in the plan but resolved during implementation. SSE non-coverage and the jolli-common client bypass (flagged by Codex review) remain as known gaps documented in the plan but not addressed in tests."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 32842,
+		"outputTokens": 596,
+		"apiLatencyMs": 15564,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

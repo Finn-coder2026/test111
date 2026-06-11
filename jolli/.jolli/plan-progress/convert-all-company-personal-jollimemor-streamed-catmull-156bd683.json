@@ -1,0 +1,295 @@
+{
+	"version": 1,
+	"commitHash": "156bd683a79cdb90cebaf72baa255c5d349b2474",
+	"commitMessage": "WIP: git-backed spaces snapshot before switching branches",
+	"commitDate": "2026-06-03T09:02:19.000Z",
+	"planSlug": "convert-all-company-personal-jollimemor-streamed-catmull-156bd683",
+	"originalSlug": "convert-all-company-personal-jollimemor-streamed-catmull",
+	"summary": "The developer built out the core backend infrastructure for git-backed Company/JM spaces, including the schema foundations, read/write providers, flush scheduler, migration service, search service, and factory routing — then wired up the space creation flow to support git-backed jolli repos and fixed several pre-existing flaky tests.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "git = 唯一事实来源 (spec §4.3): all committed content only in git; Postgres does not long-term store article content",
+			"status": "in_progress",
+			"note": "The DocEdits model, migration, and GitBackedSpaceContentProvider establish the architectural split (git as truth, doc_edits as transient buffer), but docs.content column drop and full cutover are explicitly deferred to Phase 8 which is not yet complete. The migration stamps ownership_class but content column removal is a separate final step."
+		},
+		{
+			"id": "2",
+			"description": "DB only as transient live-edit draft buffer: doc_edits table (doc_id→docs.id, content, updated_user_ids), autosave, flush-then-clear; no Redis pending queue",
+			"status": "completed",
+			"note": "DocEdits model, DocEditsDao (with snapshot-precise deleteCommitted using (docId, updatedAt) pairs to avoid losing mid-flush writes), and the overlay source are all implemented. The decision to use Postgres instead of Redis was deliberate for durability across restarts, as noted in Topic 4."
+		},
+		{
+			"id": "3",
+			"description": "Read = EFS bare mirror by commit hash; overlay doc_edits for documents being edited (read-your-writes)",
+			"status": "completed",
+			"note": "VaultMirrorContentSource was generalized with optional repoFullName/rootPath params (defaulting to personal vault behavior for zero regression), and DocEditsOverlaySource converts doc_edits rows to VaultMutation[] feeding the existing overlay logic. The shared VaultDocMapping helpers were extracted to avoid duplication between personal vault and Company/JM paths."
+		},
+		{
+			"id": "4",
+			"description": "Write = 30-minute edit idle flush: timer reset on each edit; one flush = one commit = one version; timer fires even if user left; draft never lost",
+			"status": "completed",
+			"note": "SpaceFlushScheduler implements 30-min debounce with in-flight serialization, lock-busy backoff, and recoverPending for restart recovery. The tenant-scoped DAOs are captured in the flush key at schedule time because the detached setTimeout fires without a tenant request context — a key design constraint noted in Topic 3."
+		},
+		{
+			"id": "5",
+			"description": "Discriminator (A2): ownershipClass: 'customer' | 'jolli' + binding (ownershipClass, repoFullName, rootPath); two-level routing ownershipClass + isPersonal",
+			"status": "completed",
+			"note": "Migration adds ownership_class/git_repo/git_root_path columns with personal vault backfill in the same migration (merged from two files per developer suggestion in Topic 7). SpaceContentProviderFactory implements dual-discriminator routing: ownershipClass='jolli' && !isPersonal → GitBackedSpaceContentProvider; null ownershipClass falls back to legacy routing to avoid breaking unconverted spaces."
+		},
+		{
+			"id": "6",
+			"description": "Concurrency: last-writer-wins whole file (no blob-SHA CAS introduced)",
+			"status": "completed",
+			"note": "updateDocIfVersion maps to updateDoc (LWW, no version check), and the doc_edits upsert merges co-authors while overwriting content. The plan explicitly accepts this as a regression from the existing optimistic concurrency (version + updateDocIfVersion) and defers conflict detection to a later phase."
+		},
+		{
+			"id": "7",
+			"description": "DB vs git layering: stable identity/brain/doc_path mapping → DB; directory tree + content + history → git mirror",
+			"status": "in_progress",
+			"note": "The applyDocsIdentity method joins mirror rows with docs.id/sort_order by path, and SpaceGitReconcile implements the git→docs sync. However, the push webhook wiring (Phase 5) that triggers reconcile on external commits is not yet connected, so the git→DB sync loop is incomplete."
+		},
+		{
+			"id": "8",
+			"description": "Global principle: never produce a commit with no content change; pure metadata (id/ordering/brain) goes to DB only",
+			"status": "in_progress",
+			"note": "Reorder/brain operations are pure DB (reorderDoc/reorderAt delegate directly without arming flush), and .md files don't store doc ids. However, the folder .jolli-folder placeholder logic in the flusher is the mechanism for this — it's implemented but the full structural write path (rename/move immediate commit per spec) was changed to buffer-then-flush instead, which is a deliberate deviation noted in Topic 2."
+		},
+		{
+			"id": "9",
+			"description": "Scope (A1): this phase only Company/JolliMemory; Personal vault only minor compatibility changes (ownershipClass, binding migration, keep existing vault provider)",
+			"status": "in_progress",
+			"note": "Personal vault backfill is included in the migration (idempotent UPDATE for is_personal=true spaces), and VaultWriteAwareContentProvider is unchanged in behavior. However, the full personal vault binding source change (from metadata.vault to new binding columns) is only partially done — the provider still reads metadata.vault per the plan's §1 compatibility approach."
+		},
+		{
+			"id": "10",
+			"description": "§1 Personal vault compatibility: accept ownershipClass, migrate binding from metadata.vault, keep VaultWriteAwareContentProvider behavior, only change repo source to new binding",
+			"status": "in_progress",
+			"note": "The migration backfills ownership_class='jolli' and git_repo from metadata.vault.repo for personal vault spaces. The factory routing correctly falls through to VaultWriteAwareContentProvider for isPersonal spaces. The actual switch of VaultWriteAwareContentProvider to read from the new binding columns instead of metadata.vault is not yet done."
+		},
+		{
+			"id": "11",
+			"description": "§2 Total architecture: git as single truth + EFS mirror read + draft buffer",
+			"status": "in_progress",
+			"note": "The core architecture is implemented (mirror read via listVaultMirrorDocs, doc_edits buffer, flush to git), but EFS-specific concerns (performance benchmarking, LRU decisions) and the push webhook→mirror refresh loop are not yet wired."
+		},
+		{
+			"id": "12",
+			"description": "§3.1 Flush lifecycle: autosave → doc_edits → 30min idle → flush → git plumbing commit → push → refresh mirror → clear buffer rows",
+			"status": "completed",
+			"note": "GitBackedSpaceFlusher implements the full lifecycle including snapshot-precise row deletion (only deletes rows whose (docId, updatedAt) matches the snapshot taken at flush start, preventing loss of mid-flush writes). The orphan reconcile (deleting mirror paths no longer matching alive docs) was chosen as a stateless approach over per-op tracking, as decided in Topic 3."
+		},
+		{
+			"id": "13",
+			"description": "§3.2 Restart recovery: scan draft rows on startup, flush immediately if idle ≥ 30min, else re-arm timer for remaining time",
+			"status": "completed",
+			"note": "SpaceFlushScheduler.recoverPending implements this: calculates elapsed time from oldestUpdatedAt, arms timer immediately (delay=0) if already past the window. The durable Postgres buffer means restarts only lose the timer, not the edits."
+		},
+		{
+			"id": "14",
+			"description": "§3.3 Max retention cap (not implemented this phase): continuous editing keeps resetting timer; accepted limitation",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "15",
+			"description": "§3.4 Agent/E2B regeneration (B2): sandbox shallow clone → push → reconcile docs",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "16",
+			"description": "§3.5 All commit/PR generation flows (complete set replacing changesets)",
+			"status": "in_progress",
+			"note": "The jolli direct-push path (flush → buildAndPushCommit) is implemented by reusing VaultWriteFlusher's exported push engine helpers. Customer PR path (B1) returns 501. The webhook-triggered reconcile and E2B job paths are not yet wired."
+		},
+		{
+			"id": "17",
+			"description": "§3.6 File ID and docs reconcile: web operations maintain docs directly (no detection); external/Agent pushes use git diff --name-status -M",
+			"status": "in_progress",
+			"note": "planReconcileOps (pure classifier) and applyReconcileOps (executor) are both implemented with full test coverage. The push webhook hook that triggers reconcile on external commits is not yet connected — this is the missing Phase 5 wiring noted in the session."
+		},
+		{
+			"id": "18",
+			"description": "§4 Read path and functional equivalence: mirror git ls-tree, doc_edits overlay, sort_order from DB",
+			"status": "completed",
+			"note": "getTreeContent joins mirror rows with docs.id/sort_order by path, applies parentId filtering, and merges DB-only folder rows (empty folders visible before their .jolli-folder placeholder is committed). The applyDocsIdentity method handles the identity join, with paths not yet in docs keeping synthetic ids."
+		},
+		{
+			"id": "19",
+			"description": "§4.1 ① Read directory tree: mirror git ls-tree HEAD, lazy load, Redis cache, join sort_order, overlay doc_edits new docs",
+			"status": "in_progress",
+			"note": "The mirror read and sort_order join are implemented. Redis tree caching (space:tree:<slug>:<sha> key) is not explicitly implemented in the new provider — it relies on the existing VaultMirrorContentSource caching which uses commitSha-keyed cache."
+		},
+		{
+			"id": "20",
+			"description": "§4.1 ② Read document: doc id → path → mirror git show, draft overlay for in-flight edits",
+			"status": "completed",
+			"note": "readDocument loads a single mutations snapshot shared between row metadata and content read for consistency, then reads file content via repoReader.readFile with the overlay applied."
+		},
+		{
+			"id": "21",
+			"description": "§4.1 ③ Search: git grep over mirror + doc_edits FTS merge (C2 interim)",
+			"status": "completed",
+			"note": "SpaceSearchService implements hybrid search: grepMirrorPaths for committed content + doc_edits substring scan for in-flight edits, merged by docs.id. The accepted limitations (no relevance ranking, CJK byte-substring only, no snippets for committed matches) are documented as interim per the plan's C2 decision."
+		},
+		{
+			"id": "22",
+			"description": "§4.1 ④ History/diff: git log --follow, git diff from mirror, zero REST, no DB version table (B7)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "23",
+			"description": "§4.1 ⑤ Create document: insert docs row, write doc_edits, no lock, never 423",
+			"status": "completed",
+			"note": "createDoc inserts with empty content (git is truth), buffers body in doc_edits, arms flush. A bug was found and fixed during testing: spreading a Sequelize model strips getter-only fields like jrn, causing TypeError in DocRouter — fixed by materializing a plain object via toPlainDoc() helper."
+		},
+		{
+			"id": "24",
+			"description": "§4.1 ⑥ Edit/update (including autosave): upsert doc_edits, no lock, never 423",
+			"status": "completed",
+			"note": "updateDoc and updateDocIfVersion (LWW) both buffer to doc_edits and arm flush. The frontend editability gate (isExternalGitDoc making git-backed spaces read-only) was identified as a blocker during testing — the fix to exempt ownershipClass='jolli' spaces was worked on in the session."
+		},
+		{
+			"id": "25",
+			"description": "§4.1 ⑦ Rename: immediate commit for file rename, update docs.path; title-only change updates frontmatter",
+			"status": "in_progress",
+			"note": "The implementation deviates from the plan's 'immediate commit' spec: renameDoc uses rebufferSubtree (capture content → DB rename → re-buffer at new path → arm flush). This was a deliberate decision in Topic 2 to avoid proliferation of tiny single-operation commits, at the cost of a short window where DB and git are out of sync."
+		},
+		{
+			"id": "26",
+			"description": "§4.1 ⑧ Move (two kinds): same-level = reorder only (DB); cross-level = git path change + keep docs.id",
+			"status": "in_progress",
+			"note": "moveDoc uses rebufferSubtree for cross-level moves (same deferred-to-flush approach as rename). Same-level position changes via reorderDoc/reorderAt are pure DB with no flush. The distinction between same-level and cross-level is handled by the caller passing different operations."
+		},
+		{
+			"id": "27",
+			"description": "§4.1 ⑨ Create folder: .jolli-folder placeholder, invariant: placeholder exists iff folder has no articles",
+			"status": "completed",
+			"note": "Folder creation inserts a docs identity row (no doc_edits buffer since folders have no body) and arms flush. The .jolli-folder placeholder invariant is maintained by buildFolderPlaceholderMutations in the flusher (stateless, derived from alive tree at flush time). Empty folders surface immediately via applyDocsIdentity's DB-only folder merge before any git commit."
+		},
+		{
+			"id": "28",
+			"description": "§4.1 ⑩ Reorder: pure DB, does not touch git, uses existing docs.sort_order + DocDao reorder",
+			"status": "completed",
+			"note": "reorderDoc and reorderAt delegate directly to docDao without arming flush — explicitly tested to confirm scheduleFlush is NOT called for reorder operations."
+		},
+		{
+			"id": "29",
+			"description": "§4.1 ⑪ Delete: soft-delete docs.deleted_at + git rm rides next flush",
+			"status": "completed",
+			"note": "freezeAndSoftDelete freezes blobSha into content_metadata (best-effort, non-blocking) before soft-deleting, then arms flush. The flusher's orphan reconcile handles the git rm by detecting mirror paths no longer matching alive docs."
+		},
+		{
+			"id": "30",
+			"description": "§4.1 ⑫ Restore: git cat-file blob <blobSha> → write doc_edits → flush → clear deleted_at",
+			"status": "in_progress",
+			"note": "restore clears deleted_at and arms flush, but the full re-materialization of the git file from the frozen blob sha is explicitly noted as a Phase 3b follow-up in the code comments. The session transcript confirms this is a known incomplete step."
+		},
+		{
+			"id": "31",
+			"description": "§4.1 ⑬ Permanent purge/expiry: retention job physically deletes docs row; content becomes git history orphan, no history rewrite needed",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "32",
+			"description": "§4.1 ⑭ JM push: PushRouter routes by ownershipClass → doc_edits buffer → flush → push main",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "33",
+			"description": "§4.1 ⑮ Agent/E2B regeneration: independent job, shallow clone → modify files → push → diff reconcile docs",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "34",
+			"description": "§4.1 ⑯ Brain editing: only modifies docs.content_metadata JSONB, no commit/PR, not in doc_edits",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "35",
+			"description": "§4.1 ⑰ Flush (scheduler-triggered): take all Space draft rows → plumbing commit → push → refresh mirror → clear rows",
+			"status": "completed",
+			"note": "Implemented in GitBackedSpaceFlusher with the full pipeline including orphan reconcile and folder placeholder maintenance. The push engine is reused from VaultWriteFlusher (exported helpers) rather than duplicated."
+		},
+		{
+			"id": "36",
+			"description": "§5 Data model: doc_edits table (doc_id PK FK→docs.id, content, updated_user_ids, created_at, updated_at)",
+			"status": "completed",
+			"note": "Migration creates the table with all specified columns. The co-author merge logic (union editorUserId into updatedUserIds without duplicates) is in DocEditsDao.upsert. The two migrations were consolidated into one per developer suggestion in Topic 7."
+		},
+		{
+			"id": "37",
+			"description": "§5.1 Trash = soft-delete docs.deleted_at (zoom #4, no new table, reuse DocDao)",
+			"status": "completed",
+			"note": "getTrashContent and hasDeletedDocs delegate to docDao (soft-delete model). blobSha is frozen at delete time via getBlobShaAtRef (best-effort). The deleted_commit_sha double-insurance is noted in the model but the actual stamping during flush's git rm is handled by the orphan reconcile path."
+		},
+		{
+			"id": "38",
+			"description": "§5.2 Reuse docs table (stable identity + Article Brain): no new identity table, comments FK unchanged, URL unchanged, brain in content_metadata",
+			"status": "completed",
+			"note": "VaultDocMapping.rowToDoc maps mirror rows to the Doc shape with stable docs.id. The applyDocsIdentity join ensures mirror rows get their stable DB id. Comments FK is untouched. The docs.content column is kept for rollback safety during migration (not yet dropped)."
+		},
+		{
+			"id": "39",
+			"description": "§6 Concurrency: push lock only at push layer; content writes/reorder/brain never lock, never 423; personal vault keeps VaultSyncLockStore",
+			"status": "completed",
+			"note": "GitBackedSpaceFlusher uses a per-space Redis NX exclusive lock (FLUSH_LOCK_TTL_SECONDS=5min) only at push time. Content writes (createDoc/updateDoc) are pure DB upserts with no locking. The 423 behavior is explicitly kept only for personal vault (VaultWriteAwareContentProvider unchanged)."
+		},
+		{
+			"id": "40",
+			"description": "§6.1 Auth/rate-limiting/security (A6): resolveSpaceRepoAccess single gate, per-ownershipClass credentials, mirrorPath derived from binding not request",
+			"status": "completed",
+			"note": "SpaceRepoAccess.resolveSpaceRepoAccess validates space existence, git-backed status, permission (articles.view/edit), mints repo-scoped token, and derives mirrorPath from the validated binding. All four denial reasons (not_found, not_git_backed, forbidden, no_token) are tested."
+		},
+		{
+			"id": "41",
+			"description": "§7 Reuse vs new: reuse JolliVaultGitMirror, VaultMirrorContentSource, buildAndPushCommit/VaultWriteFlusher, VaultFlushScheduler, JolliVaultTokenUtil, JolliVaultProvisioningService",
+			"status": "completed",
+			"note": "VaultWriteFlusher push engine helpers were exported (buildChangeSet, chunkChanges, pushChunkWithRetry, buildCommitMessage) for reuse. VaultMirrorContentSource was generalized with optional params. JolliVaultProvisioningService was refactored to extract ensureRepoForSpace from ensurePersonalRepoForUser."
+		},
+		{
+			"id": "42",
+			"description": "§7 New: DocEdits model+DAO, DocEditsOverlaySource, GitBackedSpaceContentProvider, SpaceFlushScheduler, resolveSpaceRepoAccess, SpaceSearchService, SpaceRegenerationJob, migration+conversion job",
+			"status": "in_progress",
+			"note": "DocEdits, DocEditsOverlaySource, GitBackedSpaceContentProvider, SpaceFlushScheduler, resolveSpaceRepoAccess, and SpaceSearchService are all implemented. SpaceRegenerationJob (E2B sandbox) and the batch conversion job are not yet built."
+		},
+		{
+			"id": "43",
+			"description": "§7 Modify: SpaceContentProviderFactory (two-level ownershipClass+isPersonal routing), VaultWriteAwareContentProvider (repo source from binding), model/Doc.ts (remove content column, path as mutable mapping, brain in content_metadata), PushRouter, common Space.ts",
+			"status": "in_progress",
+			"note": "SpaceContentProviderFactory has the two-level routing. common/Space.ts has ownershipClass/gitRepo/gitRootPath and SpaceBackingChoice. VaultWriteAwareContentProvider repo source change and Doc.ts content column removal are not yet done — content column drop is explicitly deferred to final cutover."
+		},
+		{
+			"id": "44",
+			"description": "§7 Delete/deprecate: git_space_docs table and all read/write code, Redis pending queue, docs.content column, old doc_drafts table + DocDraft.ts",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "45",
+			"description": "§8 Migration and rollback: backup docs table, migrateSpaceToGit baseline, write freeze during migration, personal vault light migration, multi-tenant iteration, rollback procedure, kill-switch",
+			"status": "in_progress",
+			"note": "SpaceGitMigrationService.migrateSpaceToGit is implemented (provision repo → serialize docs → baseline commit → verify on mirror → normalize paths → stamp binding). SpaceGitMigrationBackup provides the pre-cutover snapshot. The batch multi-tenant job, write freeze guard, and final cutover steps are not yet built. The POST /spaces endpoint was extended to trigger migrateSpaceToGit for new jolli spaces."
+		},
+		{
+			"id": "46",
+			"description": "§9 Validation: functional equivalence, draft buffer durability, flush correctness, trash/restore, search, rollback, concurrency, auth",
+			"status": "in_progress",
+			"note": "Extensive unit tests cover all major components (164+ tests). End-to-end validation with a real git repo is not yet done — the session identified that a local bare-repo integration test would be the highest-value next verification step, but it was not built in this session."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 133579,
+		"outputTokens": 6002,
+		"apiLatencyMs": 131998,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

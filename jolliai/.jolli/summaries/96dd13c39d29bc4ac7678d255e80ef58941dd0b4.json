@@ -1,0 +1,62 @@
+{
+	"version": 5,
+	"commitHash": "96dd13c39d29bc4ac7678d255e80ef58941dd0b4",
+	"commitMessage": "Add device_label support to CLI and VSCode auth login URLs",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-14T01:26:24.000Z",
+	"branch": "add-device-lable-support",
+	"generatedAt": "2026-05-15T15:29:01.135Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"transcriptEntries": 32,
+	"conversationTurns": 16,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 10761,
+		"outputTokens": 753,
+		"apiLatencyMs": 21764,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"stats": {
+		"filesChanged": 1,
+		"insertions": 3,
+		"deletions": 1
+	},
+	"topics": [
+		{
+			"title": "Attach device hostname to login URL when generating a new API key",
+			"trigger": "The developer wanted to distinguish API keys by device so that signing in from a second machine does not silently overwrite the key created on the first machine. There was no existing mechanism to pass device identity through the login flow.",
+			"response": "- A new module was introduced to read the local machine's hostname, sanitize it to safe characters, and truncate it to a reasonable length. This sanitized value is appended as a query parameter to the browser login URL only when no API key already exists in the local config, since the parameter is only meaningful when the server is about to generate a new key.\n- The VS Code authentication service was updated to call the new hostname helper and conditionally include the device name in the constructed login URL, keeping the existing flow unchanged for users who are already authenticated.",
+			"decisions": "- **Silent embedding over UI input**: The device name is taken automatically from the system hostname rather than asking the user to type one. This avoids adding friction to the sign-in flow and covers the common case where users do not think about multi-device key management, at the cost of giving users no control over the label that appears on the server side.\n- **Conditional inclusion tied to key generation**: The parameter is only appended when the login URL already requests a new API key to be generated. Sending it on every login would be misleading and could cause unexpected server-side behavior for users who are re-authenticating with an existing key, so the feature is scoped tightly to the new-key path.",
+			"filesAffected": [
+				"cli/src/auth/DeviceLabel.ts",
+				"vscode/src/services/AuthService.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Fix line-length formatting violation in authentication test file",
+			"trigger": "After rebasing the feature branch onto the latest main, the project's automated lint check flagged a single line in the test suite as exceeding the maximum allowed line width.",
+			"response": "A single assertion in the authentication service test file was reformatted by splitting a long method-chain call across multiple lines to satisfy the line-length rule enforced by the project's formatter.",
+			"decisions": "- **Auto-fix over manual edit**: The formatter's built-in fix command was used rather than editing the line by hand, ensuring the result exactly matches what the tool would produce and avoiding any risk of introducing a subtly different style that would fail again on the next lint run.",
+			"filesAffected": [
+				"vscode/src/services/AuthService.test.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		}
+	],
+	"recap": "This commit introduced device label support to the authentication login flow in the VS Code plugin and CLI. When a user signs in without an existing API key, the login URL sent to the browser now automatically includes the local machine's hostname as a device name parameter, allowing the server to associate the generated API key with a specific device. The developer investigated why the feature appeared invisible in the UI, discovering that it is intentionally transparent — the device name is embedded in the login URL rather than displayed anywhere, and only fires when no API key is already present. A lint formatting violation in the test file was also fixed as part of cleanup after rebasing onto the latest main branch.",
+	"diffStats": {
+		"filesChanged": 6,
+		"insertions": 296,
+		"deletions": 1
+	},
+	"jolliDocUrl": "https://jolli.dev/hanthor-23-d541/articles?doc=91",
+	"jolliDocId": 91,
+	"transcripts": [
+		"96dd13c39d29bc4ac7678d255e80ef58941dd0b4"
+	]
+}

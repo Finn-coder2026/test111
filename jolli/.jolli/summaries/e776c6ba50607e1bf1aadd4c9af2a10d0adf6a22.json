@@ -1,0 +1,57 @@
+{
+	"version": 4,
+	"commitHash": "e776c6ba50607e1bf1aadd4c9af2a10d0adf6a22",
+	"commitMessage": "Part of JOLLI-1451: Add TraceIdReporter to surface backend traceId on failed API requests",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-29T09:03:27.000Z",
+	"branch": "JOLLI-1451-add-trace-id-to-logs",
+	"generatedAt": "2026-05-29T09:04:15.003Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 48,
+	"conversationTurns": 24,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 33220,
+		"outputTokens": 1052,
+		"apiLatencyMs": 31957,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"stats": {
+		"filesChanged": 3,
+		"insertions": 259,
+		"deletions": 0
+	},
+	"topics": [
+		{
+			"title": "Surface backend trace identifier on failed API requests in the browser console",
+			"trigger": "When an API request failed in the browser, developers had no way to connect the frontend error to the corresponding backend log entries. The backend already assigned a unique trace identifier to every request and logged it server-side, but that identifier was invisible to anyone looking at the browser console.",
+			"response": "- A new fetch interceptor (`TraceIdReporter.ts`) was added following the exact same bootstrap pattern as the existing rate-limit interceptor. It wraps `window.fetch` at module load time, reads the `traceparent` response header on any failed response (status 400 or above), parses out the trace identifier using the shared isomorphic helper from the common package, and emits a structured warning log entry containing the trace identifier, HTTP status, and URL. The wrapper is idempotent, never touches the outgoing request or response body, and catches all logging errors internally so it cannot affect the caller.\n- The interceptor is installed in the application bootstrap file immediately after the rate-limit interceptor, before any early fetches fire, ensuring complete coverage from the very first request. The failure threshold was set to `status >= 400` rather than the more common `!response.ok` check after discovering that the backend produces many `304 Not Modified` responses that carry the header but are not failures — using `!response.ok` would have generated constant false-positive noise.",
+			"decisions": "- **Read response header instead of generating and sending a trace identifier**: An earlier design had the frontend mint its own trace identifier and inject it into outgoing requests so the backend would reuse it, enabling end-to-end correlation. This was abandoned because the backend already echoes its own identifier on every response header, making the outgoing injection unnecessary for the core use case. Reading the response is also strictly safer: it requires no changes to outgoing requests, eliminates all risk of accidentally stripping credentials or other init fields, and avoids the complexity of handling the many different forms a fetch input can take.\n- **Scope limited to failed responses only, with a 400-threshold guard**: Logging on every response would create noise that would make the feature counterproductive. The threshold was specifically raised from the idiomatic `!response.ok` to `status >= 400` after analysis of real backend logs showed that `304 Not Modified` responses are extremely common, carry the traceparent header, and would have triggered false-positive warnings on every cache hit. This keeps the console output meaningful and actionable.\n- **Deferred frontend-generated trace identifiers and request grouping to a future ticket**: The session explored whether the frontend should generate its own trace identifiers to group multiple requests from a single user action under one identifier. This was deferred because the common HTTP client in the shared package already generates its own per-request identifiers and would bypass any global fetch wrapper, meaning grouping could not be achieved without also modifying that client — a substantially larger change that deserves its own ticket and design.",
+			"todo": "- Frontend-generated trace identifiers with action-level grouping (multiple requests from one user action sharing a trace identifier) requires modifying the shared HTTP client in addition to the fetch wrapper, and should be a separate ticket.\n- The two server-sent event connections in the frontend cannot carry custom headers and will never have trace identifiers surfaced by this mechanism; this is a known gap to document.",
+			"filesAffected": [
+				"frontend/src/util/TraceIdReporter.ts",
+				"frontend/src/Main.tsx"
+			],
+			"category": "feature",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1451",
+	"recap": "The developer added a lightweight frontend fetch interceptor that surfaces the backend's trace identifier whenever an API request fails. When the backend processes a request, it already mints a unique trace identifier and echoes it on the response header; previously, a developer seeing a frontend error had no easy way to correlate it to the corresponding server-side log entries. The new interceptor wraps the global fetch function at application bootstrap — following the same pattern already established by the rate-limit interceptor — reads the trace identifier from failed responses (HTTP 400 and above), and logs it to the browser console so it can be used to grep backend logs. The implementation is deliberately read-only: it never modifies outgoing requests, never consumes the response body, and swallows any logging errors so the interceptor cannot break the request it is observing. A significant design pivot occurred during the session: an earlier plan to have the frontend generate and send its own trace identifiers was abandoned in favor of simply reading the identifier the backend already provides, which eliminated the main correctness risks around credentials and request mutation.",
+	"diffStats": {
+		"filesChanged": 3,
+		"insertions": 259,
+		"deletions": 0
+	},
+	"plans": [
+		{
+			"slug": "frontend-traceparent-interceptor-path-b-e776c6ba",
+			"title": "Plan: Surface backend-echoed `traceId` on the frontend",
+			"editCount": 3,
+			"addedAt": "2026-05-29T08:37:41.199Z",
+			"updatedAt": "2026-05-29T09:03:59.369Z"
+		}
+	]
+}

@@ -1,0 +1,579 @@
+{
+	"version": 5,
+	"commitHash": "2d23304d221287b3cee16ae2468ac9bec2dce5f1",
+	"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-20T12:55:22+08:00",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-21T08:40:55.081Z",
+	"commitType": "rebase",
+	"commitSource": "cli",
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-3a2cca60",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 11,
+			"addedAt": "2026-05-20T03:19:59.600Z",
+			"updatedAt": "2026-05-20T04:55:54.203Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Replace hidden vault clone with Memory Bank folder as direct git working tree",
+			"trigger": "The sync system kept two copies of every file: the user's actual Memory Bank folder and a hidden git clone used exclusively for syncing. This doubled disk usage, caused recurring bugs around stale state and pruning, and added unnecessary complexity to the sync path.",
+			"response": "- Deleted `VaultMirror.ts` and split its responsibilities: `MemoryBankBootstrap.ts` handles lightweight per-round setup (writing the git ignore file, untracking paths when transcript sync is toggled off), while `LegacyMigration.ts` handles the one-time database-to-git content migration for users upgrading from the old backend. The `SyncEngine` main loop was rewired to call these two new components instead of the old mirror step.\n- Renamed `GitVaultClient.ts` to `GitClient.ts` with its constructor option renamed from `vaultRoot` to `memoryBankRoot`. Added two new methods: `initRemote` (runs git init plus sets the remote origin, used when the Memory Bank folder exists but has no git history yet) and `untrackPathGlob` (stages cached deletions without touching disk files, used when transcript sync is turned off).\n- Simplified `RoundContext` by removing the `userSlug` and `folderRoot` fields, which were artifacts of the old vault-path derivation logic and had no remaining consumers after the mirror was removed.",
+			"decisions": "- **Memory Bank folder as git root over a hidden clone**: The hidden clone approach was chosen originally to avoid touching users' existing folders and to isolate git operations from cloud sync services. However, it caused the majority of recent bugs and doubled disk usage. The developer accepted the trade-off of a more invasive setup in exchange for a dramatically simpler sync path, explicitly deciding not to worry about data migration or backward compatibility for this change.\n- **Split migration logic into a dedicated module rather than inlining it**: The one-time database-to-git migration has fundamentally different semantics from the per-round bootstrap — it runs once, writes to a legacy subdirectory, and is skipped if already done. Keeping it in a separate file makes the per-round code path easier to reason about and avoids the bootstrap class accumulating unrelated responsibilities over time.\n- **Rename git wrapper to drop \"vault\" branding**: With no separate vault clone, calling the git wrapper a \"vault client\" was misleading. Renaming to a generic term makes the component's role clearer and avoids confusion for future contributors who would otherwise wonder what distinguished a \"vault\" git operation from a regular one.",
+			"todo": "Acceptance test bodies (four files) still assert the old mirror-based behavior and path layout from before this architectural change. These need to be rewritten to match the new design where the Memory Bank folder is the git working tree — this was explicitly deferred as a separate task.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/LegacyMigration.ts",
+				"cli/src/sync/MemoryBankBootstrap.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncBootstrap.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent git from materializing incoming symlinks during clone and pull",
+			"trigger": "A malicious peer could push a commit containing a symbolic link blob. When the local client fetched and checked out that commit, the operating system would create a real symbolic link on disk, and any process that subsequently opened the linked path could follow it and read or write the link's target, potentially exposing sensitive files.",
+			"response": "- Added a `NO_SYMLINKS_CONFIG` constant in `GitClient.ts` injecting `-c core.symlinks=false` into every git command via the central `run()` method. This covers clone, fetch, pull, rebase, checkout, add, and commit — git checks out symbolic-link blobs as plain text files containing the link target string rather than as real filesystem symlinks.\n- Added `persistNoSymlinksConfig()` in `GitClient.ts`, called after `clone()` and after `initRemote()`, which writes `core.symlinks=false` into the repository's local git config. This ensures manual git commands the user runs in the vault folder, and IDE git integrations, also refuse to materialize symlinks.\n- Updated three assertions in `GitClient.test.ts` to account for the two prepended arguments in the captured command arrays.",
+			"decisions": "- **Inject at the central dispatch point rather than per call-site**: Applying the flag in the single dispatch method guarantees no future call site can accidentally omit it. Per-call-site injection would require every contributor to remember the flag and would leave any new call site unprotected by default.\n- **Persist to repo config in addition to in-process injection**: The in-process flag protects every git command the sync engine drives. Persisting to the repository's local config extends the protection to out-of-band invocations — manual terminal use and IDE integrations — at the cost of one extra config write per clone or init. Failure to persist is logged but treated as non-fatal because the in-process flag already covers the engine's own operations.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent sync engine from corrupting unrelated git repositories",
+			"trigger": "The sync engine would treat any folder containing a git repository as a valid memory bank, with no verification that the folder was actually set up for syncing. A user who accidentally pointed the memory bank root at an existing source code repository would have that repository silently rewritten and pushed to its own remote.",
+			"response": "- Added `VaultMarker.ts`, a new module that writes a marker file inside the `.git/` directory (never committed or pushed) containing the vault's declared remote URL. Before any fetch or write operation, `SyncEngine` calls `guardVaultIdentity`, which reads the marker and cross-checks it against the live remote URL; a mismatch or missing marker on a pre-existing repository surfaces a terminal `vault_mismatch` error with no retry and no file writes.\n- Added `getOriginUrl()` to `GitClient` to retrieve the configured remote URL without throwing, returning `null` when no remote is present so the guard treats \"no remote\" and \"wrong remote\" identically.\n- Added `normalizeGitUrl` to strip authentication tokens, trailing `.git`, trailing slashes, and fold the host to lowercase before comparison, preventing superficial URL formatting differences from producing false mismatches.\n- Pre-existing vaults that predate the marker are silently upgraded on first match, so existing users are not broken on their first sync after the update.",
+			"decisions": "- **Marker inside the git metadata directory rather than the working tree**: Placing the marker inside the git metadata directory means it is never staged, committed, or pushed, and is invisible to the allow-list and symlink-sweep machinery. A working-tree marker file would need to be explicitly excluded from every sync path and could confuse users browsing their vault contents.\n- **Backfill on URL match rather than hard-fail on missing marker**: Vaults created before this change have no marker. Requiring one unconditionally would break every existing user on first sync. Silently writing the marker when the origin URL already matches is the safe upgrade path — it only trusts the URL check, which was the only guard available before.\n- **Terminal failure with no retry**: A vault mismatch is not a transient network condition. Retrying would repeatedly attempt to write to a repository the user did not intend to use as a vault. Surfacing a clear error and halting is the only safe response; the user must explicitly reconfigure their memory bank root to recover.",
+			"filesAffected": [
+				"cli/src/sync/VaultMarker.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncTypes.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Fix symlink quarantine directory to prevent path traversal attacks",
+			"trigger": "The quarantine folder for suspicious symbolic links was placed inside each repository's own subfolder. If that subfolder was itself a symbolic link pointing outside the vault, the engine would follow it and create the quarantine folder at an arbitrary location on the host filesystem, turning the safety mechanism into an attack vector.",
+			"response": "- Replaced the per-repository quarantine layout with a single fixed directory at the vault root in `SymlinkSweep.ts`. All quarantined symlinks from any repository now land in one place whose path contains no untrusted intermediate segments, and safe-name encoding (`/` and `\\` replaced with `-`) ensures renamed files cannot escape the quarantine directory.\n- Added `ensureQuarantineDir()` in `SymlinkSweep.ts`, which uses `lstat` (not `stat`) to inspect the quarantine path before use. If a hostile symlink has been pre-placed at that path, the function unlinks it and creates a real directory; if a regular file occupies the path, the function refuses to sweep rather than clobber unknown user data.\n- Updated `SymlinkSweep.test.ts` with three new test cases: a hostile `.jolli` symlink pointing outside the vault, a pre-placed hostile symlink at the quarantine path itself, and a regular file blocking the quarantine path.",
+			"decisions": "- **Single vault-root quarantine over per-repo quarantine**: Placing the quarantine inside each repository's own folder looks tidier but requires trusting every intermediate path segment. A single fixed location under the vault root has no untrusted ancestors, so no directory-creation call can be redirected outside the vault. The per-repo design was the direct cause of the traversal bug, making this a correctness requirement rather than a style preference.\n- **Unlink hostile symlink, refuse on regular file**: When the quarantine path is occupied by a symlink, the engine owns that path and there is no legitimate user data there, so unlinking is safe. When it is occupied by a regular file, the origin is unknown and auto-deletion risks destroying user data, so the engine refuses and retries next round. This asymmetry keeps the safety guarantee tight without introducing data-loss risk.\n- **Non-recursive directory creation for the quarantine path**: Using non-recursive creation means the call fails loudly if the vault root itself is missing, rather than silently creating an unexpected directory tree. The vault root is guaranteed to exist by the time the sweep runs, so the stricter call is safe and provides an earlier signal if something is wrong.",
+			"filesAffected": [
+				"cli/src/sync/SymlinkSweep.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Move symlink sweep earlier in sync flow to prevent symlinks entering git history",
+			"trigger": "The symlink sweep ran too late in the synchronization sequence. Several earlier steps could stage or follow symbolic links before the sweep had a chance to remove them, meaning a symlink present at the start of a sync round could be committed and pushed to the remote before the sweep ever ran.",
+			"response": "- Moved the first sweep call in `SyncEngine.ts` to run before branch enforcement, before the auto-reconcile commit, and before any bootstrap file writes, so no symlink can enter a staged tree or be followed by a file-write operation during the round.\n- Retained a second sweep call later in the round (before the final `git add --all`) as a defense-in-depth measure, catching any symlinks created by concurrent processes or intermediate steps during the round.",
+			"decisions": "- **Two sweeps rather than one**: A single early sweep cannot catch symlinks created by other processes during the round; a single late sweep cannot prevent symlinks from entering earlier commits. Running both covers the full round with minimal overhead, since each sweep is a filesystem walk costing milliseconds.\n- **Sweep before bootstrap file writes, not just before git staging**: The bootstrap step writes a configuration file to the repository. If a hostile symlink had been placed at that path, the write would follow the link and overwrite an arbitrary file on the host. Sweeping before any file write — not just before staging — closes a second attack surface that is independent of git history.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Quarantine symlinks before staging to prevent sensitive file exposure",
+			"trigger": "The sync engine staged and pushed all files in the vault directory using a blanket command with no check for symbolic links. A symlink pointing at a sensitive file outside the vault could be recorded and pushed to the remote repository, leaking the link target path and potentially its contents to other devices.",
+			"response": "- Added `SymlinkSweep.ts`, a new module that walks the vault directory using `lstat` (which does not follow links) before each staging operation. Any entry identified as a symbolic link is moved into a quarantine directory inside the vault rather than being staged; the sweep skips the git metadata directory and both quarantine directories to remain idempotent across repeated runs.\n- Wired `sweepSymlinks` into `SyncEngine.runSteadyState` immediately before the staging call. Sweep errors are logged but treated as non-fatal so a single unexpected filesystem condition does not abort an otherwise healthy sync cycle.\n- Changed `MemoryBankBootstrap` to use `lstat` instead of `stat` when inspecting the summaries directory, and added an explicit check that refuses to descend into a symlinked directory, preventing a hostile process from tricking the bootstrap's quarantine-rename loop into moving files out of a link target.",
+			"decisions": "- **Quarantine rather than delete**: Deleting a symlink silently discards the user's intent — they may have created it deliberately for a legitimate purpose outside the vault. Moving it to a quarantine directory preserves the entry, makes the action auditable, and gives the user a clear recovery path.\n- **Sweep before staging rather than replacing the blanket add command with per-file staging**: Replacing the blanket staging command with per-file staging filtered through an allow-list would correctly exclude symlinks, but would also silently drop deletions and renames that the blanket command handles correctly. Sweeping symlinks out of the working tree first keeps the staging command simple and correct for all other file types.\n- **`lstat` throughout, never `stat`**: Using `stat` anywhere in the path that processes vault contents risks following a link into unintended territory. The engine's own writer always produces real directories, so a symlink at any of these paths is evidence of tampering; refusing on a symbolic-link check is the only safe posture.",
+			"filesAffected": [
+				"cli/src/sync/SymlinkSweep.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/MemoryBankBootstrap.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Tighten git ignore rules to prevent secrets and config files leaking to shared repository",
+			"trigger": "After the file-filtering mirror layer was removed from the sync architecture, the remaining broad \"allow all markdown and JSON\" git ignore pattern caused hidden files, environment secrets, and unknown internal state files to be staged and pushed to the shared repository on every sync round.",
+			"response": "- Rewrote the memory bank git ignore template in `MemoryBankBootstrap.ts` to use an explicit allow-list: deny everything by default, allow content-area markdown and JSON broadly, then deny all dot-prefixed paths and directories, then re-open only the four named aggregate files and the content-addressed summaries directory under the internal folder.\n- Changed the transcript sync toggle from a semantically inverted commented-out deny pattern to an explicit negation that re-allows the transcripts directory only when the setting is on, with a comment-only marker in the off state since the broad dot-prefix deny already covers it.\n- Added explicit deny lines for the two per-device JSON files (local settings and migration-progress markers) that should never leave a single machine, and added an idempotent index-removal call on every bootstrap round so any copies already committed before this fix are silently evicted on the next sync.\n- Updated `MemoryBankBootstrap.test.ts` to assert the new gitignore shape.",
+			"decisions": "- **Tighten at the gitignore layer rather than restoring the filter layer**: The previous architecture filtered files through an allow-list before staging, but that layer was removed in the refactor. Fixing the gitignore rules achieves the same safety guarantee with less code, and the rules are now self-documenting and auditable without reading application logic.\n- **Deny dot-prefixed paths broadly, then whitelist specific internal children**: An earlier approach used per-file deny entries for known sensitive files, but a denylist always lags behind new files being added. The new approach inverts the logic — everything under hidden paths is denied by default and only named aggregate files are explicitly re-opened, making the policy safer by default and requiring no updates when new internal files are added.\n- **Deny-list per-device files over narrowing the broad JSON allow rule**: Narrowing the broad JSON allow rule to an explicit per-file list would have required enumerating every legitimate JSON file in the vault, creating ongoing maintenance burden as new aggregate files are added. Appending targeted deny lines after the broad allow is surgical, self-documenting, and leaves the rest of the allow policy untouched.\n- **Idempotent cleanup on every round over a one-time migration**: Running the index-removal call unconditionally on every bootstrap means devices that synced before the fix was deployed self-heal on their next round without any manual intervention or separate remediation script. The small per-round cost is negligible compared to the operational simplicity gained.",
+			"filesAffected": [
+				"cli/src/sync/MemoryBankBootstrap.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Transcript untracking silently failed due to broken git pathspec handling",
+			"trigger": "Users who turned off transcript syncing found that previously committed transcripts kept appearing in their shared memory bank. The toggle appeared to work, but old transcript files were never actually removed from git history.",
+			"response": "- Fixed `untrackPathGlob` in `GitClient.ts` to produce a pathspec git actually understands. The original code passed gitignore-style glob patterns (with `**`) directly to `git rm --cached`, but git's default pathspec mode treats `**` as a literal two-character string. The fix wraps the pattern in a `:(glob)` magic prefix so git uses fnmatch dialect. Additionally, a trailing slash was expanded to `/**` because git does not recursively untrack directory contents from a bare directory pathspec.\n- Changed `MemoryBankBootstrap.ts` to call `untrackPathGlob` unconditionally on every sync round when transcripts are off, rather than only when a transition from ON to OFF was detected. The old gate missed two real scenarios: old-format gitignore files that lacked the sentinel line used for transition detection, and fresh device clones of repos that already had tracked transcripts from a peer device.",
+			"decisions": "- **Unconditional untrack call vs. transition-only gate**: The transition-detection approach was fragile — it required the local gitignore to contain a specific sentinel line written by a recent code version, and it had no way to recover a device that cloned an already-broken repo. Making the call unconditional costs one extra git invocation per sync round but guarantees eventual consistency on any device in any state. The `--ignore-unmatch` flag makes the call a clean no-op when nothing is tracked, so the safety cost is negligible.\n- **`:(glob)` magic prefix vs. shell expansion**: Letting the shell expand the glob before passing it to git would require spawning the command through a shell, which introduces quoting complexity and platform differences. Keeping the argument as a single string with the `:(glob)` prefix delegates expansion to git itself, which is consistent across platforms and avoids a shell injection surface.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/MemoryBankBootstrap.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Recover commits stranded on side branches during default-branch enforcement",
+			"trigger": "When the sync engine detected that the local repository was on a non-default branch, it committed any pending changes to that side branch and then switched to the default branch without moving those commits. Users who had accumulated Memory Bank changes on a side branch due to an older bug would see the sync report success while their data remained local-only.",
+			"response": "- Added `recreateBranchAt()`, `refExists()`, and `isAncestor()` methods to `GitClient.ts`, providing the ancestry-check primitives needed to distinguish three cases: side branch strictly ahead of default (fast-forward recoverable), default strictly ahead of side (no-op), and diverged (refuse and surface an error).\n- Updated `ensureOnDefaultBranch` in `SyncEngine.ts` to use these primitives: when the side branch is a strict descendant of the default branch, it fast-forwards the default branch to the side branch tip using `recreateBranchAt`, recovering all stranded commits into the push path.\n- Updated `SyncEngine.test.ts` stubs to expose the three new methods and added ancestry-aware test cases covering the fast-forward, no-op, and diverged scenarios.",
+			"decisions": "- **Automatic fast-forward recovery over prompting the user**: When the side branch strictly leads the default, every commit on it is a linear extension with no conflicts possible. Automatically advancing the default branch to that tip recovers the data with zero risk of loss and no user intervention. Prompting the user in this case would add friction for a situation that has a safe, deterministic resolution.\n- **Refuse on divergence rather than auto-merge**: When the two branches have diverged, an automatic merge could produce conflicts or silently combine unrelated histories. Surfacing an error and requiring the user to resolve the divergence manually is the safer default — data integrity takes priority over convenience in the diverged case.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix silent sync failure when working tree is on a non-default branch",
+			"trigger": "If the local vault repository had its working tree checked out on any branch other than the default, the sync engine would commit new changes to that side branch but then push the stale default branch to the remote. Git would report success and the engine would mark the sync as complete, while the new commits never reached the remote.",
+			"response": "- Changed `push()` in `GitClient` to use an explicit `HEAD:refs/heads/<branch>` refspec instead of the shorthand form. The shorthand resolves to the local branch ref, which is stale when HEAD is elsewhere; the explicit form always pushes the current commit chain regardless of which branch name HEAD points at.\n- Added `ensureOnDefaultBranch` in `SyncEngine`, called at the start of each steady-state sync cycle after fetch. If HEAD is on a side branch, any uncommitted work is staged and committed to that branch first (preserving it via reflog), then the working tree is switched back to the default branch before the migration and push steps run.\n- Added `checkoutBranch` and `checkoutTrackingBranch` helpers to `GitClient` to support the branch-switch recovery path, with `checkoutTrackingBranch` handling the case where the local default-branch ref has been deleted and must be recreated from the remote tracking ref.",
+			"decisions": "- **Refspec fix on push AND a branch guard in the engine**: The refspec change alone closes the immediate data-loss window, but leaves the engine in a confused state where commits accumulate on a side branch indefinitely. The branch guard ensures the engine always operates on the intended branch. Both layers are needed: the refspec is a safety net for any future path that bypasses the guard; the guard keeps the repository in a predictable state for conflict resolution and history.\n- **Commit side-branch work before switching, not discard it**: When the engine finds itself on a side branch with uncommitted changes, discarding those changes would silently lose user data. Committing them to the side branch preserves the work in the reflog even if the branch is never explicitly merged, and the switch to the default branch then proceeds cleanly.\n- **`pullRebase` keeps its single-ref form intentionally**: Adding a source-to-destination refspec to the pull command would cause git to attempt a fast-forward of the local default-branch ref during the fetch step, which hard-fails on any divergence before the rebase even runs. The conflict-resolution flow depends on the rebase being allowed to pause mid-way; the single-ref form preserves that behavior.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix branch name used inconsistently across pull, push, repository init, and backend notification",
+			"trigger": "Three different sources were being used to determine which branch to operate on: the local repository's current state for pull and push, a hardcoded string for repository initialization, and the backend-declared default for notifying the server. If the local repository was on a non-default branch or the backend's default differed from the hardcoded value, the system would push to one branch and tell the backend about a different one.",
+			"response": "Updated `GitClient.ts` so that pull, push, and repository initialization all use the backend-declared default branch from the credentials object, making it the single source of truth. The hardcoded string in the initialization path was replaced with the credentials value, and the pull and push paths were updated to match, aligning all four operations on the same authoritative value.",
+			"decisions": "The backend-declared default branch is the only value guaranteed to match what the server expects. The local state is mutable and can be changed by the user or by tooling outside the extension's control, and a hardcoded string is a maintenance liability that silently breaks for any user whose repository uses a different default branch name.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent git rebase from hanging the sync engine when an editor is configured",
+			"trigger": "After resolving a sync conflict, the engine runs a git command to continue the rebase. If the user's shell environment had a text editor configured, git would attempt to open that editor to confirm the commit message — but with no terminal attached to the hidden background process, the editor would block forever, deadlocking the sync engine silently.",
+			"response": "- Added `NO_EDITOR_ENV` (a frozen object setting `GIT_EDITOR=true` and `GIT_SEQUENCE_EDITOR=true`) and `REBASE_TIMEOUT_MS` (30 seconds) as module-level constants in `GitClient`. The `rebaseContinue` and `rebaseAbort` methods now pass `-c core.editor=true` on the git command line, inject the editor-suppressing env block, and enforce the 30-second timeout. `pullRebase` receives the same editor suppressors but no timeout, as pull can legitimately run for minutes on a slow network.\n- Extended the internal `run()` / `runExpectOk()` helpers to accept `extraEnv` and `timeoutMs` options. Timeout failures are detected by the `killed` flag on the error object and rewritten to a human-readable \"timed out after Nms\" message so the engine's error classifier and the user-facing status tooltip both identify the cause clearly.",
+			"decisions": "- **Three-layer suppression (config flag, GIT_EDITOR, and GIT_SEQUENCE_EDITOR)**: Different git versions and configurations consult different editor entry points in different precedence orders. Using only one suppressor leaves gaps: a `core.editor` set in the user's global git config outranks `$GIT_EDITOR`, and `$GIT_SEQUENCE_EDITOR` covers interactive rebase todo editing. All three together close every known path without relying on any single mechanism.\n- **Timeout as last-resort defense, not primary fix**: The editor suppression should prevent any hang in practice. The timeout exists for the case where a future git version introduces a fourth editor entry point the suppressors miss. A 30-second ceiling on a pure local index operation is generous enough to never fire under normal conditions while still bounding the worst-case failure to a recoverable error rather than a permanent deadlock.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix backend notified of wrong commit hash after push retry with rebase",
+			"trigger": "When a push was rejected by the remote due to a non-fast-forward conflict, the engine rebased locally and retried. The commit hash captured before the rebase was then sent to the backend as confirmation, but that hash no longer existed on the remote — the rebase had rewritten history and the successful push landed a different commit.",
+			"response": "In `SyncEngine.ts`, the commit hash is no longer captured at the point of the local commit call. Instead, after the push succeeds, the engine re-reads the current HEAD from the git client and uses that value when notifying the backend. A comment in the code explains why the re-read is necessary.",
+			"decisions": "Re-reading HEAD after the push completes is simpler than threading the post-rebase hash through the retry helper, which would have required changing the return type of the push helper and all its call sites. The approach is equally correct and makes the intent explicit at the call site.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Stop redundant backend notifications on idle sync cycles when nothing was transmitted",
+			"trigger": "Every background sync cycle sent a notification to the backend even when nothing had changed locally, using the same commit identifier each time. This polluted the backend's rate-limiting signals with meaningless traffic.",
+			"response": "- Extended the `PushResult` type in `GitClient.ts` with a `transmitted` boolean field that is `false` when git reports \"Everything up-to-date\" and `true` when commits were actually sent to the remote.\n- Updated `SyncEngine.ts` to gate the backend notify call on `transmitted === true`, so idle poll ticks that produce no new commits no longer contact the backend.\n- Added integration tests in `GitClient.test.ts` covering both the transmitting and non-transmitting push cases, and updated stub return shapes in `ConflictResolver.test.ts` to include the new field.",
+			"decisions": "Detecting an idle push on the client using git's own output avoids any additional round-trip to the backend or changes to the backend API. The client already has all the information needed — git's standard output contains a recognizable phrase when nothing was sent. The only failure mode if git's wording ever changes is one extra notify call, not a missed one, which is the safer direction to fail.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Crashed sync process no longer leaves the lock stuck for five minutes",
+			"trigger": "If VS Code was force-killed or crashed while a sync was in progress, the sync lock file was left on disk and blocked all further sync attempts for up to five minutes, leaving the sync button appearing to spin indefinitely.",
+			"response": "- Added `isPidAlive(pidStr)` to `LockPrimitives.ts`, using the OS-level process existence check to determine whether the process that wrote the lock is still running. Returns false for dead or non-existent processes (ESRCH), and defensively returns true for permission-denied cases to avoid stealing another user's lock.\n- Updated `tryAcquireOnce` to reclaim a lock immediately if the recorded owner PID is no longer alive, without waiting for the five-minute timeout. The existing mtime-based timeout remains as a fallback for slow-but-alive holders.\n- Updated test fixtures in `SyncEngine.test.ts` and `SyncLock.test.ts` that previously used a hardcoded unlikely PID to use `process.pid` or `process.ppid` instead, since the new liveness check would immediately reclaim a dead PID and defeat the contention scenarios those tests were covering.",
+			"decisions": "- **PID liveness check as an additional condition, not a replacement**: The mtime timeout still applies for processes that are alive but hung. The PID check only accelerates reclamation for the specific case of a crashed owner — a slow-but-alive holder still gets its full timeout window, preserving the original safety guarantee. Adding the check as a second condition rather than replacing the timeout keeps both failure modes covered.\n- **Treat permission-denied as \"alive\" defensively**: If the current process lacks permission to signal the lock owner, it cannot confirm the owner is dead. Treating this as \"alive\" avoids the risk of two processes running a sync round simultaneously on multi-user systems, accepting the trade-off that a permission-denied scenario may still require waiting out the timeout rather than reclaiming immediately.",
+			"filesAffected": [
+				"cli/src/core/LockPrimitives.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"diffStats": {
+		"filesChanged": 51,
+		"insertions": 6130,
+		"deletions": 2040
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "aee77943f2f1b22f75265d3e152f6eeaff9b3e6d",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T05:42:15.066Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 14706,
+				"outputTokens": 8192,
+				"apiLatencyMs": 191859,
+				"stopReason": "max_tokens",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 4,
+			"conversationTurns": 2,
+			"diffStats": {
+				"filesChanged": 51,
+				"insertions": 6130,
+				"deletions": 2040
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "fd476e6d0158711948d54a8083986aa23a12aee2",
+					"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-20T04:55:22.000Z",
+					"branch": "device-to-device-sync",
+					"generatedAt": "2026-05-21T03:51:33.806Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 14974,
+						"outputTokens": 8192,
+						"apiLatencyMs": 193123,
+						"stopReason": "max_tokens",
+						"source": "anthropic-config"
+					},
+					"transcriptEntries": 21,
+					"conversationTurns": 11,
+					"diffStats": {
+						"filesChanged": 49,
+						"insertions": 5989,
+						"deletions": 2040
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "c82f6b9dc858e0663071a75b7c74bd4a4b1923ad",
+							"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-20T04:55:22.000Z",
+							"branch": "device-to-device-sync",
+							"generatedAt": "2026-05-21T01:16:15.160Z",
+							"commitType": "amend",
+							"commitSource": "plugin",
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 13904,
+								"outputTokens": 8192,
+								"apiLatencyMs": 191090,
+								"stopReason": "max_tokens",
+								"source": "anthropic-config"
+							},
+							"transcriptEntries": 8,
+							"conversationTurns": 4,
+							"diffStats": {
+								"filesChanged": 44,
+								"insertions": 5646,
+								"deletions": 2021
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "023703d4fc25e9bc030d1a3fe74ad8e882f48a47",
+									"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-20T04:55:22.000Z",
+									"branch": "device-to-device-sync",
+									"generatedAt": "2026-05-20T12:44:05.344Z",
+									"commitType": "amend",
+									"commitSource": "plugin",
+									"llm": {
+										"model": "claude-sonnet-4-6",
+										"inputTokens": 15886,
+										"outputTokens": 8191,
+										"apiLatencyMs": 191663,
+										"stopReason": "max_tokens",
+										"source": "anthropic-config"
+									},
+									"transcriptEntries": 14,
+									"conversationTurns": 7,
+									"diffStats": {
+										"filesChanged": 44,
+										"insertions": 5549,
+										"deletions": 2015
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "0ebea0bcdaa0bc04c7a3af50907dc7c06b524eb1",
+											"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-20T04:55:22.000Z",
+											"branch": "device-to-device-sync",
+											"generatedAt": "2026-05-20T11:07:50.419Z",
+											"commitType": "amend",
+											"commitSource": "plugin",
+											"llm": {
+												"model": "claude-sonnet-4-6",
+												"inputTokens": 16650,
+												"outputTokens": 8192,
+												"apiLatencyMs": 192738,
+												"stopReason": "max_tokens",
+												"source": "anthropic-config"
+											},
+											"transcriptEntries": 16,
+											"conversationTurns": 8,
+											"diffStats": {
+												"filesChanged": 43,
+												"insertions": 4739,
+												"deletions": 1592
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "472460f2d01526adc4022d6832ab71216f9ce765",
+													"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-20T04:55:22.000Z",
+													"branch": "device-to-device-sync",
+													"generatedAt": "2026-05-20T09:59:16.748Z",
+													"commitType": "amend",
+													"commitSource": "plugin",
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 14639,
+														"outputTokens": 8191,
+														"apiLatencyMs": 190548,
+														"stopReason": "max_tokens",
+														"source": "anthropic-config"
+													},
+													"transcriptEntries": 4,
+													"conversationTurns": 2,
+													"diffStats": {
+														"filesChanged": 38,
+														"insertions": 3034,
+														"deletions": 1573
+													},
+													"children": [
+														{
+															"version": 4,
+															"commitHash": "1cc807b3f9e601ad3b1e6618f9dd0746a5f41283",
+															"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-20T04:55:22.000Z",
+															"branch": "device-to-device-sync",
+															"generatedAt": "2026-05-20T09:50:36.859Z",
+															"commitType": "amend",
+															"commitSource": "plugin",
+															"llm": {
+																"model": "claude-sonnet-4-6",
+																"inputTokens": 15000,
+																"outputTokens": 8192,
+																"apiLatencyMs": 192136,
+																"stopReason": "max_tokens",
+																"source": "anthropic-config"
+															},
+															"transcriptEntries": 12,
+															"conversationTurns": 6,
+															"diffStats": {
+																"filesChanged": 38,
+																"insertions": 2981,
+																"deletions": 1556
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "d9288d09c9e8aa77c0a1a7b5d55df2b8993c4f0e",
+																	"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-20T04:55:22.000Z",
+																	"branch": "device-to-device-sync",
+																	"generatedAt": "2026-05-20T09:02:44.177Z",
+																	"commitType": "amend",
+																	"commitSource": "plugin",
+																	"llm": {
+																		"model": "claude-sonnet-4-6",
+																		"inputTokens": 15745,
+																		"outputTokens": 8192,
+																		"apiLatencyMs": 195803,
+																		"stopReason": "max_tokens",
+																		"source": "anthropic-config"
+																	},
+																	"transcriptEntries": 16,
+																	"conversationTurns": 8,
+																	"diffStats": {
+																		"filesChanged": 35,
+																		"insertions": 2839,
+																		"deletions": 1514
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "f15106724f896c8ddf65d58defd6fd298feb10b4",
+																			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-20T12:55:22+08:00",
+																			"branch": "device-to-device-sync",
+																			"generatedAt": "2026-05-20T07:52:55.550Z",
+																			"commitType": "rebase",
+																			"commitSource": "cli",
+																			"diffStats": {
+																				"filesChanged": 32,
+																				"insertions": 2133,
+																				"deletions": 1470
+																			},
+																			"children": [
+																				{
+																					"version": 4,
+																					"commitHash": "2d44a0a5eea67f93922823eb4270d74574b09185",
+																					"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																					"commitAuthor": "foster.han",
+																					"commitDate": "2026-05-20T04:55:22.000Z",
+																					"branch": "device-to-device-sync",
+																					"generatedAt": "2026-05-20T07:48:57.055Z",
+																					"commitType": "amend",
+																					"commitSource": "plugin",
+																					"llm": {
+																						"model": "claude-sonnet-4-6",
+																						"inputTokens": 13449,
+																						"outputTokens": 7811,
+																						"apiLatencyMs": 182090,
+																						"stopReason": "end_turn",
+																						"source": "anthropic-config"
+																					},
+																					"transcriptEntries": 4,
+																					"conversationTurns": 2,
+																					"diffStats": {
+																						"filesChanged": 32,
+																						"insertions": 2133,
+																						"deletions": 1470
+																					},
+																					"children": [
+																						{
+																							"version": 4,
+																							"commitHash": "220758b95d5c296b3f4ed20b2be6cb804f969940",
+																							"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																							"commitAuthor": "foster.han",
+																							"commitDate": "2026-05-20T04:55:22.000Z",
+																							"branch": "device-to-device-sync",
+																							"generatedAt": "2026-05-20T07:16:09.866Z",
+																							"commitType": "amend",
+																							"commitSource": "plugin",
+																							"llm": {
+																								"model": "claude-sonnet-4-6",
+																								"inputTokens": 11400,
+																								"outputTokens": 5721,
+																								"apiLatencyMs": 131887,
+																								"stopReason": "end_turn",
+																								"source": "anthropic-config"
+																							},
+																							"transcriptEntries": 6,
+																							"conversationTurns": 3,
+																							"diffStats": {
+																								"filesChanged": 29,
+																								"insertions": 1930,
+																								"deletions": 1455
+																							},
+																							"children": [
+																								{
+																									"version": 4,
+																									"commitHash": "accc60dd4ef95b8868ca9315a5f2ed0a03de67c0",
+																									"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																									"commitAuthor": "foster.han",
+																									"commitDate": "2026-05-20T04:55:22.000Z",
+																									"branch": "device-to-device-sync",
+																									"generatedAt": "2026-05-20T06:03:08.548Z",
+																									"commitType": "amend",
+																									"commitSource": "plugin",
+																									"llm": {
+																										"model": "claude-sonnet-4-6",
+																										"inputTokens": 9056,
+																										"outputTokens": 3609,
+																										"apiLatencyMs": 85980,
+																										"stopReason": "end_turn",
+																										"source": "anthropic-config"
+																									},
+																									"transcriptEntries": 6,
+																									"conversationTurns": 3,
+																									"diffStats": {
+																										"filesChanged": 27,
+																										"insertions": 1381,
+																										"deletions": 1403
+																									},
+																									"children": [
+																										{
+																											"version": 4,
+																											"commitHash": "3a2cca6004a80386c2c37fa8709d82f39e85c138",
+																											"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																											"commitAuthor": "foster.han",
+																											"commitDate": "2026-05-20T04:55:22.000Z",
+																											"branch": "device-to-device-sync",
+																											"generatedAt": "2026-05-20T04:56:24.081Z",
+																											"commitType": "commit",
+																											"commitSource": "plugin",
+																											"transcriptEntries": 14,
+																											"conversationTurns": 7,
+																											"llm": {
+																												"model": "claude-sonnet-4-6",
+																												"inputTokens": 24737,
+																												"outputTokens": 1294,
+																												"apiLatencyMs": 31444,
+																												"stopReason": null,
+																												"source": "jolli-proxy"
+																											},
+																											"stats": {
+																												"filesChanged": 21,
+																												"insertions": 1074,
+																												"deletions": 1346
+																											},
+																											"diffStats": {
+																												"filesChanged": 21,
+																												"insertions": 1074,
+																												"deletions": 1346
+																											}
+																										}
+																									]
+																								}
+																							]
+																						}
+																					]
+																				}
+																			]
+																		}
+																	]
+																}
+															]
+														}
+													]
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"aee77943f2f1b22f75265d3e152f6eeaff9b3e6d",
+		"fd476e6d0158711948d54a8083986aa23a12aee2",
+		"c82f6b9dc858e0663071a75b7c74bd4a4b1923ad",
+		"023703d4fc25e9bc030d1a3fe74ad8e882f48a47",
+		"0ebea0bcdaa0bc04c7a3af50907dc7c06b524eb1",
+		"472460f2d01526adc4022d6832ab71216f9ce765",
+		"1cc807b3f9e601ad3b1e6618f9dd0746a5f41283",
+		"d9288d09c9e8aa77c0a1a7b5d55df2b8993c4f0e",
+		"2d44a0a5eea67f93922823eb4270d74574b09185",
+		"220758b95d5c296b3f4ed20b2be6cb804f969940",
+		"accc60dd4ef95b8868ca9315a5f2ed0a03de67c0",
+		"3a2cca6004a80386c2c37fa8709d82f39e85c138"
+	]
+}

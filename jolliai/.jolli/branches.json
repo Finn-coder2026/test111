@@ -1,0 +1,40 @@
+{
+	"version": 1,
+	"mappings": [
+		{
+			"folder": "add-device-lable-support",
+			"branch": "add-device-lable-support",
+			"createdAt": "2026-06-02T05:29:46.943Z"
+		},
+		{
+			"folder": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"createdAt": "2026-06-02T05:29:46.846Z"
+		},
+		{
+			"folder": "device-to-device-sync",
+			"branch": "device-to-device-sync",
+			"createdAt": "2026-06-02T05:29:46.698Z"
+		},
+		{
+			"folder": "fix-first-bind-completemigration-409",
+			"branch": "fix-first-bind-completemigration-409",
+			"createdAt": "2026-06-02T05:27:29.827Z"
+		},
+		{
+			"folder": "release-personal-space-write-lock-on-sync",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"createdAt": "2026-06-02T05:29:46.722Z"
+		},
+		{
+			"folder": "show-sync-status-in-the-same-UI",
+			"branch": "show-sync-status-in-the-same-UI",
+			"createdAt": "2026-06-02T05:29:46.694Z"
+		},
+		{
+			"folder": "fix_some_bug",
+			"branch": "fix_some_bug",
+			"createdAt": "2026-06-11T06:17:00.972Z"
+		}
+	]
+}

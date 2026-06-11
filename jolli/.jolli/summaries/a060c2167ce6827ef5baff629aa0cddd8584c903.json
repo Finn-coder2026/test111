@@ -1,0 +1,59 @@
+{
+	"version": 3,
+	"commitHash": "a060c2167ce6827ef5baff629aa0cddd8584c903",
+	"commitMessage": "Fix CLI re-login by routing http://localhost legacy without state or generate_api_key",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-11T02:27:55.000Z",
+	"branch": "fix-cli-oauth-state",
+	"generatedAt": "2026-05-11T02:28:23.998Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 12,
+	"conversationTurns": 6,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 14397,
+		"outputTokens": 1170,
+		"apiLatencyMs": 27462,
+		"stopReason": "end_turn"
+	},
+	"stats": {
+		"filesChanged": 6,
+		"insertions": 160,
+		"deletions": 59
+	},
+	"topics": [
+		{
+			"title": "Fix re-login failure for CLI users who already have a saved API key",
+			"trigger": "Users of the shipped CLI who had already logged in once (and had a saved API key) could no longer re-authenticate after their token expired. The CLI only attached its identity tag and key-generation flag during first login, so re-login requests arrived at the server looking like anonymous traffic and were routed to a newer auth flow the old CLI couldn't handle.",
+			"response": "- `frontend/src/ui/auth/CliAuthorizePage.tsx`: extended `shouldUseLegacyTokenPath` to accept a callback URL argument; added a rule that any plain-HTTP localhost callback without a CSRF state is unconditionally routed to the legacy token path. Also synthesises `client: \"cli\"` for localhost legacy requests where the original request had no client identifier.\n- `backend/src/router/AuthRouter.ts`: relaxed `isCliLegacyEscape` to require only `client=cli`, dropping the previous additional requirement for a key-generation flag. Updated inline comments to document the JOLLI-1450 rationale.\n- `common/src/core/AuthClient.ts`: decoupled the `client` parameter from the key-generation flag so client identity is always forwarded independently.\n- `tools/jollimemory/src/auth/Login.ts`: CLI now always appends `client=cli` to the login URL; the key-generation flag remains gated on first login only.",
+			"decisions": "- **Localhost as legacy signal**: Any plain-HTTP localhost callback without a CSRF state is treated as an old CLI build, because the shared allowlist already restricts plain-HTTP callbacks to localhost paths reserved for the old CLI. This avoids needing to know the CLI version and is safe because future CLI versions that support the newer flow are required to send a CSRF state.\n- **Synthesise client identity on the frontend, not the backend**: Rather than making the backend guess the client type from URL shape alone, the frontend tags localhost legacy requests with the CLI identifier before forwarding. This keeps the backend's defence-in-depth check meaningful while fixing the gap for users who omit the tag.\n- **Drop key-generation flag requirement on the backend**: The original backend guard required both the CLI identity tag and the key-generation flag together. Removing the flag requirement was safe because the flag was only an implicit side-effect of a frontend coupling that was simultaneously removed — keeping both requirements would re-trap the same users the fix was meant to help.\n- **Always send client identity from the CLI**: Making the CLI unconditionally attach its identity tag costs nothing and ensures future re-login flows are correctly identified, reducing reliance on the frontend synthesising the tag as a fallback.",
+			"todo": "Trim the localhost legacy escape hatch in the backend once the CLI ships a code-exchange callback handler and its userbase has migrated.",
+			"filesAffected": [
+				"frontend/src/ui/auth/CliAuthorizePage.tsx",
+				"backend/src/router/AuthRouter.ts",
+				"common/src/core/AuthClient.ts",
+				"tools/jollimemory/src/auth/Login.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Verify malformed CSRF state still excluded from callback URL after routing change",
+			"trigger": "The existing test for malformed state injection assumed the request would be routed to the newer code-exchange path. After the routing fix, a localhost request with a malformed state (and no valid state) now falls to the legacy path instead — the test needed updating to confirm the malformed value still never appears in the callback URL regardless of which path is taken.",
+			"response": "- `frontend/src/ui/auth/CliAuthorizePage.test.tsx`: updated the malformed-state test to expect a legacy token callback (`?token=`) instead of a code-exchange callback (`?code=`). Added a comment clarifying that the invariant being tested — malformed state must not surface in the callback URL or browser history — holds on both protocol branches.\n- Several other localhost code-exchange tests were updated to opt in explicitly with a valid CSRF state, since without it they would now fall to the legacy branch and fail to exercise the code-exchange logic they were written for.",
+			"decisions": "- **Preserve the security invariant, not the protocol branch**: The test's purpose was always to prove that a malicious state value cannot leak into the callback URL. After the routing change the branch taken is different, but the invariant is identical — so the assertion was updated to match the new branch while keeping the same security check.\n- **Explicit state opt-in for code-exchange tests**: Rather than special-casing the routing logic in tests, any test that needs to exercise the code-exchange path now supplies a valid CSRF state, mirroring exactly what a real capable client would send. This keeps tests honest about the protocol contract.",
+			"filesAffected": [
+				"frontend/src/ui/auth/CliAuthorizePage.test.tsx"
+			],
+			"category": "test",
+			"importance": "minor"
+		}
+	],
+	"ticketId": "JOLLI-1450",
+	"diffStats": {
+		"filesChanged": 6,
+		"insertions": 160,
+		"deletions": 59
+	}
+}

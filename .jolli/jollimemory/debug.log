@@ -1,0 +1,33 @@
+[2026-06-11T10:32:53.451Z] INFO  [SkillInstaller] Wrote SKILL.md (version 0.99.2) to /Users/zf/Downloads/test111/.claude/skills/jolli-recall/SKILL.md
+[2026-06-11T10:32:53.451Z] INFO  [SkillInstaller] Wrote SKILL.md (version 0.99.2) to /Users/zf/Downloads/test111/.claude/skills/jolli-search/SKILL.md
+[2026-06-11T10:32:53.452Z] INFO  [SkillInstaller] Wrote SKILL.md (version 0.99.2) to /Users/zf/Downloads/test111/.agents/skills/jolli-recall/SKILL.md
+[2026-06-11T10:32:53.454Z] INFO  [SkillInstaller] Wrote SKILL.md (version 0.99.2) to /Users/zf/Downloads/test111/.agents/skills/jolli-search/SKILL.md
+[2026-06-11T10:32:53.474Z] INFO  [GitExclude] Updated /Users/zf/Downloads/test111/.git/info/exclude with 4 Jolli skill exclude paths
+[2026-06-11T10:32:53.475Z] INFO  [GitHookInstaller] Git post-commit hook installed
+[2026-06-11T10:32:53.476Z] INFO  [GitHookInstaller] Git post-rewrite hook installed
+[2026-06-11T10:32:53.481Z] INFO  [GitHookInstaller] Git prepare-commit-msg hook installed
+[2026-06-11T10:32:53.482Z] INFO  [GeminiHookInstaller] Gemini AfterAgent hook installed
+[2026-06-11T10:32:53.483Z] INFO  [Installer] Installation complete
+[2026-06-11T10:32:53.483Z] INFO  [cmd] enable succeeded — refreshing all panels
+[2026-06-11T10:32:53.483Z] INFO  [Installer] Checking Jolli Memory status
+[2026-06-11T10:32:53.532Z] INFO  [Installer] Checking Jolli Memory status
+[2026-06-11T10:32:53.554Z] INFO  [plans] detectPlans found 0 plans (0 in registry)
+[2026-06-11T10:32:53.573Z] INFO  [notes] detectNotes found 0 notes (0 in registry)
+[2026-06-11T10:32:53.590Z] INFO  [linearIssues] detectLinearIssues found 0 (0 in registry)
+[2026-06-11T10:32:53.663Z] INFO  [Installer] Status: enabled=true, claude=true, git=true, geminiHook=true, worktreeHooks=true, sessions=0, summaries=0, codex=true/true, gemini=true/true, enabledWorktrees=1, opencode=true/true, cursor=true/true, copilot=false/true, copilotChat=true
+[2026-06-11T10:32:53.667Z] INFO  [Installer] Checking Jolli Memory status
+[2026-06-11T10:32:53.668Z] INFO  [SidebarWebviewProvider] pushMemories: 18 item(s)
+[2026-06-11T10:32:53.739Z] INFO  [plans] detectPlans found 0 plans (0 in registry)
+[2026-06-11T10:32:53.765Z] INFO  [linearIssues] detectLinearIssues found 0 (0 in registry)
+[2026-06-11T10:32:53.782Z] INFO  [notes] detectNotes found 0 notes (0 in registry)
+[2026-06-11T10:32:53.887Z] INFO  [Installer] Status: enabled=true, claude=true, git=true, geminiHook=true, worktreeHooks=true, sessions=0, summaries=0, codex=true/true, gemini=true/true, enabledWorktrees=1, opencode=true/true, cursor=true/true, copilot=false/true, copilotChat=true
+[2026-06-11T10:32:53.926Z] INFO  [Installer] Status: enabled=true, claude=true, git=true, geminiHook=true, worktreeHooks=true, sessions=0, summaries=0, codex=true/true, gemini=true/true, enabledWorktrees=1, opencode=true/true, cursor=true/true, copilot=false/true, copilotChat=true
+[2026-06-11T10:32:53.949Z] INFO  [bridge] Merged mode activated {"branch":"main","creationPoint":"4cf0ea6e","author":"finn.zhong"}
+[2026-06-11T10:32:53.969Z] INFO  [SidebarWebviewProvider] pushCommits: 0 item(s), mode=empty
+[2026-06-11T10:33:00.685Z] INFO  [SidebarWebviewProvider] pushMemories: 18 item(s)
+[2026-06-11T10:33:00.687Z] INFO  [SidebarWebviewProvider] pushCommits: 0 item(s), mode=empty
+[2026-06-11T10:35:22.472Z] INFO  [SidebarWebviewProvider] pushMemories: 18 item(s)
+[2026-06-11T10:35:22.477Z] INFO  [SidebarWebviewProvider] pushCommits: 0 item(s), mode=empty
+[2026-06-11T10:35:23.349Z] INFO  [cmd] openSettings invoked
+[2026-06-11T10:38:18.571Z] INFO  [SidebarWebviewProvider] pushMemories: 18 item(s)
+[2026-06-11T10:38:18.573Z] INFO  [SidebarWebviewProvider] pushCommits: 0 item(s), mode=empty

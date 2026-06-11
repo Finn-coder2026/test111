@@ -1,0 +1,83 @@
+{
+	"version": 3,
+	"commitHash": "f24f7abb2dd46f39eae0b24091c8911cb3946b47",
+	"commitMessage": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-09T05:25:00.000Z",
+	"branch": "JOLLI-1336-memory-space-as-source",
+	"generatedAt": "2026-05-09T08:40:52.078Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"transcriptEntries": 76,
+	"conversationTurns": 38,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 32848,
+		"outputTokens": 1810,
+		"apiLatencyMs": 44393,
+		"stopReason": "end_turn"
+	},
+	"stats": {
+		"filesChanged": 3,
+		"insertions": 300,
+		"deletions": 0
+	},
+	"topics": [
+		{
+			"title": "Fix security gap allowing agents to read unauthorized Jolli Memory spaces",
+			"trigger": "A code review identified that the new Jolli Memory source type had no access checks scoped to the requesting user: any user with access to one space could potentially bind a source pointing at a different Jolli Memory space and have the agent read its contents.",
+			"response": "- Added `findOrCreateJolliMemorySource: vi.fn()` to the shared `SourceDao` mock (`SourceDao.mock.ts`) and the tool test utilities (`AgentHubToolTestUtils.ts`) to fix the broken TypeScript build\n- Created `SearchJolliMemorySourceTool.test.ts` with 11 test cases covering every authorization predicate independently: no active space, source not bound to active space, wrong source type, null JM space ID, source disabled, binding disabled, empty results, successful search, query trimming, and result-count capping\n- Tests assert that `docDao.searchInSpace` is always called against the *bound* JM space ID (not the active space or any attacker-supplied ID), enforcing the core containment invariant",
+			"decisions": "- **Test each auth predicate independently**: Each guard (active-space presence, binding membership, type check, enabled flags) gets its own test case so a regression in any single predicate surfaces as a named failure rather than a combined assertion, making future breakage easier to diagnose.\n- **No active space short-circuits before any DAO call**: The test explicitly asserts that neither DAO is called when there is no active space context, preventing org-wide JM content leakage from stray invocations outside a space context.\n- **Scope search to bound JM space ID, not active space**: The critical invariant — that the search runs against the space the source row points to, not the space the agent is operating in — is verified as an explicit assertion rather than left implicit in the implementation.",
+			"filesAffected": [
+				"backend/src/adapters/tools/SearchJolliMemorySourceTool.test.ts",
+				"backend/src/dao/SourceDao.mock.ts",
+				"backend/src/adapters/tools/AgentHubToolTestUtils.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Diagnose why Jolli Memory documents land outside their branch folder after migration",
+			"trigger": "After running a migration intended to organize Jolli Memory documents into branch folders, some documents were still found directly under the default repo folder instead of inside the correct branch subfolder, even though their metadata clearly recorded a branch name.",
+			"response": "Root cause identified through conversation: the migration's SQL query filtered only for documents with a null parent (flat/unorganized documents), but an earlier version of the push code placed documents directly under the default repo folder with a non-null parent ID. These documents were invisible to the migration's sweep query and were never moved into branch folders.",
+			"decisions": "- **Scope fix to migration only, not push router**: The push router's behavior of skipping the branch folder when no branch is supplied was initially suspected as a bug, but the user clarified that old plugin versions always sent a branch in the payload — the real issue was the migration's blind spot for documents already parented to the default repo folder, not a server-side routing defect.\n- **Extend the SELECT predicate rather than rewrite the sweep**: Widening the existing query to also match documents whose parent is the default repo folder reuses all downstream grouping, branch-folder creation, and reparenting logic without duplication.\n- **Fix path concatenation to use basename only**: Documents already under the default repo folder have a path that includes the folder prefix, so naively appending the full path would double the prefix; extracting only the filename component handles both the flat and pre-parented cases correctly.",
+			"todo": "Apply the confirmed fix to the migration file: extend the sweep SELECT to include documents whose parent is the default repo folder (not just null-parent documents), and update path concatenation to extract only the basename before building the new branch-folder path.",
+			"filesAffected": [
+				"backend/src/dao/migrations/2026-04-29-0000-jm-default-repo-folder.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Resolve HTTPS certificate expiry and local DNS routing for development environment",
+			"trigger": "The local development site was showing \"not secure\" in the browser, and after replacing the certificate, requests were still not reaching the local nginx server — instead hitting an Apple CDN endpoint.",
+			"response": "- Diagnosed expired Let's Encrypt certificate (expired April 2026) as the initial cause\n- Identified that Windows hosts file wildcard entries (`*.jolli-local.me`) are silently ignored — only explicit per-subdomain entries are honored\n- Discovered Mihomo/Clash proxy with fake-IP mode was intercepting DNS queries before they reached Acrylic DNS Proxy, routing the subdomain to a public IP\n- Resolved by generating a new mkcert certificate directly into the WSL filesystem path and adding the specific subdomain to the Windows hosts file",
+			"decisions": "- **mkcert over Let's Encrypt renewal for local dev**: Renewing Let's Encrypt requires a DNS challenge and 90-day rotation; mkcert generates a locally-trusted certificate in seconds with a multi-year validity, making it the better fit for a single developer's machine.\n- **Do not commit mkcert certificate to the repository**: The mkcert CA is machine-specific, so committing its output would break other team members who rely on the shared Let's Encrypt certificate; the files are left as untracked local modifications.\n- **Generate directly into WSL path from Windows**: Writing the certificate file directly to the WSL filesystem via the `\\\\wsl.localhost\\` UNC path avoids a separate copy step and keeps the file in the location nginx expects.",
+			"filesAffected": [
+				"gateway/certs/domain.cert.pem"
+			],
+			"category": "devops",
+			"importance": "minor"
+		},
+		{
+			"title": "Configure nginx to serve project gateway config via systemd override",
+			"trigger": "The system nginx was starting with its default configuration instead of the project's gateway config, causing port conflicts and incorrect routing for local development.",
+			"response": "- Identified that the system nginx service uses `ExecStart=/bin/true` as a meta-service and the real per-cluster service was not pointing to the project config\n- Created a systemd drop-in override (`/etc/systemd/system/nginx.service.d/override.conf`) that replaces `ExecStart` and `PIDFile` to launch nginx with the project's prefix path and config file\n- Set filesystem permissions so the `www-data` worker user can read certificates and snippets from the home directory\n- Created the `gateway/logs/` directory required by the project nginx config",
+			"decisions": "- **Systemd override over copying config to `/etc/nginx/`**: Copying the config would require converting all relative paths to absolute paths and keeping two copies in sync as the project evolves; the override approach lets nginx load the project config directly without modifying any project files.\n- **Override `ExecStart` rather than modifying the unit file**: Drop-in overrides survive package upgrades and are the recommended systemd pattern; editing the unit file directly would be overwritten on the next nginx package update.\n- **Grant read access to `www-data` rather than changing the nginx user**: Changing the worker user to the developer's account would be a broader privilege change; granting minimal read permissions to the existing `www-data` user is the safer, more targeted approach.",
+			"filesAffected": [
+				"gateway/gateway.sh",
+				"gateway/nginx.conf"
+			],
+			"category": "devops",
+			"importance": "minor"
+		}
+	],
+	"ticketId": "JOLLI-1336",
+	"diffStats": {
+		"filesChanged": 26,
+		"insertions": 1664,
+		"deletions": 68
+	},
+	"jolliDocUrl": "https://jolli-local.me/5069o78s/articles?doc=5",
+	"jolliDocId": 5
+}

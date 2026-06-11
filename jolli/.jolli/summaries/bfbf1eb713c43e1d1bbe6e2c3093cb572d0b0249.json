@@ -1,0 +1,146 @@
+{
+	"version": 4,
+	"commitHash": "bfbf1eb713c43e1d1bbe6e2c3093cb572d0b0249",
+	"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-19T16:41:10+08:00",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-20T07:55:01.745Z",
+	"commitType": "rebase",
+	"commitSource": "cli",
+	"ticketId": "JOLLI-1316",
+	"plans": [
+		{
+			"slug": "vscode-plugin-transient-shamir-2aa8f1b8",
+			"title": "Personal Memory Bank — Cross-Device Sync for the VS Code Plugin",
+			"editCount": 278,
+			"addedAt": "2026-05-14T03:53:49.578Z",
+			"updatedAt": "2026-05-19T08:42:03.086Z"
+		},
+		{
+			"slug": "summary-when-the-same-starry-milner-2aa8f1b8",
+			"title": "JOLLI-1519: Per-device auto-generated API keys for VSCode plugin",
+			"editCount": 46,
+			"addedAt": "2026-05-13T09:44:31.634Z",
+			"updatedAt": "2026-05-19T08:42:03.095Z"
+		},
+		{
+			"slug": "vscode-plugin-git-backend-comparison-2aa8f1b8",
+			"title": "Git Backend 选型对比：候选评估",
+			"editCount": 5,
+			"addedAt": "2026-05-15T03:30:09.016Z",
+			"updatedAt": "2026-05-19T08:42:03.101Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-2aa8f1b8",
+			"title": "Personal Memory Bank Sync 完整流程",
+			"editCount": 88,
+			"addedAt": "2026-05-15T03:56:14.855Z",
+			"updatedAt": "2026-05-19T08:42:03.104Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-2aa8f1b8",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 36,
+			"addedAt": "2026-05-15T05:35:17.656Z",
+			"updatedAt": "2026-05-19T08:42:03.106Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-final-plan-2aa8f1b8",
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)",
+			"editCount": 26,
+			"addedAt": "2026-05-16T09:13:25.511Z",
+			"updatedAt": "2026-05-19T08:42:03.110Z"
+		},
+		{
+			"slug": "jolli-1316-aggregate-merge-design-2aa8f1b8",
+			"title": "JOLLI-1316 — Device-to-Device Sync: `.jolli/` Aggregate File Design",
+			"editCount": 9,
+			"addedAt": "2026-05-18T01:50:53.057Z",
+			"updatedAt": "2026-05-19T08:42:03.114Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "New sync API endpoints for Personal Memory Bank vault provisioning and migration",
+			"trigger": "The plugin needed a set of backend endpoints to provision a private GitHub repository per user, exchange credentials, push memory content, and complete a one-time migration from the old database-backed personal space to the new git-backed vault.",
+			"response": "- `MemoryBankSyncRouter` was created with four endpoints: `POST /credentials` (provisions the vault repo via the Vault GitHub App and mints an installation token), `POST /notify-push` (triggers mirror pull and validates the four aggregated memory JSON files), `GET /legacy-content` (returns all non-deleted docs from the database-backed personal space so the plugin can seed the vault), and `POST /complete-migration` (flips `spaces.backing_type` from `db` to `git` atomically). The router is mounted at `/api/mb-sync` in `AppFactory` behind the existing API key middleware.\n- `JolliVaultProvisioningService` implements the idempotent repo-creation logic: it calls `GET /repos/{org}/{repo}` first and only issues `POST /orgs/{org}/repos` on a 404, with a 422 race-condition guard that re-checks existence before throwing. `SpaceDao` gained a new `setBackingType` method used by the migration flip endpoint.\n- A new `MEMORY_BANK_SYNC` API key scope was added and included in the default scope set, and four new environment variables (`JM_VAULT_SYNC_ENABLED`, `JM_VAULT_GITHUB_APP_INFO`, `JM_VAULT_INSTALLATION_ID`, `JM_VAULT_ORG`, `JM_VAULT_MIRROR_DIR`) were added to the config schema with a master feature-flag switch that returns 503 on all endpoints when disabled.",
+			"decisions": "- **Idempotent provisioning over stateful tracking**: Every call to the credentials endpoint re-checks GitHub for repo existence rather than storing a \"provisioned\" flag in the database. This means the endpoint self-heals if a repo is manually deleted, at the cost of one extra GitHub API call per credential mint. The alternative — a dedicated migration-state table — was explicitly rejected as unnecessary complexity since the space's `backing_type` column already encodes the authoritative state.\n- **Plugin-driven migration flow**: The backend exposes raw primitives (export legacy content, flip backing type) and lets the plugin orchestrate the migration sequence rather than having the backend run a background job. This keeps the migration observable and resumable from the client side, avoids background-job complexity on the server, and means a failed mid-migration state is recoverable simply by re-running the plugin sync.\n- **Scope limited strictly to personal spaces**: All new code includes explicit guards that reject non-personal spaces. This was a deliberate scope decision to avoid accidentally affecting the existing git-backed article space feature introduced in an earlier ticket, which shares some of the same infrastructure.",
+			"todo": "Web UI editing of git-backed personal spaces (creating, updating, deleting notes from the browser) requires a new write path from the web UI through the backend into the vault repository. This was deferred as a separate ticket (referenced in the plan as O5) and is estimated at one to two weeks of work.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts",
+				"backend/src/services/JolliVaultProvisioningService.ts",
+				"backend/src/dao/SpaceDao.ts",
+				"backend/src/config/Config.ts",
+				"backend/src/middleware/ApiKeyScopes.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Redis-cached local git mirror chosen as web UI read path for vault spaces",
+			"trigger": "After the sync endpoints were working, the team questioned whether the existing cached index table (used by other git-backed spaces) was the right read path for vault content in the web UI, or whether reading directly from the local git mirror would be simpler and more correct.",
+			"response": "- `VaultMirrorContentSource` was introduced as a new content provider for personal git-backed spaces. It reads the file tree directly from the local bare mirror using `git ls-tree` and `git cat-file --batch`, caches the result in Redis under a commit-SHA-versioned key (so stale cache is impossible — a new commit naturally produces a new key), and falls back to re-reading the mirror on a cache miss. The `SpaceContentProviderFactory` routes personal-plus-git spaces to this provider while leaving all other git-backed spaces on the existing path.\n- The temporary bridge that had been writing vault file metadata into the shared index table was removed from the ingest service, along with its associated database cleanup migration (which was also removed as unnecessary since no vault rows had ever been written in production).",
+			"decisions": "- **Git mirror plus Redis over the shared index table**: The shared index table is a cache of git repo contents maintained by a background reindex job. For vault spaces it introduced a stale-data window (if the notify-push call failed, the table would lag behind the mirror) and required a rebuild of potentially hundreds of rows on every push. Redis with a commit-SHA key eliminates the stale window entirely — the key changes with every commit — and the write path on push becomes a single cache invalidation rather than a bulk delete-and-reinsert.\n- **Commit-SHA-versioned cache keys over explicit invalidation**: Rather than storing a single key per space and deleting it on push, the cache key embeds the commit SHA. This means old entries expire naturally via TTL without any invalidation logic, and there is no window between a push and a cache delete where a reader could see stale data. The trade-off is slightly higher Redis memory usage from multiple keys per space, which is negligible at personal-space scale.\n- **Separate read path for vault spaces, not a unified refactor**: The existing index-table read path for article spaces was left untouched. Unifying both onto the mirror-plus-Redis approach would have been cleaner long-term but would have required touching a live production feature. The vault-specific provider is isolated behind a routing condition, so the two paths coexist without interference and the unification can be done as a separate effort.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultMirrorContentSource.ts",
+				"backend/src/services/space-content/SpaceContentProviderFactory.ts",
+				"backend/src/services/JolliVaultIngestService.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "GitHub App configuration and installation debugging for vault repo creation",
+			"trigger": "After the backend endpoints were deployed, the plugin repeatedly failed to sync with a sequence of 503, 500, and 502 errors. The root cause turned out to be a chain of GitHub App configuration mistakes that prevented the backend from minting tokens or creating repositories.",
+			"response": "- Diagnosed three layered problems in sequence: the installation ID in the environment config was off by one digit from the actual installation, the GitHub App had been installed on the developer's personal account rather than the target organization, and the App's repository permissions were set to read-only rather than read-write. Each was identified by directly calling the GitHub API with the configured credentials and inspecting the responses.\n- After correcting the installation ID and changing the App's visibility setting to allow installation on any account (enabling installation on the organization), the vault repo was successfully created and the plugin completed its first end-to-end sync.\n- A separate environment configuration issue was found later: the default local mirror directory required root permissions to create, so the mirror path needed to be set explicitly to a user-writable location via the `JM_VAULT_MIRROR_DIR` config variable.",
+			"decisions": "- **Direct API verification over log-reading**: When diagnosing the token mint failures, the approach was to directly call the GitHub API with the exact credentials from the environment rather than relying on backend log output. This immediately surfaced the installation ID mismatch and permission gaps that would have been ambiguous from error codes alone.",
+			"filesAffected": [
+				"backend/src/config/Config.ts",
+				"backend/src/model/GitHubApp.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "This commit wired up the complete backend infrastructure for Personal Memory Bank cross-device sync. The developer built four new API endpoints: one to provision a per-user private GitHub repository and mint a scoped installation token, one to accept push notifications from the plugin and validate the aggregated memory files, one to export legacy database-backed content so the plugin can migrate it into the vault repository, and one to flip the personal space's storage mode from database to git once migration is complete. Significant debugging work resolved a chain of configuration issues — wrong installation ID, the GitHub App installed on the wrong account, missing filesystem permissions for the local mirror directory — before the first successful end-to-end sync. The team also decided that vault spaces would use a Redis-cached local git mirror for web UI reads rather than the existing cached index table used by other git-backed spaces, keeping the vault's read path simpler and always consistent with the single source of truth.",
+	"diffStats": {
+		"filesChanged": 26,
+		"insertions": 3753,
+		"deletions": 3
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+			"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-19T08:41:10.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-19T08:43:49.124Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 214,
+			"conversationTurns": 107,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 39933,
+				"outputTokens": 2147,
+				"apiLatencyMs": 52766,
+				"stopReason": null,
+				"source": "jolli-proxy"
+			},
+			"stats": {
+				"filesChanged": 26,
+				"insertions": 3753,
+				"deletions": 3
+			},
+			"ticketId": "JOLLI-1316",
+			"diffStats": {
+				"filesChanged": 26,
+				"insertions": 3753,
+				"deletions": 3
+			}
+		}
+	]
+}

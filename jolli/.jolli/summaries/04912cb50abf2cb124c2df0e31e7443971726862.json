@@ -1,0 +1,59 @@
+{
+	"version": 4,
+	"commitHash": "04912cb50abf2cb124c2df0e31e7443971726862",
+	"commitMessage": "Part of JOLLI-1519: Add device_label support for per-device API key scoping",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-13T11:15:50.000Z",
+	"branch": "JOLLI-1519-vscode-plugin",
+	"generatedAt": "2026-05-13T11:16:40.080Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 22,
+	"conversationTurns": 11,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 19662,
+		"outputTokens": 1061,
+		"apiLatencyMs": 27583,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"stats": {
+		"filesChanged": 7,
+		"insertions": 245,
+		"deletions": 3
+	},
+	"topics": [
+		{
+			"title": "Per-device API key scoping to stop multi-device login collisions",
+			"trigger": "When the same user signed into the plugin on a second device, the backend deleted and regenerated the shared API key, silently breaking authentication on the first device. Users running the plugin on more than one machine experienced a flapping cycle where whichever device logged in most recently was the only one that worked.",
+			"response": "- The backend authentication handler in `backend/src/router/AuthRouter.ts` was extended with two new helper functions: one that sanitizes an incoming device label string (stripping control characters, restricting to a safe character class, and capping length at 32 characters) and one that builds the API key name — returning the historical literal when no device label is present, or a device-scoped variant when one is supplied. The existing find-then-delete-then-create rotation logic was left completely unchanged; only the name fed into it changes, so different devices now rotate their own rows independently.\n- The shared authentication client in `common/src/core/AuthClient.ts` gained a new optional field on the options interface and passes it as a query parameter when building the login URL, giving any consumer (VSCode plugin, CLI) a typed way to supply the hostname.\n- The frontend consent page (`frontend/src/ui/auth/CliAuthorizePage.tsx`) and its session-storage stash layer (`frontend/src/util/CliCallbackStash.ts`) were updated to capture, validate, and forward the device label through the full OAuth-style handshake so it reaches the backend token endpoint.",
+			"decisions": "- **Hostname over UUID as the device discriminator**: Using the machine hostname requires no persistent state — it is a single stateless call with no file I/O, compared to generating a UUID that must be written to and read from a config file on every install. The trade-off accepted is that renaming a machine or having two machines with identical hostnames under the same account can still cause a collision, but these cases are rare and self-healing (the user re-logs in once). The simplicity gain was judged worth the edge-case cost.\n- **Old clients keep the bug, new clients get the fix**: Rather than changing the no-device-label code path to avoid deleting existing rows (which would have prevented row growth but left the multi-device collision unfixed for legacy clients anyway), the decision was to preserve the original behavior exactly for clients that omit the device label. This avoids any risk of breaking existing integrations and makes the server change purely additive. The stricter one-key-per-device guarantee only activates once a client actually sends the label.\n- **VSCode plugin changes deferred to its own repository**: The VSCode plugin source lives in a separate repository, so this commit only delivers the server-side contract and the shared client library update. The plugin follow-up — a single line adding the hostname to the login URL — will complete the end-to-end fix. This boundary was respected to avoid modifying code outside this repository's scope.",
+			"todo": "Follow-up PR in the VSCode plugin repository: add the hostname as the device label on the login URL. Until that ships, VSCode users on multiple machines continue to experience the original collision behavior. The same follow-up applies to the CLI tool if per-device scoping is desired there.",
+			"filesAffected": [
+				"backend/src/router/AuthRouter.ts",
+				"common/src/core/AuthClient.ts",
+				"frontend/src/ui/auth/CliAuthorizePage.tsx",
+				"frontend/src/util/CliCallbackStash.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1519",
+	"recap": "This commit introduced server-side support for per-device API key scoping in the CLI and plugin authentication flow. Previously, when the same user signed into a plugin on a second device, the backend would delete and recreate the shared API key, silently invalidating the first device's credentials. The fix adds an optional device label parameter — typically the machine's hostname — that the client can send during login. When present, the server incorporates the label into the API key's name, making it device-specific so that different machines no longer compete over the same database row. Crucially, clients that do not send a device label (all existing versions) retain the original behavior exactly, preserving backward compatibility. The frontend consent page and the shared authentication client library were updated to carry the new parameter through the full login handshake. A follow-up change in the VSCode plugin's own repository will complete the fix by actually sending the hostname, at which point VSCode users will get strict one-key-per-device semantics.",
+	"diffStats": {
+		"filesChanged": 7,
+		"insertions": 245,
+		"deletions": 3
+	},
+	"plans": [
+		{
+			"slug": "summary-when-the-same-starry-milner-04912cb5",
+			"title": "JOLLI-1519: Per-device auto-generated API keys for VSCode plugin",
+			"editCount": 46,
+			"addedAt": "2026-05-13T09:44:31.634Z",
+			"updatedAt": "2026-05-13T11:16:18.560Z"
+		}
+	]
+}

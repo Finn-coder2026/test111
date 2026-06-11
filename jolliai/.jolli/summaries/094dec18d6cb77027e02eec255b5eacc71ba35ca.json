@@ -1,0 +1,77 @@
+{
+	"version": 5,
+	"commitHash": "094dec18d6cb77027e02eec255b5eacc71ba35ca",
+	"commitMessage": "Fix completeMigration defer to also guard born-but-unpushed HEAD",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-01T02:15:29.000Z",
+	"branch": "fix-first-bind-completemigration-409",
+	"generatedAt": "2026-06-01T02:16:12.860Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 26,
+	"conversationTurns": 13,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 19730,
+		"outputTokens": 820,
+		"apiLatencyMs": 23957,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"stats": {
+		"filesChanged": 2,
+		"insertions": 110,
+		"deletions": 16
+	},
+	"topics": [
+		{
+			"title": "First sync deadlock: migration gate blocked push before commit reached remote",
+			"trigger": "After setting up a new memory folder, the first sync showed a success indicator in the UI but the private repository remained completely empty. A second sync attempt then returned a 409 error, leaving the folder permanently stuck and unable to sync.",
+			"response": "- The defer condition inside the migration completion gate in `SyncEngine.ts` was widened from \"HEAD is unborn\" to \"HEAD is unborn OR HEAD is not yet reachable from the remote branch.\" Previously the gate only deferred when no local commit existed at all; after bootstrap-merge began creating local commits before pushing, the gate saw a born HEAD and immediately tried to register that commit with the backend — which returned 409 because the commit had never been uploaded. The fix uses an ancestry check against the remote tracking ref so both the empty-repo case and the born-but-unpushed case are handled identically.\n- Eight existing tests in `SyncEngine.test.ts` were updated to supply a realistic remote-ancestry mock value of true, reflecting that in those scenarios the relevant commit genuinely is already on the remote. Without this correction the tests were encoding the pre-fix broken behavior as the expected outcome, meaning they would have passed even with the bug present.\n- A new regression test was added covering the exact deadlock scenario: HEAD born locally but not yet pushed, causing the gate to defer, the steady-state push to upload the commit, and the deferred retry to complete migration successfully against the now-present commit.",
+			"decisions": "- **Ride existing defer machinery rather than adding a new push step:** The codebase already had a defer-then-retry path where the gate could signal \"not ready yet,\" let the round's normal push step run, and then retry completion afterward. Inserting an extra push call inside the migration gate would have duplicated push logic and created ordering risks. Deferring instead keeps the fix minimal and self-contained within the existing round structure.\n- **Test the real condition, not a proxy:** The original guard tested local HEAD existence as a stand-in for remote commit availability. This is inherently fragile — any future feature that creates a local commit before pushing would silently re-introduce the same class of bug. Switching to a direct remote-ancestry check makes the guard robust to new commit-creation paths without requiring those authors to know about this invariant.\n- **Update existing tests rather than leaving them encoding broken behavior:** The eight affected tests were passing before the fix because their mocks happened to match the pre-fix code path, not because they were testing correct behavior. Leaving them unchanged would have meant the test suite actively validated the deadlock scenario as correct. Updating them to supply realistic mock values makes the suite a genuine safety net going forward.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "This commit fixed a deadlock that caused the first sync of a new memory folder to silently succeed in the UI while leaving the remote repository completely empty. The root cause was a hidden assumption in the migration gate: it used \"does a local commit exist?\" as a proxy for \"is that commit already on the remote server?\", which broke when the bootstrap-merge feature began creating local commits before pushing them. The fix replaced that proxy check with a direct ancestry query against the remote branch, so the gate now correctly defers when a commit exists locally but has not yet been uploaded. Eight existing tests were updated to reflect the corrected behavior, and a new regression test was added to cover the specific born-but-unpushed scenario that caused the deadlock.",
+	"diffStats": {
+		"filesChanged": 2,
+		"insertions": 110,
+		"deletions": 16
+	},
+	"plans": [
+		{
+			"slug": "fix-first-bind-completemigration-409-deadlock-094dec18",
+			"title": "Plan: Fix first-bind `completeMigration` 409 deadlock (bootstrap-merge regression)",
+			"editCount": 1,
+			"addedAt": "2026-06-01T02:13:39.065Z",
+			"updatedAt": "2026-06-01T02:15:53.855Z"
+		}
+	],
+	"e2eTestGuide": [
+		{
+			"title": "First sync succeeds on a brand-new memory folder (no 409 deadlock)",
+			"preconditions": "Have a Jolli account with no memory folder set up yet (or use a second account / test account that has never connected a folder).",
+			"steps": [
+				"Open the app and go through the setup flow to connect a new, empty memory folder for the first time.",
+				"Wait for the initial sync to complete and watch the sync status indicator in the app.",
+				"Check the sync status indicator — note whether it shows success or an error.",
+				"Open your connected private repository (e.g. on GitHub) and confirm it is no longer empty — at least one commit should be visible.",
+				"Trigger a second manual sync from the app (or wait for the next automatic sync cycle).",
+				"Check the sync status indicator again and confirm no error appears."
+			],
+			"expectedResults": [
+				"After the first sync, the status indicator shows a success state (not an error or spinner stuck indefinitely).",
+				"The private repository contains at least one commit — it is not empty.",
+				"The second sync completes without showing a 409 error or leaving the folder in a permanently stuck state.",
+				"The memory folder remains fully functional and continues syncing normally on subsequent attempts."
+			]
+		}
+	],
+	"transcripts": [
+		"094dec18d6cb77027e02eec255b5eacc71ba35ca"
+	]
+}

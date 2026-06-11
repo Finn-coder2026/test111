@@ -1,0 +1,1027 @@
+{
+	"version": 1,
+	"files": [
+		{
+			"path": "feature-jolli-git-backed-spaces/wip-git-backed-spaces-snapshot-before-switching-br-156bd683.md",
+			"fileId": "156bd683a79cdb90cebaf72baa255c5d349b2474",
+			"type": "commit",
+			"fingerprint": "a1bed5489044404bfbc6e5fd675a6c22bf16d6242d5caf305079a8af1bf9a0b4",
+			"source": {
+				"commitHash": "156bd683a79cdb90cebaf72baa255c5d349b2474",
+				"branch": "feature/jolli-git-backed-spaces",
+				"generatedAt": "2026-06-03T09:06:08.187Z"
+			},
+			"title": "WIP: git-backed spaces snapshot before switching branches"
+		},
+		{
+			"path": "JOLLI-1451-add-trace-id-to-logs/closes-jolli-1451-add-end-to-end-trace-correlation-1636ca20.md",
+			"fileId": "1636ca20917ec1493ced8e600bc90c046aecb24d",
+			"type": "commit",
+			"fingerprint": "e0964a419d722ec7e322b88b194a54c9becf103ec5894461e8f50bf78120c5d7",
+			"source": {
+				"commitHash": "1636ca20917ec1493ced8e600bc90c046aecb24d",
+				"branch": "JOLLI-1451-add-trace-id-to-logs",
+				"generatedAt": "2026-06-01T12:17:15.370Z"
+			},
+			"title": "Closes JOLLI-1451: Add end-to-end trace correlation across all service layers"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/part-of-jolli-1577-add-vault-git-log-history-sse-l-2333ad76.md",
+			"fileId": "2333ad76e3f50757031178b555aced78b20e0feb",
+			"type": "commit",
+			"fingerprint": "e68419ace85762f353c1aa03548282258b40eab1fce7a3eb0e4911136804a246",
+			"source": {
+				"commitHash": "2333ad76e3f50757031178b555aced78b20e0feb",
+				"branch": "JOLLI-1577-release-personal-space-write-lock",
+				"generatedAt": "2026-05-28T00:55:23.601Z"
+			},
+			"title": "Part of JOLLI-1577: Add vault git-log history, SSE lock events, and explicit release-lock endpoint"
+		},
+		{
+			"path": "conflict-resolution-rules-and-auto-merge-logic/route-git-backed-doc-deletes-through-jrn-endpoint-2421b989.md",
+			"fileId": "2421b98966d669bd8367d9133e67faa086a7cd12",
+			"type": "commit",
+			"fingerprint": "2a62a4af4a5009969c2d434dc0b99136dd723a7d65a9c4e6746ac054b611d1b4",
+			"source": {
+				"commitHash": "2421b98966d669bd8367d9133e67faa086a7cd12",
+				"branch": "conflict-resolution-rules-and-auto-merge-logic",
+				"generatedAt": "2026-06-08T06:08:01.416Z"
+			},
+			"title": "Route git-backed doc deletes through JRN endpoint for vault and docs-table spaces"
+		},
+		{
+			"path": "conflict-resolution-rules-and-auto-merge-logic/add-web-ui-wins-conflict-rules-staged-delete-suppo-34dd1464.md",
+			"fileId": "34dd146443d1d9fdc1be632126d296798de52372",
+			"type": "commit",
+			"fingerprint": "42aca9e5ee70f4635f6eb2c24045403d91df6968cb218c7a35a6ca3bd27a864f",
+			"source": {
+				"commitHash": "34dd146443d1d9fdc1be632126d296798de52372",
+				"branch": "conflict-resolution-rules-and-auto-merge-logic",
+				"generatedAt": "2026-06-08T05:33:52.566Z"
+			},
+			"title": "Add web-UI-wins conflict rules, staged delete support, and rebase convergence tests"
+		},
+		{
+			"path": "JOLLI-1519-vscode-plugin/part-of-jolli-1519-add-devicelabel-support-for-per-4baca625.md",
+			"fileId": "4baca625db86bdf93cceef24c02688f2ee54b1d4",
+			"type": "commit",
+			"fingerprint": "a81a818631dddd4ec82bbded21574936640f386519dfe6c38d7e9098656ad2f6",
+			"source": {
+				"commitHash": "4baca625db86bdf93cceef24c02688f2ee54b1d4",
+				"branch": "JOLLI-1519-vscode-plugin",
+				"generatedAt": "2026-05-15T15:23:29.204Z"
+			},
+			"title": "Part of JOLLI-1519: Add device_label support for per-device API key scoping"
+		},
+		{
+			"path": "JOLLI-1520-login-on-appjolliai-get-cascading-429s/part-of-jolli-1520-add-app-to-reserved-subdomains-52df7f5f.md",
+			"fileId": "52df7f5f1bdd795fa0380d213e98b460b994a36b",
+			"type": "commit",
+			"fingerprint": "08ef6f9583ed6e8b5efdca6e5d72451cbc5f9b723fc0a606d877246814b5736e",
+			"source": {
+				"commitHash": "52df7f5f1bdd795fa0380d213e98b460b994a36b",
+				"branch": "JOLLI-1520-login-on-appjolliai-get-cascading-429s",
+				"generatedAt": "2026-05-13T09:21:23.611Z"
+			},
+			"title": "Part of JOLLI-1520: Add `app` to reserved subdomains in resolveSubdomain"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/part-of-jolli-1577-gate-sse-lockreleased-on-releas-554297db.md",
+			"fileId": "554297db06aab69b7731d38ac69045f8dc6ee8a1",
+			"type": "commit",
+			"fingerprint": "9f67fa24ae646460e33691e20e3110e0fe77422f1882b6d0e0f29bde726f5922",
+			"source": {
+				"commitHash": "554297db06aab69b7731d38ac69045f8dc6ee8a1",
+				"branch": "JOLLI-1577-release-personal-space-write-lock",
+				"generatedAt": "2026-05-28T02:26:15.698Z"
+			},
+			"title": "Part of JOLLI-1577: Gate SSE lock_released on releaseVaultLock boolean return and fix stale poll timeout on SSE connect"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/closes-jolli-1316-add-secure-cross-device-personal-65a86e11.md",
+			"fileId": "65a86e115b51e43ee206ec3c6bd0924b14e33dc2",
+			"type": "commit",
+			"fingerprint": "1f19973217ae6bb333c5493266e911ce96bd64ccc665756c548d96cf10cf3194",
+			"source": {
+				"commitHash": "65a86e115b51e43ee206ec3c6bd0924b14e33dc2",
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+				"generatedAt": "2026-05-24T01:54:37.455Z"
+			},
+			"title": "Closes JOLLI-1316: Add secure cross-device Personal Memory Bank vault sync"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/part-of-jolli-1577-extract-classifypostpushlocalre-66e36443.md",
+			"fileId": "66e3644356d083e889638eec105f737f742743ac",
+			"type": "commit",
+			"fingerprint": "09c8d5e730e7afcdb9e47329b2181dbbcb081cc9268f27a6cf11f20c4c3a4e36",
+			"source": {
+				"commitHash": "66e3644356d083e889638eec105f737f742743ac",
+				"branch": "JOLLI-1577-release-personal-space-write-lock",
+				"generatedAt": "2026-05-28T03:32:48.394Z"
+			},
+			"title": "Part of JOLLI-1577: Extract classifyPostPushLocalRef and expand VaultLockEventBus test coverage"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/part-of-jolli-1316-fix-test-mocks-and-add-generate-6dd55bfd.md",
+			"fileId": "6dd55bfda4a87205afef3811c35d8757675d3381",
+			"type": "commit",
+			"fingerprint": "244ebbab972cb0aeecf5b832c417e633dae5ff14a363fd696e6a7bec0b56647b",
+			"source": {
+				"commitHash": "6dd55bfda4a87205afef3811c35d8757675d3381",
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+				"generatedAt": "2026-05-22T10:04:46.649Z"
+			},
+			"title": "Part of JOLLI-1316: Fix test mocks and add generatePersonalSpaceSlug tests"
+		},
+		{
+			"path": "add-prompt-template-v3/closes-jolli-1632-add-v0992-prompt-template-patch-8860f9f1.md",
+			"fileId": "8860f9f18f283e5960c6386879a0bd847ac7a6c8",
+			"type": "commit",
+			"fingerprint": "431e641940920993521404443066a46fc87857674b43d82b735428521af67257",
+			"source": {
+				"commitHash": "8860f9f18f283e5960c6386879a0bd847ac7a6c8",
+				"branch": "add-prompt-template-v3",
+				"generatedAt": "2026-06-02T02:33:02.175Z"
+			},
+			"title": "Closes JOLLI-1632. Add v0.99.2 prompt template patch with updated prompt versions"
+		},
+		{
+			"path": "fix-cli-oauth-state/part-of-jolli-1450-fix-cli-re-login-via-server-sid-8876ae37.md",
+			"fileId": "8876ae370daa2fb618a7c17719ace67930b4fa47",
+			"type": "commit",
+			"fingerprint": "b02630f34f38a5874d093f475884664d5b61ec55e85c60e3957636b30777e7e1",
+			"source": {
+				"commitHash": "8876ae370daa2fb618a7c17719ace67930b4fa47",
+				"branch": "fix-cli-oauth-state",
+				"generatedAt": "2026-05-11T03:19:17.883Z"
+			},
+			"title": "Part of JOLLI-1450: Fix CLI re-login via server-side localhost routing only"
+		},
+		{
+			"path": "feature-jolli-git-backed-spaces/add-git-backed-spaces-docedits-buffer-flush-schedu-89b7d59b.md",
+			"fileId": "89b7d59bbc3d345d4318261455945b29315ea4b6",
+			"type": "commit",
+			"fingerprint": "1384cbaca025cf05793e5250b2bbae2f998b51cea3840f796fcee8c2a9fb6302",
+			"source": {
+				"commitHash": "89b7d59bbc3d345d4318261455945b29315ea4b6",
+				"branch": "feature/jolli-git-backed-spaces",
+				"generatedAt": "2026-06-07T12:36:15.573Z"
+			},
+			"title": "Add git-backed spaces: doc_edits buffer, flush scheduler, and migration service"
+		},
+		{
+			"path": "JOLLI-1576-unify-backend-git-cli/part-of-jolli-1576-refactor-git-cli-into-gitexec-g-8c046997.md",
+			"fileId": "8c04699764b8215a08459379ce6ed588ee3192eb",
+			"type": "commit",
+			"fingerprint": "071d9b405701d16b804663720f92ee6f97e5768ed368a837e275d425b63dbaba",
+			"source": {
+				"commitHash": "8c04699764b8215a08459379ce6ed588ee3192eb",
+				"branch": "JOLLI-1576-unify-backend-git-cli",
+				"generatedAt": "2026-06-02T11:34:55.310Z"
+			},
+			"title": "Part of JOLLI-1576: Refactor git CLI into GitExec, GitRepo, and GitClone modules"
+		},
+		{
+			"path": "JOLLI-1576-unify-backend-git-cli/part-of-jolli-1576-refactor-git-cli-into-gitexec-g-9b01ff8e.md",
+			"fileId": "9b01ff8e42e83e2572b0dbcc7a3ecadb44b1d9d5",
+			"type": "commit",
+			"fingerprint": "ff64f4476d35c941b335239a71d570577b5211ed352e26903710c94933fc3858",
+			"source": {
+				"commitHash": "9b01ff8e42e83e2572b0dbcc7a3ecadb44b1d9d5",
+				"branch": "JOLLI-1576-unify-backend-git-cli",
+				"generatedAt": "2026-06-02T02:23:32.996Z"
+			},
+			"title": "Part of JOLLI-1576: Refactor git CLI into GitExec, GitRepo, and GitClone modules"
+		},
+		{
+			"path": "fix-history-and-diff-issue/closes-jolli-1698-fix-version-history-diffs-restor-b0e7ab39.md",
+			"fileId": "b0e7ab392a102241a066eb5c1eb8b19c828ac97d",
+			"type": "commit",
+			"fingerprint": "f9d936a149985199ba00e04c545e08f0532372ec065d6de1a8e5f03c2a3afa16",
+			"source": {
+				"commitHash": "b0e7ab392a102241a066eb5c1eb8b19c828ac97d",
+				"branch": "fix-history-and-diff-issue",
+				"generatedAt": "2026-06-10T08:49:51.886Z"
+			},
+			"title": "Closes JOLLI-1698: Fix version history diffs, restore, and git-backing"
+		},
+		{
+			"path": "add-prompt-template-v3/cache-repo-scoped-vault-tokens-and-add-provisionin-b5234055.md",
+			"fileId": "b52340550ffb3280f09ea0595379e95c4cf521a9",
+			"type": "commit",
+			"fingerprint": "74ef7e80fa8ad8981a0bc8324ad7c538bfbe0cfce608577e481b8a272eff1350",
+			"source": {
+				"commitHash": "b52340550ffb3280f09ea0595379e95c4cf521a9",
+				"branch": "add-prompt-template-v3",
+				"generatedAt": "2026-06-02T03:22:55.728Z"
+			},
+			"title": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces"
+		},
+		{
+			"path": "add-prompt-template-v3/cache-repo-scoped-vault-tokens-and-add-provisionin-bd02c504.md",
+			"fileId": "bd02c504835f3375cdb4ebfbc81a3a0740a1e305",
+			"type": "commit",
+			"fingerprint": "e594405d6e46e0f0f711cfd2f0a518794b00860a41bdff372b104ca964c6feab",
+			"source": {
+				"commitHash": "bd02c504835f3375cdb4ebfbc81a3a0740a1e305",
+				"branch": "add-prompt-template-v3",
+				"generatedAt": "2026-06-02T06:31:25.935Z"
+			},
+			"title": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces"
+		},
+		{
+			"path": "github-app-installation-webhook/closes-jolli-1714-add-git-backing-push-reindex-web-c41a9666.md",
+			"fileId": "c41a9666df55c23d956959baa61dbda8968b0515",
+			"type": "commit",
+			"fingerprint": "e157745fed7d51611fba8cc019e0cdeee38d23ed0c6a3ab71db2325f5afd1331",
+			"source": {
+				"commitHash": "c41a9666df55c23d956959baa61dbda8968b0515",
+				"branch": "github-app-installation-webhook",
+				"generatedAt": "2026-06-10T01:38:06.333Z"
+			},
+			"title": "Closes JOLLI-1714: Add git-backing push-reindex webhook endpoint and consumer jobs"
+		},
+		{
+			"path": "JOLLI-1453-push-memory-show-DuplicateNameError/part-of-jolli-1453-add-adopt-or-rename-path-to-new-cffadea0.md",
+			"fileId": "cffadea0033d48f3514395da0f8703934600fc22",
+			"type": "commit",
+			"fingerprint": "d86c0e00472ffc596d682bf2d9da69f9cdd6d71b0197b5ccd56464beb362ec7b",
+			"source": {
+				"commitHash": "cffadea0033d48f3514395da0f8703934600fc22",
+				"branch": "JOLLI-1453-push-memory-show-DuplicateNameError",
+				"generatedAt": "2026-05-13T07:07:31.260Z"
+			},
+			"title": "Part of JOLLI-1453: Add adopt-or-rename path to new-path push handler"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/part-of-jolli-1577-add-vault-git-log-history-sse-l-d1df6ba8.md",
+			"fileId": "d1df6ba85dca6d5c004845e4dbb264b67e06275c",
+			"type": "commit",
+			"fingerprint": "68b513a18d0c340893d67d218f9f880fef3d34344ddfefb5a0772f515f034bf9",
+			"source": {
+				"commitHash": "d1df6ba85dca6d5c004845e4dbb264b67e06275c",
+				"branch": "JOLLI-1577-release-personal-space-write-lock",
+				"generatedAt": "2026-05-26T10:09:56.050Z"
+			},
+			"title": "Part of JOLLI-1577: Add vault git-log history, SSE lock events, and explicit release-lock endpoint"
+		},
+		{
+			"path": "refactor-github-rate-limiting-subsystem/closes-jolli-1696-refactor-github-rate-limiting-to-d8a37962.md",
+			"fileId": "d8a3796249f56378bb419d59f1ec90c836ffc041",
+			"type": "commit",
+			"fingerprint": "6745716269f65a911c1c92166b9ea95006cd16430d5c0a38b5de6f65864f96e3",
+			"source": {
+				"commitHash": "d8a3796249f56378bb419d59f1ec90c836ffc041",
+				"branch": "refactor-github-rate-limiting-subsystem",
+				"generatedAt": "2026-06-08T07:27:39.296Z"
+			},
+			"title": "Closes JOLLI-1696: Refactor GitHub rate-limiting to composable gate pipeline with GCRA buckets, quota mirror, and circuit breaker"
+		},
+		{
+			"path": "conflict-resolution-rules-and-auto-merge-logic/closes-jolli-1695-fix-delete-routing-and-conflicts-dadd76ad.md",
+			"fileId": "dadd76ade7c58a4a7a4a27ab66263cef7753a523",
+			"type": "commit",
+			"fingerprint": "904639ce5db5abf73ff75f698475f45bf90b63667f11a7f350f265123d189fae",
+			"source": {
+				"commitHash": "dadd76ade7c58a4a7a4a27ab66263cef7753a523",
+				"branch": "conflict-resolution-rules-and-auto-merge-logic",
+				"generatedAt": "2026-06-08T06:09:19.065Z"
+			},
+			"title": "Closes JOLLI-1695: Fix delete routing and conflicts for git-backed spaces"
+		},
+		{
+			"path": "JOLLI-1336-memory-space-as-source/closes-jolli-1336-add-secure-scoped-jolli-memory-c-ddfc2081.md",
+			"fileId": "ddfc20814e0b4f260f01d00a03087fe1107da16b",
+			"type": "commit",
+			"fingerprint": "b0c1303822ef82949bcc87c5e7889378e1247c0307ba2c06785b9f0c34fba856",
+			"source": {
+				"commitHash": "ddfc20814e0b4f260f01d00a03087fe1107da16b",
+				"branch": "JOLLI-1336-memory-space-as-source",
+				"generatedAt": "2026-05-11T07:07:35.285Z"
+			},
+			"title": "Closes JOLLI-1336: Add secure, scoped Jolli Memory content source type"
+		},
+		{
+			"path": "JOLLI-1437-bug-title-before/part-of-jolli-1437-fix-title-strip-regex-and-repla-e79a8c72.md",
+			"fileId": "e79a8c720256fd02b07af3091e01e620a16a2490",
+			"type": "commit",
+			"fingerprint": "0e53998d09a12b9933ac2c0deb1bcfe56a3fe3078d6a4196bfd93386bd445ea1",
+			"source": {
+				"commitHash": "e79a8c720256fd02b07af3091e01e620a16a2490",
+				"branch": "JOLLI-1437-bug-title-before",
+				"generatedAt": "2026-05-09T11:48:50.762Z"
+			},
+			"title": "Part of JOLLI-1437: Fix title-strip regex and replace JolliMemoryIcon with SpaceIcon in switcher"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/part-of-jolli-1316-replace-shared-web-lock-value-w-ea02f6a3.md",
+			"fileId": "ea02f6a362759cb8a850bcf23bfbeea81d0f8d1f",
+			"type": "commit",
+			"fingerprint": "5f416ee0ce33cf18bfa1dc68b682587afac12f84e663699b34aa2c7f2459c2f6",
+			"source": {
+				"commitHash": "ea02f6a362759cb8a850bcf23bfbeea81d0f8d1f",
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+				"generatedAt": "2026-05-24T01:09:49.407Z"
+			},
+			"title": "Part of JOLLI-1316: Replace shared \"web\" lock value with per-request nonces and equality-checked cache primitives"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/closes-jolli-1577-add-vault-history-real-time-lock-f174ae79.md",
+			"fileId": "f174ae79993de4feafdd862b035c1e1f13df6dd1",
+			"type": "commit",
+			"fingerprint": "2f7e986818f8845942c8d76d29076a660918b7498450b11ba118a0da6b376a29",
+			"source": {
+				"commitHash": "f174ae79993de4feafdd862b035c1e1f13df6dd1",
+				"branch": "JOLLI-1577-release-personal-space-write-lock",
+				"generatedAt": "2026-05-29T03:46:34.124Z"
+			},
+			"title": "Closes JOLLI-1577: Add vault history, real-time lock sync, and release-lock endpoint; Fix vault write-lock correctness for delete conflicts, history pagination, and commit timestamps"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/note--note-d28e-b7070569.md",
+			"fileId": "note:note-d28e-b7070569",
+			"type": "note",
+			"fingerprint": "375a97d1cc344c28f6d0d2c2f68e4cc4e59463988128db23de19689c75779bfa",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Jolli Backend"
+		},
+		{
+			"path": "refactor-github-rate-limiting-subsystem/plan--JOLLI-1597-github-ratelimit-redesign-9a8d1e80.md",
+			"fileId": "plan:JOLLI-1597-github-ratelimit-redesign-9a8d1e80",
+			"type": "plan",
+			"fingerprint": "48b91a2d52c00365cd35dd72ec4a6110a376ed7f70f154c5c3279512abf6079f",
+			"source": {
+				"branch": "refactor-github-rate-limiting-subsystem"
+			},
+			"title": "GitHub Rate-Limiting Subsystem Refactoring Plan (JOLLI-1597)"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--MemoryBankSyncSetup-455dcbda.md",
+			"fileId": "plan:MemoryBankSyncSetup-455dcbda",
+			"type": "plan",
+			"fingerprint": "352bc15023a776cbaf82c84f42505c12b71cacdbb98fee407f25047603cf3d7e",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank — 跨设备同步配置指南"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--MemoryBankSyncSetup-f0a7eb07.md",
+			"fileId": "plan:MemoryBankSyncSetup-f0a7eb07",
+			"type": "plan",
+			"fingerprint": "2342148ed62ad141f72745bbf6d1b9ec3ff0c87e080644476c82da7194e79964",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "Personal Memory Bank — 跨设备同步配置指南"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--MemoryBankSyncSetup.en-455dcbda.md",
+			"fileId": "plan:MemoryBankSyncSetup.en-455dcbda",
+			"type": "plan",
+			"fingerprint": "d96c3ebf78acab330af181bd760ee007fb5a6481f5f17aa6b5ebdbef73bb7b4d",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank — Cross-Device Sync Setup Guide"
+		},
+		{
+			"path": "JOLLI-1453-push-memory-show-DuplicateNameError/plan--bug-plan-jolly-lobster-cffadea0.md",
+			"fileId": "plan:bug-plan-jolly-lobster-cffadea0",
+			"type": "plan",
+			"fingerprint": "d17a595af10caadc7a7a3db5a9865083f51073088040616996c394cf6e194a86",
+			"source": {
+				"branch": "JOLLI-1453-push-memory-show-DuplicateNameError"
+			},
+			"title": "JOLLI-1453: Push Memory shows DuplicateNameError — adopt-or-rename server-side fix"
+		},
+		{
+			"path": "feature-jolli-git-backed-spaces/plan--convert-all-company-personal-jollimemor-streamed-catmull-156bd683.md",
+			"fileId": "plan:convert-all-company-personal-jollimemor-streamed-catmull-156bd683",
+			"type": "plan",
+			"fingerprint": "cbde7b9a3795ea3ef6a52e1525c2c987a717138c06cf251e24db582fd56f8f23",
+			"source": {
+				"branch": "feature/jolli-git-backed-spaces"
+			},
+			"title": "设计方案：Company / JolliMemory 空间改造为 git-backed 存储"
+		},
+		{
+			"path": "fix-history-and-diff-issue/plan--convert-all-company-personal-jollimemor-streamed-catmull-716fa1c0.md",
+			"fileId": "plan:convert-all-company-personal-jollimemor-streamed-catmull-716fa1c0",
+			"type": "plan",
+			"fingerprint": "a843c9074132815609c46170a04ce16e222cb2423a60619baeb0ce48f5a84291",
+			"source": {
+				"branch": "fix-history-and-diff-issue"
+			},
+			"title": "设计方案：Company / JolliMemory 空间改造为 git-backed 存储"
+		},
+		{
+			"path": "feature-jolli-git-backed-spaces/plan--convert-all-company-personal-jollimemor-streamed-catmull-89b7d59b.md",
+			"fileId": "plan:convert-all-company-personal-jollimemor-streamed-catmull-89b7d59b",
+			"type": "plan",
+			"fingerprint": "49eff732c3fd22eb36b41083e2c69b1ecf04cf283dc722973f2b75da93e4aadd",
+			"source": {
+				"branch": "feature/jolli-git-backed-spaces"
+			},
+			"title": "设计方案：Company / JolliMemory 空间改造为 git-backed 存储"
+		},
+		{
+			"path": "feature-jolli-git-backed-spaces/plan--convert-spaces-git-implementation-plan-156bd683.md",
+			"fileId": "plan:convert-spaces-git-implementation-plan-156bd683",
+			"type": "plan",
+			"fingerprint": "6e924af297bfce246505bc7ef2ec975c7e93b031b6b4294bdb8291f722c544b8",
+			"source": {
+				"branch": "feature/jolli-git-backed-spaces"
+			},
+			"title": "实施计划：Company / JolliMemory 空间转 git-backed"
+		},
+		{
+			"path": "feature-jolli-git-backed-spaces/plan--convert-spaces-git-implementation-plan-89b7d59b.md",
+			"fileId": "plan:convert-spaces-git-implementation-plan-89b7d59b",
+			"type": "plan",
+			"fingerprint": "a5ff7bf846882191eb98da984e93d03f38ea602873291b9e005f84159d2eb311",
+			"source": {
+				"branch": "feature/jolli-git-backed-spaces"
+			},
+			"title": "实施计划：Company / JolliMemory 空间转 git-backed"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--eager-forging-bonbon-b24b2a5e.md",
+			"fileId": "plan:eager-forging-bonbon-b24b2a5e",
+			"type": "plan",
+			"fingerprint": "198f84ce3ad0ee26170b2a56917006754a27e0e56e222c48effc5174a2b79159",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "JOLLI-1577 — Release Personal Space write-lock on every sync round outcome"
+		},
+		{
+			"path": "feature-jolli-git-backed-spaces/plan--fizzy-snacking-toucan-156bd683.md",
+			"fileId": "plan:fizzy-snacking-toucan-156bd683",
+			"type": "plan",
+			"fingerprint": "2be5a0df08e763104050fcef14930e1bd87c3d5152e3f797b9b30ad9fec614ae",
+			"source": {
+				"branch": "feature/jolli-git-backed-spaces"
+			},
+			"title": "Refactor: unify backend git-CLI wrapping & cut GitHub API calls"
+		},
+		{
+			"path": "feature-jolli-git-backed-spaces/plan--fizzy-snacking-toucan-89b7d59b.md",
+			"fileId": "plan:fizzy-snacking-toucan-89b7d59b",
+			"type": "plan",
+			"fingerprint": "0dedac507278f5b245a5d3e1bf402b223cafa55b002d8d00cc637b939e82498d",
+			"source": {
+				"branch": "feature/jolli-git-backed-spaces"
+			},
+			"title": "Refactor: unify backend git-CLI wrapping & cut GitHub API calls"
+		},
+		{
+			"path": "JOLLI-1576-unify-backend-git-cli/plan--fizzy-snacking-toucan-aba3ee2f.md",
+			"fileId": "plan:fizzy-snacking-toucan-aba3ee2f",
+			"type": "plan",
+			"fingerprint": "0ac63de5317186f54819da677ccee22753defdd6b5eec81cf451e4d6c9ada901",
+			"source": {
+				"branch": "JOLLI-1576-unify-backend-git-cli"
+			},
+			"title": "Refactor: unify backend git-CLI wrapping & cut GitHub API calls"
+		},
+		{
+			"path": "JOLLI-1451-add-trace-id-to-logs/plan--frontend-traceparent-interceptor-path-b-e776c6ba.md",
+			"fileId": "plan:frontend-traceparent-interceptor-path-b-e776c6ba",
+			"type": "plan",
+			"fingerprint": "d8feb855756474539741f8ed086021ccf6e4041bbf0f6d465777e0b849365c2f",
+			"source": {
+				"branch": "JOLLI-1451-add-trace-id-to-logs"
+			},
+			"title": "Plan: Surface backend-echoed `traceId` on the frontend"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--inline-article-comments-for-cosmic-ember-f0a7eb07.md",
+			"fileId": "plan:inline-article-comments-for-cosmic-ember-f0a7eb07",
+			"type": "plan",
+			"fingerprint": "c6367472fa6b5adc4b1ad8bb3063c60df74dd95e0fdee67f9c6e1d6371497e42",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "Plan: Inline Article Comments for Vault Personal Spaces"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--jolli-1316-aggregate-merge-design-2aa8f1b8.md",
+			"fileId": "plan:jolli-1316-aggregate-merge-design-2aa8f1b8",
+			"type": "plan",
+			"fingerprint": "f7051e81338cc8b231d9bf93fe231181e1faa8c5b617cb2a0b9f02c08edd8323",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "JOLLI-1316 — Device-to-Device Sync: `.jolli/` Aggregate File Design"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--jolli-1316-aggregate-merge-design-b7070569.md",
+			"fileId": "plan:jolli-1316-aggregate-merge-design-b7070569",
+			"type": "plan",
+			"fingerprint": "d8ec5165bdd99ea326adea188b697ab29222c4b1b007166cce394b6530aef1dd",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "JOLLI-1316 — Device-to-Device Sync: `.jolli/` Aggregate File Design"
+		},
+		{
+			"path": "JOLLI-1336-memory-space-as-source/plan--jolli-1336-plan-overview-users-can-snug-owl-bb616c40.md",
+			"fileId": "plan:jolli-1336-plan-overview-users-can-snug-owl-bb616c40",
+			"type": "plan",
+			"fingerprint": "bf97a906b38a5259fb0d6882390fb24f888fa9c89fa8046a625f7e3d4d5f66d9",
+			"source": {
+				"branch": "JOLLI-1336-memory-space-as-source"
+			},
+			"title": "JOLLI-1336 — Add a Jolli Memory Space as a Source to any Space"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--jolli-vault-doc-url-jrn-2333ad76.md",
+			"fileId": "plan:jolli-vault-doc-url-jrn-2333ad76",
+			"type": "plan",
+			"fingerprint": "606fde3af9a34cb8cbb5a55e3bbf01880628700143fa8d1aaf0f8b3b88ad5091",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "Plan: Vault 文档彻底弃用 numeric id,JRN 为唯一标识"
+		},
+		{
+			"path": "keep-personal-space-same-as-git-backed-space/plan--personal-space-vault-git-gleaming-planet-abbe29e7.md",
+			"fileId": "plan:personal-space-vault-git-gleaming-planet-abbe29e7",
+			"type": "plan",
+			"fingerprint": "3db702e1002398d56a2053cc2c9dc0e8632de60f770a8c74c9e00ca2865c1f35",
+			"source": {
+				"branch": "keep-personal-space-same-as-git-backed-space"
+			},
+			"title": "Vault personal space 改用 docs 表真实 docId"
+		},
+		{
+			"path": "github-app-installation-webhook/plan--plan-1-github-app-cozy-waffle-b6d4479a.md",
+			"fileId": "plan:plan-1-github-app-cozy-waffle-b6d4479a",
+			"type": "plan",
+			"fingerprint": "5ccd980b37991ca51c00d6e42cf5586cae4bee6605e7fa84f00c0b8fbc08d0fd",
+			"source": {
+				"branch": "github-app-installation-webhook"
+			},
+			"title": "Plan: Git-Backing GitHub App — Harden install→storage flow & split webhook"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--plan-personal-memory-bank-jolly-breeze-455dcbda.md",
+			"fileId": "plan:plan-personal-memory-bank-jolly-breeze-455dcbda",
+			"type": "plan",
+			"fingerprint": "769f607bd830c81551cbcc851e1e8022012c83e63d91dfb581d271d976f309e8",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--plan-personal-memory-bank-jolly-breeze-f411eb1d.md",
+			"fileId": "plan:plan-personal-memory-bank-jolly-breeze-f411eb1d",
+			"type": "plan",
+			"fingerprint": "4c818b724468a80cc36d76c6f299ff571c3f04623266e50b358137e51ee176c2",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--problem-the-backend-personal-eventual-willow-2333ad76.md",
+			"fileId": "plan:problem-the-backend-personal-eventual-willow-2333ad76",
+			"type": "plan",
+			"fingerprint": "c609e2e173ed5d0796effa12e287ee0f82c8101479fc97b25d3e8c0dea5fe5d9",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "JOLLI-1577 — Release Personal Space write-lock on every round termination"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--problem-the-backend-personal-eventual-willow-d1df6ba8.md",
+			"fileId": "plan:problem-the-backend-personal-eventual-willow-d1df6ba8",
+			"type": "plan",
+			"fingerprint": "21fc62e9a40f5d9666c15cbe9496f88baeb1dda5f2b1566b88782402cf7f29a6",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "JOLLI-1577 — Release Personal Space write-lock on every round termination"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--sprightly-brewing-crayon-2333ad76.md",
+			"fileId": "plan:sprightly-brewing-crayon-2333ad76",
+			"type": "plan",
+			"fingerprint": "2912fc4d96d9d23fbd3b763e1f5051b4223feb36d467fd8041cd0e3e78e66e0b",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "重构 VaultWriteFlusher：用本地 git plumbing 替代 GitHub Contents API"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--sprightly-brewing-crayon-b24b2a5e.md",
+			"fileId": "plan:sprightly-brewing-crayon-b24b2a5e",
+			"type": "plan",
+			"fingerprint": "f4815ec9d85ff78278925ddea80548456b6599479c520a700765a9824a0daf6f",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "重构 VaultWriteFlusher：用本地 git plumbing 替代 GitHub Contents API"
+		},
+		{
+			"path": "JOLLI-1577-release-personal-space-write-lock/plan--sprightly-brewing-crayon-c843914d.md",
+			"fileId": "plan:sprightly-brewing-crayon-c843914d",
+			"type": "plan",
+			"fingerprint": "eb908f1bc0d79c0a25dc1451a687db23b9693a8397a289cecee742e4741c64d2",
+			"source": {
+				"branch": "JOLLI-1577-release-personal-space-write-lock"
+			},
+			"title": "Refactor VaultWriteFlusher: replace GitHub Contents API with local git plumbing"
+		},
+		{
+			"path": "JOLLI-1519-vscode-plugin/plan--summary-when-the-same-starry-milner-04912cb5.md",
+			"fileId": "plan:summary-when-the-same-starry-milner-04912cb5",
+			"type": "plan",
+			"fingerprint": "611cc2435a4b4f5c6c5d5d1639dab1104c2d97c08adaecfbd0c0694a210f806a",
+			"source": {
+				"branch": "JOLLI-1519-vscode-plugin"
+			},
+			"title": "JOLLI-1519: Per-device auto-generated API keys for VSCode plugin"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--summary-when-the-same-starry-milner-2aa8f1b8.md",
+			"fileId": "plan:summary-when-the-same-starry-milner-2aa8f1b8",
+			"type": "plan",
+			"fingerprint": "66a98ba73b6d19ab6db6f84d0961855d3b90de455d46f0ecd58f31ef8e9d6e59",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "JOLLI-1519: Per-device auto-generated API keys for VSCode plugin"
+		},
+		{
+			"path": "JOLLI-1453-push-memory-show-DuplicateNameError/plan--sync-memory-bank-to-wobbly-sunbeam-cffadea0.md",
+			"fileId": "plan:sync-memory-bank-to-wobbly-sunbeam-cffadea0",
+			"type": "plan",
+			"fingerprint": "bf24b16f484a733600fa12d0b9a37479d1c6894b8ae0fb1892535dde175e8c77",
+			"source": {
+				"branch": "JOLLI-1453-push-memory-show-DuplicateNameError"
+			},
+			"title": "Personal Memory Bank — Cross-Device Sync for the VS Code Plugin"
+		},
+		{
+			"path": "fix-history-and-diff-issue/plan--ticklish-dancing-petal-716fa1c0.md",
+			"fileId": "plan:ticklish-dancing-petal-716fa1c0",
+			"type": "plan",
+			"fingerprint": "f5f2c15d34f0f0ba3c915b68554715e77ab4200127e36285b347aacb8290b55f",
+			"source": {
+				"branch": "fix-history-and-diff-issue"
+			},
+			"title": "统一后端 git-CLI 封装:把 vault 与所有直接 git 调用并入单一执行层"
+		},
+		{
+			"path": "JOLLI-1451-add-trace-id-to-logs/plan--valiant-percolating-bonbon-e3b9bc0f.md",
+			"fileId": "plan:valiant-percolating-bonbon-e3b9bc0f",
+			"type": "plan",
+			"fingerprint": "b30d8ea40bc38b28b40ff62cc06c5e082bdc4fcba444d16804fca131274bc1c0",
+			"source": {
+				"branch": "JOLLI-1451-add-trace-id-to-logs"
+			},
+			"title": "Plan: Add W3C Trace ID to Logs (JOLLI-1451 — client-side share)"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--vault-single-doc-read-perf-f411eb1d.md",
+			"fileId": "plan:vault-single-doc-read-perf-f411eb1d",
+			"type": "plan",
+			"fingerprint": "a7bd71359ef2030dfdc240a16a9ff29c2d5240749268cda4d9e7219b9374d28e",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Vault 单文档读取性能优化（方案 A）"
+		},
+		{
+			"path": "fix-history-and-diff-issue/plan--vectorized-growing-rose-4f172e57.md",
+			"fileId": "plan:vectorized-growing-rose-4f172e57",
+			"type": "plan",
+			"fingerprint": "22be0d8679bdfac52a719261cd88a5d40f5c607faabd5b60c3ec3b09e48c9d53",
+			"source": {
+				"branch": "fix-history-and-diff-issue"
+			},
+			"title": "Fix version-history restore + change diff semantics"
+		},
+		{
+			"path": "fix-history-and-diff-issue/plan--vectorized-growing-rose-716fa1c0.md",
+			"fileId": "plan:vectorized-growing-rose-716fa1c0",
+			"type": "plan",
+			"fingerprint": "8e694f5352c3d86f83d113b9ed70e0608703d55d161abeaa4a798ba2b6b47b2c",
+			"source": {
+				"branch": "fix-history-and-diff-issue"
+			},
+			"title": "Fix version-history restore + change diff semantics"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--vscode-plugin-git-backend-comparison-2aa8f1b8.md",
+			"fileId": "plan:vscode-plugin-git-backend-comparison-2aa8f1b8",
+			"type": "plan",
+			"fingerprint": "7bd24efffd40c410e610c0a0ccab4fb26e83666f88dda98ad994910e640e308d",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Git Backend 选型对比：候选评估"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--vscode-plugin-memory-bank-final-plan-2aa8f1b8.md",
+			"fileId": "plan:vscode-plugin-memory-bank-final-plan-2aa8f1b8",
+			"type": "plan",
+			"fingerprint": "6049ab077588ec32fa90d1c0f09cc79d8190951bcacf341a7f6278b4edb367f9",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank — Implementation Plan (GitHub-Backed)"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--vscode-plugin-memory-bank-final-plan-455dcbda.md",
+			"fileId": "plan:vscode-plugin-memory-bank-final-plan-455dcbda",
+			"type": "plan",
+			"fingerprint": "03871365db9ba374235beab3e8b00c0698e7a3ac84597a19867558ccbb5d49cb",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--vscode-plugin-memory-bank-sync-flow-2aa8f1b8.md",
+			"fileId": "plan:vscode-plugin-memory-bank-sync-flow-2aa8f1b8",
+			"type": "plan",
+			"fingerprint": "8a9641184ad412a1ab01cecd627a117b3d1935245b7b952dbf7ad8f2f1132714",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank Sync 完整流程"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--vscode-plugin-memory-bank-sync-flow-en-2aa8f1b8.md",
+			"fileId": "plan:vscode-plugin-memory-bank-sync-flow-en-2aa8f1b8",
+			"type": "plan",
+			"fingerprint": "f820ebf2c4a654d5089eef677c845071d286ec03e4712cb9d2e2adb11fb9c4a0",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank Sync — Complete Flow"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--vscode-plugin-memory-bank-sync-flow-en-455dcbda.md",
+			"fileId": "plan:vscode-plugin-memory-bank-sync-flow-en-455dcbda",
+			"type": "plan",
+			"fingerprint": "3789185c556a26bffee6e933f58bec036cd9918a6def2781eee6add7c3982a2d",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank Sync — Complete Flow"
+		},
+		{
+			"path": "JOLLI-1316-device-to-device-sync-memory-bank/plan--vscode-plugin-transient-shamir-2aa8f1b8.md",
+			"fileId": "plan:vscode-plugin-transient-shamir-2aa8f1b8",
+			"type": "plan",
+			"fingerprint": "c4f4b709139dc7c476a04bf3345a9b9e61a45ffdf28bbce4f1e65faf5f5b87e2",
+			"source": {
+				"branch": "JOLLI-1316-device-to-device-sync-memory-bank"
+			},
+			"title": "Personal Memory Bank — Cross-Device Sync for the VS Code Plugin"
+		},
+		{
+			"path": "JOLLI-1453-push-memory-show-DuplicateNameError/plan--vscode-plugin-transient-shamir-cffadea0.md",
+			"fileId": "plan:vscode-plugin-transient-shamir-cffadea0",
+			"type": "plan",
+			"fingerprint": "1fd337ef3584fc695e73d43f96023c7c531858ef39a3835cfe6d94d8a146cd05",
+			"source": {
+				"branch": "JOLLI-1453-push-memory-show-DuplicateNameError"
+			},
+			"title": "Personal Memory Bank — Cross-Device Sync for the VS Code Plugin"
+		},
+		{
+			"path": "keep-personal-space-same-as-git-backed-space/plan--frontend-traceparent-interceptor-path-b-ac6a8284.md",
+			"fileId": "plan:frontend-traceparent-interceptor-path-b-ac6a8284",
+			"type": "plan",
+			"fingerprint": "615c666396acebf0b4bca31c323a5fb9c9ca20b1188cedba27c8a184ca22ad48",
+			"updatedAt": "2026-06-11T07:23:15.929Z",
+			"source": {
+				"branch": "keep-personal-space-same-as-git-backed-space"
+			},
+			"title": "Plan: Surface backend-echoed `traceId` on the frontend"
+		},
+		{
+			"path": "keep-personal-space-same-as-git-backed-space/plan--valiant-percolating-bonbon-ac6a8284.md",
+			"fileId": "plan:valiant-percolating-bonbon-ac6a8284",
+			"type": "plan",
+			"fingerprint": "1dce7e9d49496c38a0aaf3bb53201041fbcd5e4111f8f93b7a6ca9293b68ef79",
+			"updatedAt": "2026-06-11T07:23:15.931Z",
+			"source": {
+				"branch": "keep-personal-space-same-as-git-backed-space"
+			},
+			"title": "Plan: Add Trace ID to Logs (JOLLI-1451 — client-side share)"
+		},
+		{
+			"path": "keep-personal-space-same-as-git-backed-space/plan--JOLLI-1597-github-ratelimit-redesign-ac6a8284.md",
+			"fileId": "plan:JOLLI-1597-github-ratelimit-redesign-ac6a8284",
+			"type": "plan",
+			"fingerprint": "6eabc7efaeee09299a28b442ce3bbcd9d22fe9b45f1b7cbabd02d08d90c2a562",
+			"updatedAt": "2026-06-11T07:23:15.931Z",
+			"source": {
+				"branch": "keep-personal-space-same-as-git-backed-space"
+			},
+			"title": "GitHub 限速子系统重构方案 (JOLLI-1597)"
+		},
+		{
+			"path": "keep-personal-space-same-as-git-backed-space/plan--personal-space-vault-git-gleaming-planet-ac6a8284.md",
+			"fileId": "plan:personal-space-vault-git-gleaming-planet-ac6a8284",
+			"type": "plan",
+			"fingerprint": "3caf90089dba3aa60ec415c8a886dd756de3afc96081ccf75b1709cabf978fcb",
+			"updatedAt": "2026-06-11T07:23:15.932Z",
+			"source": {
+				"branch": "keep-personal-space-same-as-git-backed-space"
+			},
+			"title": "后续统一（2026-06-11 追加）：git-source 行构造 + marker 刷新"
+		},
+		{
+			"path": "keep-personal-space-same-as-git-backed-space/unify-vault-spaces-with-git-backed-doc-identity-an-127d88db.md",
+			"fileId": "127d88db984712fef9fd550e209317f405cb48d3",
+			"type": "commit",
+			"fingerprint": "f2571737b3bdf03140934e32946ad4ac53ca8981c6aa3231383ef0516bd1ad34",
+			"source": {
+				"commitHash": "127d88db984712fef9fd550e209317f405cb48d3",
+				"branch": "keep-personal-space-same-as-git-backed-space",
+				"generatedAt": "2026-06-11T07:47:54.802Z"
+			},
+			"title": "Unify vault spaces with git-backed doc identity and shared git logic"
+		},
+		{
+			"path": "_wiki/topic--cli-oauth-login-flow.md",
+			"fileId": "wiki-topic-cli-oauth-login-flow",
+			"type": "wiki",
+			"fingerprint": "571d9b823fa74220b40a3c47b580564aaa40430107dd1f54afc27ea69c7e930a",
+			"source": {
+				"generatedAt": "2026-06-11T07:25:41.803Z"
+			},
+			"title": "CLI OAuth & Re-Login Flow"
+		},
+		{
+			"path": "_wiki/topic--push-memory-duplicate-name.md",
+			"fileId": "wiki-topic-push-memory-duplicate-name",
+			"type": "wiki",
+			"fingerprint": "d8b26b5898f8e66120abfaa3a338e1c7f0f0877884a78bb4e7b9d2e62c6293e8",
+			"source": {
+				"generatedAt": "2026-06-11T07:30:44.109Z"
+			},
+			"title": "Push Memory Duplicate Name Error (JOLLI-1453)"
+		},
+		{
+			"path": "_wiki/topic--subdomain-resolution.md",
+			"fileId": "wiki-topic-subdomain-resolution",
+			"type": "wiki",
+			"fingerprint": "c9299108d5fd48b8b338b2b039bc2297089c4e4ebd8373499c0911902c4166ef",
+			"source": {
+				"generatedAt": "2026-06-11T07:25:41.803Z"
+			},
+			"title": "Subdomain Resolution & Reserved Names"
+		},
+		{
+			"path": "_wiki/topic--device-api-key-scoping.md",
+			"fileId": "wiki-topic-device-api-key-scoping",
+			"type": "wiki",
+			"fingerprint": "c0f1b3f4294ccb994fcbbb104d7d0a774b90a7a7a0097c8fd769bd6c643d6573",
+			"source": {
+				"generatedAt": "2026-06-11T07:30:44.109Z"
+			},
+			"title": "Per-Device API Key Scoping (device_label)"
+		},
+		{
+			"path": "_wiki/topic--personal-memory-bank-cross-device-sync.md",
+			"fileId": "wiki-topic-personal-memory-bank-cross-device-sync",
+			"type": "wiki",
+			"fingerprint": "f0a5d4971c73852c1a727df368b9404f6d81a676a561ad2ed65b3f7f62ebc786",
+			"source": {
+				"generatedAt": "2026-06-11T07:30:44.109Z"
+			},
+			"title": "Personal Memory Bank Cross-Device Sync (JOLLI-1316)"
+		},
+		{
+			"path": "_wiki/topic--vault-write-lock-and-history.md",
+			"fileId": "wiki-topic-vault-write-lock-and-history",
+			"type": "wiki",
+			"fingerprint": "de4db1b203d53bb0035fcbe54f60e0b698293f2378bedadf213acd95dac87004",
+			"source": {
+				"generatedAt": "2026-06-11T07:30:44.109Z"
+			},
+			"title": "Vault Write Lock, History & Real-Time Lock Sync (JOLLI-1577)"
+		},
+		{
+			"path": "_wiki/topic--backend-git-cli-refactor.md",
+			"fileId": "wiki-topic-backend-git-cli-refactor",
+			"type": "wiki",
+			"fingerprint": "63cefc624bb2adcc8cd3638f1e9c42e6ad614bdc7cd7c6e7e5dcf4c53564758b",
+			"source": {
+				"generatedAt": "2026-06-11T07:47:55.042Z"
+			},
+			"title": "Backend Git CLI Refactor (GitExec / GitRepo / GitClone)"
+		},
+		{
+			"path": "_wiki/topic--trace-id-log-correlation.md",
+			"fileId": "wiki-topic-trace-id-log-correlation",
+			"type": "wiki",
+			"fingerprint": "2c6c036aa2b2e34d2590859459782a3ec182e77e0b7c070add08eddc28153979",
+			"source": {
+				"generatedAt": "2026-06-11T07:30:44.109Z"
+			},
+			"title": "End-to-End Trace ID & Log Correlation (JOLLI-1451)"
+		},
+		{
+			"path": "_wiki/topic--prompt-template-versioning.md",
+			"fileId": "wiki-topic-prompt-template-versioning",
+			"type": "wiki",
+			"fingerprint": "58a02021a3d19fe9b746dc3b043be2099d0f2cfeb2f433c49956531121e58d58",
+			"source": {
+				"generatedAt": "2026-06-11T07:25:41.803Z"
+			},
+			"title": "Prompt Template Versioning"
+		},
+		{
+			"path": "_wiki/topic--vault-token-caching.md",
+			"fileId": "wiki-topic-vault-token-caching",
+			"type": "wiki",
+			"fingerprint": "674b287e57ef32f31727a18ecd3db8749cf7ebeb035db1379232d3ce71fc421d",
+			"source": {
+				"generatedAt": "2026-06-11T07:25:41.803Z"
+			},
+			"title": "Vault Token Caching & Space Provisioning Fast Path"
+		},
+		{
+			"path": "_wiki/topic--git-backed-spaces.md",
+			"fileId": "wiki-topic-git-backed-spaces",
+			"type": "wiki",
+			"fingerprint": "31c9bb08a142359d6effbcace7195070577e389c7ee567cf99b83b5e36e8400f",
+			"source": {
+				"generatedAt": "2026-06-11T07:47:55.042Z"
+			},
+			"title": "Git-Backed Spaces (Company/JolliMemory)"
+		},
+		{
+			"path": "_wiki/topic--github-rate-limiting-subsystem.md",
+			"fileId": "wiki-topic-github-rate-limiting-subsystem",
+			"type": "wiki",
+			"fingerprint": "70dea8a925db866423ee261d85ef4b9fab3c11b5f70f383b08c573e75fbcffe0",
+			"source": {
+				"generatedAt": "2026-06-11T07:30:44.109Z"
+			},
+			"title": "GitHub Rate-Limiting Subsystem Refactor (JOLLI-1696/JOLLI-1597)"
+		},
+		{
+			"path": "_wiki/topic--git-backing-webhook-reindex.md",
+			"fileId": "wiki-topic-git-backing-webhook-reindex",
+			"type": "wiki",
+			"fingerprint": "45d8a98025af35e88a1b180523faa9aadd2ca889b40020c8d3c3ab53915d759d",
+			"source": {
+				"generatedAt": "2026-06-11T07:25:41.803Z"
+			},
+			"title": "Git-Backing Push-Reindex Webhook & Consumer Jobs (JOLLI-1714)"
+		},
+		{
+			"path": "_wiki/topic--memory-space-as-source.md",
+			"fileId": "wiki-topic-memory-space-as-source",
+			"type": "wiki",
+			"fingerprint": "a706327bba4fdf0c9054e91979bad3c749c618571c47ed91a2e397e6000a0c69",
+			"source": {
+				"generatedAt": "2026-06-11T07:30:44.109Z"
+			},
+			"title": "Jolli Memory Space as Content Source (JOLLI-1336)"
+		},
+		{
+			"path": "_wiki/topic--ui-title-strip-icon-fix.md",
+			"fileId": "wiki-topic-ui-title-strip-icon-fix",
+			"type": "wiki",
+			"fingerprint": "93985988b9085d44206739f2f614aaa3d6b656be1bf7f3ff44ee75884fbaafe1",
+			"source": {
+				"generatedAt": "2026-06-11T07:30:44.109Z"
+			},
+			"title": "UI Title-Strip Regex & Space Icon Fix (JOLLI-1437)"
+		},
+		{
+			"path": "_wiki/topic--vault-jrn-numeric-id-deprecation.md",
+			"fileId": "wiki-topic-vault-jrn-numeric-id-deprecation",
+			"type": "wiki",
+			"fingerprint": "9c7ee87a8af1f02a930db97cf6dcc02a2ab230a484c4e2ee5ded8702efc98ab3",
+			"source": {
+				"generatedAt": "2026-06-11T07:47:55.042Z"
+			},
+			"title": "Vault JRN as Sole Document Identifier (Deprecate Numeric ID)"
+		},
+		{
+			"path": "_wiki/_index.md",
+			"fileId": "wiki-index",
+			"type": "wiki",
+			"fingerprint": "d48547ae3c011e32f1bed42dc7c9c54af71f32ec4b3702c0af787f7ceefc1858",
+			"source": {
+				"generatedAt": "2026-06-11T07:52:15.955Z"
+			},
+			"title": "jolli Knowledge Wiki"
+		}
+	]
+}

@@ -1,0 +1,283 @@
+{
+	"version": 1,
+	"commitHash": "156bd683a79cdb90cebaf72baa255c5d349b2474",
+	"commitMessage": "WIP: git-backed spaces snapshot before switching branches",
+	"commitDate": "2026-06-03T09:02:19.000Z",
+	"planSlug": "convert-spaces-git-implementation-plan-156bd683",
+	"originalSlug": "convert-spaces-git-implementation-plan",
+	"summary": "The developer implemented the core backend pipeline for git-backed Company/JM spaces (Phases 1-8 core), including schema foundations, read/write paths, flush engine, factory routing, reconcile primitives, search service, site methods, migration service, and space creation entry point, while also fixing pre-existing flaky GitHub App tests by adding missing network mocks.",
+	"steps": [
+		{
+			"id": "phase0-efs",
+			"description": "EFS + git 基准测试（设计 §6 #6）：在 EFS 实测 ls-tree/git grep/冷 clone 的 p50/p99，对比本地盘",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase0-deps",
+			"description": "删表前清依赖盘点：盘点 git_space_docs、doc_drafts、sync_commits* 全部消费者；确认无线上 article 空间",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase1-ownershipclass",
+			"description": "Space 加 ownershipClass + binding(ownershipClass,repoFullName,rootPath)，增量、保留 backingType/metadata.vault",
+			"status": "completed",
+			"note": "Added ownershipClass, gitRepo, gitRootPath as optional nullable fields to both backend Space.ts and common Space.ts, with a migration adding the columns. Fields were made optional (not required) after a typecheck pass revealed ~25 test literal breakages — a deliberate trade-off to avoid touching every test mock."
+		},
+		{
+			"id": "phase1-docedits",
+			"description": "新建 doc_edits 表（doc_id PK FK→docs、content、updated_user_ids JSONB、created_at、updated_at）",
+			"status": "completed",
+			"note": "DocEdits model, DocEditsDao (with co-author merging upsert and snapshot-precise deleteCommitted), and the migration are all present with full unit tests. The design decision to use Postgres instead of Redis (unlike personal vault) was made for durability across restarts — no separate recovery mechanism needed."
+		},
+		{
+			"id": "phase1-config",
+			"description": "Config 加 GIT_BACKED_SPACES_ENABLED（默认 false）",
+			"status": "completed",
+			"note": "Added to Config.ts with BooleanSchema.default('false'). The kill-switch semantics were later refined in SpaceRouter: flag-off now silently degrades jolli backing to DB rather than returning 409, so the frontend can always send the preference without knowing flag state."
+		},
+		{
+			"id": "phase1-backup",
+			"description": "docs 备份工具（pg_dump/docs_backup_pre_git，逐租户）",
+			"status": "completed",
+			"note": "SpaceGitMigrationBackup.ts implements an in-schema table copy (CREATE TABLE ... AS TABLE docs) rather than pg_dump, running in-process per tenant schema. Idempotent via to_regclass check. The skeleton is present but not yet wired into a batch job."
+		},
+		{
+			"id": "phase1-ensurerepo",
+			"description": "ensureRepoForSpace(space)：泛化 JolliVaultProvisioningService，按空间在 Jolli docs org 建/绑 repo、写 binding",
+			"status": "completed",
+			"note": "JolliVaultProvisioningService was refactored to extract ensureRepoForSpace as the core, with ensurePersonalRepoForUser becoming a thin wrapper. The interface was updated and MemoryBankSyncRouter tests were updated to include the new method stub."
+		},
+		{
+			"id": "phase1-token",
+			"description": "凭据/token 供给（F）：jolli org 的短时 installation token，复用 JolliVaultTokenUtil 缓存",
+			"status": "completed",
+			"note": "Token supply is wired through the existing mintVaultRepoScopedToken in SpaceRepoAccess.ts and SpaceGitMigrationService.ts. The resolveSpaceRepoAccess gate derives the repo name from the validated binding (never request input) to prevent traversal."
+		},
+		{
+			"id": "phase1-vault-backfill",
+			"description": "Personal vault ownershipClass+binding 回填（🔴，前移自 Phase 8）：为现有 vault 空间写 ownershipClass='jolli'、metadata.vault.repo→binding",
+			"status": "completed",
+			"note": "The backfill UPDATE was merged into the same migration as the DDL (per developer suggestion to consolidate), guarded by ownership_class IS NULL for idempotency. This was explicitly front-loaded to prevent Phase 4 routing from misrouting personal vault spaces before migration."
+		},
+		{
+			"id": "phase2-repoaccess",
+			"description": "resolveSpaceRepoAccess 鉴权闸口（设计 §6.1）",
+			"status": "completed",
+			"note": "SpaceRepoAccess.ts implements the four denial reasons (not_found, not_git_backed, forbidden, no_token) with full test coverage. mirrorPath is derived from the validated repoFullName binding, never from request input — the security invariant is explicitly tested."
+		},
+		{
+			"id": "phase2-overlay",
+			"description": "DocEditsOverlaySource：把 VaultMirrorContentSource 的叠加源从 Redis 抽象到 doc_edits",
+			"status": "completed",
+			"note": "DocEditsOverlaySource.ts converts doc_edits rows to VaultMutation[] (update ops only — deletes live in docs.deleted_at, not here). The DocPathResolver injection keeps it DB-agnostic and testable, with tests covering the skip-deleted-doc case."
+		},
+		{
+			"id": "phase2-tree",
+			"description": "读目录树：git ls-tree 取结构（懒加载）+ join docs.sort_order 排序 + doc_edits 叠加 + Redis 树缓存",
+			"status": "completed",
+			"note": "GitBackedSpaceContentProvider.getTreeContent joins mirror rows with docs.sort_order/id by path, and applyDocsIdentity merges DB-only folder rows (not yet committed) so they appear immediately. The VaultMirrorContentSource was generalized with optional repoFullName/rootPath to serve both personal vault and Company/JM paths without duplication."
+		},
+		{
+			"id": "phase2-readdoc",
+			"description": "读文档（git show <sha>:<path>，buffer 优先）；历史/diff（git log --follow/git diff）",
+			"status": "in_progress",
+			"note": "readDocument is implemented using a single mutations snapshot for consistency. However, the history/diff endpoint wiring against DocHistoryRouter (plan item C) is not present in the diff — only the core read method was built."
+		},
+		{
+			"id": "phase2-history",
+			"description": "历史/diff 端点（C，B7）：暴露 git 历史/diff 的 API，与既有 DocHistoryRouter 对账（复用/改造、勿重复造）",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase2-binary",
+			"description": "二进制/图片：只列树、不展示不编辑",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase2-reconcile",
+			"description": "git→docs reconcile 核心原语（🟠A，前移至此）：git diff --name-status -M→docs 同步（A/R/D/M）的纯函数核心",
+			"status": "completed",
+			"note": "SpaceGitReconcile.ts implements planReconcileOps (pure classifier) and applyReconcileOps (idempotent executor). GitRepo.diffNameStatus was added with NUL-parsing for CJK safety. The planner treats copies as inserts and plain modifications as no-ops, with all cases unit tested."
+		},
+		{
+			"id": "phase3-scheduler",
+			"description": "SpaceFlushScheduler：30min 空闲防抖（窗口重置）、重启恢复、按 (doc_id,updated_at) 快照精确清行、co-author 归属",
+			"status": "completed",
+			"note": "SpaceFlushScheduler.ts mirrors VaultFlushScheduler with in-flight serialization, lock-busy back-off, and recoverPending for restart recovery. Tenant-scoped DAOs are captured in the flush key at schedule time because detached setTimeout fires without tenant request context."
+		},
+		{
+			"id": "phase3-provider",
+			"description": "GitBackedSpaceContentProvider：内容写(create/update→doc_edits，无锁不 423)、结构写(rename/跨层级 move/folder→立即 commit)、delete(软删 deleted_at 即时 + git rm 搭 flush)、reorder/brain(纯 DB 不 commit)",
+			"status": "completed",
+			"note": "All write operations are implemented. Notably, structural writes (rename/move/folder) do NOT commit immediately — they update DB and re-buffer content via rebufferSubtree, letting the flush reconcile git. This was a key design decision made during the session after the developer reported folder/rename failures. The toPlainDoc helper was added to prevent Sequelize model getter stripping."
+		},
+		{
+			"id": "phase3-move",
+			"description": "move API 区分同级 vs 跨层级（C）：确认/改 move 端点带够信息——同级→reorder(纯 DB)、跨层级→git path 变更",
+			"status": "in_progress",
+			"note": "moveDoc is implemented in the provider delegating to docDao.moveDoc, but the plan's requirement to confirm/fix the move endpoint to carry enough information for the distinction is not evidenced in the diff — the router-level distinction is not explicitly addressed."
+		},
+		{
+			"id": "phase3-lock",
+			"description": "push 串行锁：per-space_id Redis SETNX；复用 buildAndPushCommit 的 stale-parent 重试",
+			"status": "completed",
+			"note": "GitBackedSpaceFlusher uses Redis SETNX (setnxpx) with a random lockOwner token and releaseIfEqual for safe release. The push engine from VaultWriteFlusher was reused by exporting its helpers (buildChangeSet, chunkChanges, pushChunkWithRetry) — a pure additive change with zero behavior impact on the personal vault path."
+		},
+		{
+			"id": "phase3-folder",
+			"description": ".jolli-folder 占位逻辑（仅空文件夹；不变式：占位⟺夹内无文章）",
+			"status": "completed",
+			"note": "buildFolderPlaceholderMutations in GitBackedSpaceFlusher derives placeholder mutations stateless from the alive docs tree — a leaf-empty folder (no document descendants, no child folders) gets the placeholder; folders with content get a delete mutation for it. This rides the normal flush commit, never an immediate one."
+		},
+		{
+			"id": "phase4-factory",
+			"description": "forSpace() 改双判别器过渡路由（🔴）：ownershipClass 有值→两级路由；ownershipClass 为空→回退旧判别器",
+			"status": "completed",
+			"note": "SpaceContentProviderFactory now checks GIT_BACKED_SPACES_ENABLED && ownershipClass==='jolli' && !isPersonal before falling through to legacy routing. The dual-discriminator design ensures unconverted spaces (null ownershipClass) continue using metadata.vault/backingType routing unchanged."
+		},
+		{
+			"id": "phase4-vault",
+			"description": "VaultWriteAwareContentProvider 取 repo 源从 metadata.vault 改读 binding（行为不变）",
+			"status": "in_progress",
+			"note": "VaultMirrorContentSource was generalized with optional repoFullName/rootPath overrides (defaulting to vaultRepoOf behavior), and VaultWriteAwareContentProvider was refactored to import shared VaultDocMapping helpers. However, the explicit switch from metadata.vault to binding for the personal vault provider's repo source is not fully evidenced."
+		},
+		{
+			"id": "phase5-reconcile",
+			"description": "diff reconcile push 钩子：mirror 收到 commit 后调 Phase 2 的 reconcile 核心同步 docs，幂等。需 per-space last_reconciled_sha",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase5-skippush",
+			"description": "跳过自推 push（E）：记下本服务刚 flush/结构写 push 的 commit sha，webhook 命中即跳过 reconcile",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase5-e2b",
+			"description": "SpaceRegenerationJob（B2）：E2B 浅 clone → 改文件 → push → reconcile；与 flush 共用 space_id 锁",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase5-pushrouter",
+			"description": "PushRouter：JM push → 按 ownershipClass → doc_edits → flush；repo→folder = git 目录",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase6-search",
+			"description": "SpaceSearchService：git grep(mirror) + doc_edits FTS 合并、按 docid 去重",
+			"status": "completed",
+			"note": "SpaceSearchService.searchGitBackedSpace implements hybrid search: grepMirrorPaths for committed content and doc_edits substring scan for in-flight edits, merged by docs.id with draft matches superseding committed matches. Snippets are present for draft matches only — the plan acknowledges this as an interim limitation pending RAG/semantic search."
+		},
+		{
+			"id": "phase6-endpoint",
+			"description": "搜索端点接线（C）：现有搜索 API 改走 SpaceSearchService（git-backed 空间）",
+			"status": "in_progress",
+			"note": "The provider's search method now delegates to searchGitBackedSpace, but explicit router-level wiring of the search endpoint to use this service for git-backed spaces is not evidenced in the diff."
+		},
+		{
+			"id": "phase7-site",
+			"description": "GitBackedSpaceContentProvider 实现 site 只读方法（listSiteArticles/getArticlesForSite/getSiteGenerationContent/getChangedArticles/checkIfNeedsUpdate）",
+			"status": "completed",
+			"note": "All site methods are implemented reading from the mirror snapshot. getChangedArticles uses a conservative full-rebuild model (all articles treated as 'updated') — commit-sha drift optimization is explicitly deferred. recordBuild is a no-op under this model."
+		},
+		{
+			"id": "phase8-pertenant",
+			"description": "per-tenant 灰度门控（D，可选）：在全局 flag 之上加租户允许名单，控制开通节奏",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase8-migrate",
+			"description": "migrateSpaceToGit(space)：导出存活 docs→.md→单 commit push→resolveMirrorRef 验证→翻 binding jolli→把该空间 docs.content 置 NULL",
+			"status": "in_progress",
+			"note": "SpaceGitMigrationService.ts implements the core migration including provisioning, serialization, baseline commit, mirror verification, path normalization, and binding stamp. However, docs.content is NOT set to NULL after migration — content is explicitly kept for rollback safety, with the column DROP deferred to final cutover."
+		},
+		{
+			"id": "phase8-audit",
+			"description": "迁移后一致性审计（H）：核对该空间 git 树 vs docs（path/计数/无孤儿）",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase8-guard",
+			"description": "DbMigrationGuardedProvider（泛化 PersonalDbMigrationGuardedProvider）：转换中冻结写(423)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase8-batchjob",
+			"description": "多租户批量 job：逐租户 schema、事务外、分批限速、断点续跑",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase8-cutover",
+			"description": "最后一次性删字段/表（B：晚于回滚窗口）：docs.content 列 DROP、backingType/metadata.vault、git_space_docs+其代码、doc_drafts、Redis pending 队列",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "fe-autosave",
+			"description": "编辑器 autosave → doc_edits（高频自动保存，替代 save-on-blur 语义）",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "fe-history",
+			"description": "历史/diff 视图（取代 GapAnalysis.tsx，B7）",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "fe-tree",
+			"description": "目录树渲染改走新 API（懒加载、顺序来自 DB）",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "fe-423",
+			"description": "423 提示仅保留 personal vault：Company/JM 编辑不再 423，去掉/调整相应提示",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "fe-trash",
+			"description": "回收站 UI（软删语义，复用现有）",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "fe-search",
+			"description": "搜索 UI 接新端点",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "b3-changeset",
+			"description": "并行轨：Changeset → git（B3，独立排期）：sync_commits/sync_commit_files/sync_commit_file_reviews + merge queue 的废除",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "observability",
+			"description": "并行轨：可观测性（I）：flush 延迟 / push 锁竞争 / GitHub REST 额度 / EFS 磁盘水位的指标与告警；迁移 job 进度与失败率",
+			"status": "not_started",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 120526,
+		"outputTokens": 5137,
+		"apiLatencyMs": 118432,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

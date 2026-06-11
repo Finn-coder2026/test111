@@ -1,0 +1,51 @@
+{
+	"version": 5,
+	"commitHash": "2421b98966d669bd8367d9133e67faa086a7cd12",
+	"commitMessage": "Route git-backed doc deletes through JRN endpoint for vault and docs-table spaces",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-08T06:07:36.000Z",
+	"branch": "conflict-resolution-rules-and-auto-merge-logic",
+	"generatedAt": "2026-06-08T06:08:01.416Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 8,
+	"conversationTurns": 4,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 11002,
+		"outputTokens": 869,
+		"apiLatencyMs": 24629,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 5,
+		"insertions": 107,
+		"deletions": 34
+	},
+	"topics": [
+		{
+			"title": "Fix delete routing for git-backed article spaces via shared JRN path",
+			"trigger": "A code review flagged a critical bug: deleting a document in a git-backed article space (not just the personal vault) would silently fail with a 404, because the delete request was sent to a route that looks up documents by a database ID — but git-backed spaces expose synthetic identifiers that have no matching database row.",
+			"response": "- `useSpaceTree.ts` was updated to replace the vault-only condition with a broader check covering all git-backed spaces. Both the personal vault and docs-table git-backed spaces now route delete operations through the JRN-addressed endpoint. The optimistic trash update and post-delete trash check are also skipped for both space types, since neither supports recoverable deletion.\n- `ArticleDraft.tsx` received the same routing fix for the inline article delete action, replacing the vault-only branch with the same generalized git-backing check so both entry points behave consistently.\n- `GitBackingWriteAwareContentProvider.ts` was hardened on the backend to reject delete attempts on read-only virtual nodes (e.g. binary or image files surfaced in the tree for display only). Previously only folders were rejected up front; staging a delete for a non-editable file would create a stuck pending edit that the commit worker could never fulfill.",
+			"decisions": "- **Generalize the condition rather than add a separate branch**: The vault and docs-table git-backed spaces share the same fundamental constraint — synthetic tree identifiers that the by-ID soft-delete route cannot resolve. Encoding both cases under a single \"uses git delete\" flag keeps the two call sites (tree hook and article editor) consistent and prevents the same class of bug from recurring if a third git-backed space type is introduced later.\n- **Reject read-only virtual nodes at the provider layer, not the API layer**: Blocking the delete before any database write is attempted avoids a failure mode where a pending edit row is created but can never be committed. Catching it at the outermost API boundary would require the caller to understand internal git-backing constraints; catching it in the provider keeps that knowledge co-located with the code that understands which nodes are editable.\n- **Keep soft-delete for migration-pending DB-backed personal spaces**: A personal space that has not yet migrated to git backing shares the `isPersonal` flag but still has real database rows and supports recoverable deletion. The routing condition checks the actual backing type rather than the personal-space flag to avoid incorrectly routing those spaces through the hard-delete path and stripping users of trash/restore functionality.",
+			"filesAffected": [
+				"frontend/src/hooks/useSpaceTree.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"backend/src/services/space-content/GitBackingWriteAwareContentProvider.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1695",
+	"recap": "Deleting a document in a git-backed article space now works correctly. Previously, the delete action in both the document tree and the article editor sent the request to a route that resolves documents by database ID — an approach that always fails for git-backed spaces, which expose synthetic identifiers with no corresponding database row. The fix routes all git-backed deletes, not just those in the personal vault, through the identifier-addressed hard-delete endpoint that the backend already handled correctly.\n\nOn the backend, an additional gap was closed: attempting to delete a read-only virtual file (such as an image or binary surfaced in the tree for display purposes) now fails immediately with a clear error. Previously, the delete would proceed far enough to create a pending edit record that the background commit worker could never fulfill, leaving the space in a quietly broken state.",
+	"diffStats": {
+		"filesChanged": 5,
+		"insertions": 107,
+		"deletions": 34
+	},
+	"transcripts": [
+		"35c84ff5-8e81-4532-b82f-edb824a0786b"
+	]
+}

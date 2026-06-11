@@ -1,0 +1,133 @@
+{
+	"version": 4,
+	"commitHash": "7a7e4398743e116830cc83340dcc6114d618c0f4",
+	"commitMessage": "Part of JOLLI-1451: Replace W3C traceparent with custom x-jolli-trace header",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-01T11:13:55.000Z",
+	"branch": "JOLLI-1451-add-trace-id-to-logs",
+	"generatedAt": "2026-06-01T11:29:33.156Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1451",
+	"transcriptEntries": 11,
+	"conversationTurns": 5,
+	"plans": [
+		{
+			"slug": "valiant-percolating-bonbon-e3b9bc0f",
+			"title": "Plan: Add W3C Trace ID to Logs (JOLLI-1451 — client-side share)",
+			"editCount": 0,
+			"addedAt": "2026-06-01T11:02:06.247Z",
+			"updatedAt": "2026-06-01T11:14:41.512Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Replace W3C trace header with a simpler internal-only format",
+			"trigger": "The developer questioned whether the version prefix and sampling flag in the standard distributed tracing header had any real meaning within Jolli's own services, since the version is always the same constant and the sampling flag is never used to control what gets logged or recorded.",
+			"response": "- The core trace utility in the shared library was rewritten to produce and parse a two-segment `<traceId>-<spanId>` string instead of the four-segment W3C format. The `sampled` field was removed from the trace data structure entirely, and a new exported constant was introduced to hold the header name so it has a single authoritative definition across all services.\n- Every service that reads or writes the trace header — the backend middleware, the frontend HTTP client, the manager proxy layer, and the CORS configuration — was updated to use the new header name and the new two-segment format. The backend's CORS allowed-headers list was updated at the same time, which also corrected a pre-existing gap where other custom headers the client was already sending had never been explicitly whitelisted.",
+			"decisions": "- **Dropping version and sampling rather than keeping them**: Both fields were confirmed to carry no actionable information in Jolli's closed loop. The version byte is a hardcoded constant that never changes, and the sampling flag is parsed and forwarded but never consulted to suppress or enable any logging. Keeping them would have been pure overhead — extra bytes on every request and extra fields in every log line — with no behavioral benefit until a future observability integration is actually built.\n- **Renaming the header instead of keeping `traceparent`**: The W3C specification reserves the `traceparent` name for the four-segment format. Sending a two-segment value under that name risks silent rejection or misinterpretation by any standards-aware proxy, load balancer, or APM agent in the path. A custom name makes the non-standard format explicit and avoids that class of subtle interoperability failure.\n- **Centralizing the header name as a shared constant**: Rather than letting each service hardcode the header string independently, a single exported constant was introduced in the shared library. This prevents the header name from drifting across services over time and makes a future rename a one-line change.",
+			"filesAffected": [
+				"common/src/util/TraceContext.ts",
+				"backend/src/util/TraceMiddleware.ts",
+				"common/src/core/Client.ts",
+				"backend/src/AppFactory.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Fix auth audit events losing their request correlation ID",
+			"trigger": "After the tracing changes, logout and session-revocation audit records were being written with a null request identifier because the audit code was still reading a legacy request header that clients no longer send.",
+			"response": "Both audit hook sites in the authentication configuration — the logout handler and the session-revocation handler — were updated to read the request correlation ID from the active trace context instead of from the old request header. This aligns them with how the rest of the audit system already derives the request ID, so all audit events for a given request now share the same identifier.",
+			"decisions": "- **Reading from the active trace context rather than the request header**: The trace middleware runs before the auth hooks and stores the trace in a request-scoped context, so the trace ID is always available there for any code running within a request. Reading from the header directly was fragile because it depended on clients sending a specific header name that had already been changed, whereas the context-based approach is insulated from header naming decisions.",
+			"filesAffected": [
+				"backend/src/auth/BetterAuthConfig.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Stop false failure warnings for expected unauthenticated responses",
+			"trigger": "The frontend utility that reports trace IDs on failed requests was incorrectly treating normal \"not logged in\" probe responses as failures, which would spam the console with misleading warnings during OAuth flows and invitation acceptance.",
+			"response": "The trace reporter's request-filtering logic was updated in two ways: the URL matching was changed from a substring search on the full URL string to a check against just the path portion, eliminating false matches from query parameters or third-party URLs; and the list of endpoints whose error responses are expected and should be silently ignored was expanded to include the session-check endpoint that invitation and OAuth flows poll repeatedly while waiting for login to complete.",
+			"decisions": "- **Matching on the URL path rather than the full string**: The original substring approach would incorrectly classify requests to external services whose URLs happened to contain the API path segment, or requests where the path appeared in a query parameter. Restricting the match to the pathname makes the classification robust without requiring an exact match, which preserves compatibility if the API is ever served under a path prefix.\n- **Suppressing by path prefix rather than exact match**: Using a prefix check rather than exact equality means the suppression still works correctly if the endpoint is ever mounted under a tenant-specific path segment, which is a real deployment pattern in this codebase.",
+			"filesAffected": [
+				"frontend/src/util/TraceIdReporter.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		},
+		{
+			"title": "Remove redundant field from trace parsing output",
+			"trigger": "A code review noted that the trace parser was returning a field that duplicated information already present under a different name in the same object, creating confusion about which field to use.",
+			"response": "The `parentSpanId` field was removed from the return value of the trace header parser. In the parsing context this field was always identical to the `spanId` field, making it meaningless. The field is still set correctly in the trace continuation function, where it has genuine semantic value as the identifier of the upstream span that the current span descends from.",
+			"decisions": "- **Removing only the redundant parse-site occurrence, not the field everywhere**: The field carries real meaning when a new span is being forked from an inbound trace — it records which upstream span is the parent of the newly minted span. Removing it from the parser output eliminates the confusing case where two fields in the same object always hold the same value, while preserving the field where it is semantically distinct.",
+			"filesAffected": [
+				"common/src/util/TraceContext.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		}
+	],
+	"recap": "This commit replaced the standard W3C `traceparent` header with a custom `x-jolli-trace` header carrying a simplified two-segment format — just a trace ID and span ID, with no version prefix or sampling flags. The decision emerged from a detailed conversation about what information actually carries value in a closed internal system: the version byte is always the same constant, and the sampling flag is never consulted to gate any behavior, so both were judged pure noise. Renaming the header off the W3C-reserved name prevents standards-aware network middleboxes from rejecting the non-conforming value. Alongside the format change, a review of the tracing feature surfaced several correctness issues that were also fixed: auth audit events were reading a request ID header that clients no longer send, a trace-reporting utility was incorrectly flagging expected \"not logged in\" responses as failures, and a redundant field in the trace parsing output was removed. All tests and type definitions were updated to match the new two-segment format throughout the backend, frontend, and shared library.",
+	"diffStats": {
+		"filesChanged": 21,
+		"insertions": 205,
+		"deletions": 210
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "0b6d30bfa857bf58c0846f7d9ee7cf04fdaa7083",
+			"commitMessage": "Part of JOLLI-1451: Replace W3C traceparent with custom x-jolli-trace header",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-06-01T11:13:55.000Z",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"generatedAt": "2026-06-01T11:16:23.426Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"ticketId": "JOLLI-1451",
+			"transcriptEntries": 4,
+			"conversationTurns": 2,
+			"diffStats": {
+				"filesChanged": 21,
+				"insertions": 193,
+				"deletions": 209
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "e3b9bc0f25a5dc550f36077d39b4db7acfc2a1a3",
+					"commitMessage": "Part of JOLLI-1451: Replace W3C traceparent with custom x-jolli-trace header",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-06-01T11:13:55.000Z",
+					"branch": "JOLLI-1451-add-trace-id-to-logs",
+					"generatedAt": "2026-06-01T11:15:01.264Z",
+					"commitType": "commit",
+					"commitSource": "plugin",
+					"transcriptEntries": 37,
+					"conversationTurns": 18,
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 44258,
+						"outputTokens": 1740,
+						"apiLatencyMs": 45852,
+						"stopReason": null,
+						"source": "jolli-proxy"
+					},
+					"stats": {
+						"filesChanged": 21,
+						"insertions": 191,
+						"deletions": 209
+					},
+					"ticketId": "JOLLI-1451",
+					"diffStats": {
+						"filesChanged": 21,
+						"insertions": 191,
+						"deletions": 209
+					}
+				}
+			]
+		}
+	]
+}

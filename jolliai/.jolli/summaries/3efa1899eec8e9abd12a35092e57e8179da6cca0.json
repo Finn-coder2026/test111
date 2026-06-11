@@ -1,0 +1,102 @@
+{
+	"version": 5,
+	"commitHash": "3efa1899eec8e9abd12a35092e57e8179da6cca0",
+	"commitMessage": "Add network error classification, auto-reconcile dirty vault, and onLockedWait UI feedback to sync engine",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-20T10:52:49+08:00",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-20T07:52:55.450Z",
+	"commitType": "rebase",
+	"commitSource": "cli",
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-3fc373e7",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 4,
+			"addedAt": "2026-05-19T10:53:49.068Z",
+			"updatedAt": "2026-05-20T02:53:37.583Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Unified network error classification to suppress false sync failure alerts",
+			"trigger": "When the sync engine hit transient network problems — TLS handshake failures, DNS resolution errors, dropped connections — it reported these as hard \"Sync failed\" errors in the status bar, alarming users about environmental issues they couldn't fix and that would resolve on the next retry.",
+			"response": "- Added `isNetworkErrorMessage` to `GitVaultClient.ts`, a pattern-matching classifier covering GnuTLS/OpenSSL handshake failures, DNS errors, connection timeouts, dropped sockets, curl error codes, and early EOF conditions. The function is exported so it can be used at every git operation call site in the engine.\n- Updated `SyncEngine.ts` to consult the classifier at both the fetch/clone path (`fetchOrCloneWithRetry`) and the pull-rebase catch block, routing matched errors to `lastError.code = \"network\"` instead of `\"fetch_failed\"` or `\"pull_failed\"`. The push hard-failure branch received the same treatment. The priority order at each call site preserves existing auth and repo-missing recovery paths — network classification only fires when neither of those signals is present.",
+			"decisions": "- **Silent UI for network errors, alarming UI for logic errors**: The core trade-off was whether to show any error indicator for transient network failures. The decision was to keep the status bar neutral (no red alert) for network-class errors, since these resolve on the next poll tick and the user has no actionable response. True logic failures — bad object references, unstaged changes blocking rebase, authentication problems — still surface as red errors because those require user or developer attention.\n- **Broad pattern matching over strict error codes**: Git does not expose structured error codes; all failure information comes through stderr strings that vary by git version, TLS backend (GnuTLS vs OpenSSL), and OS. The classifier uses intentionally broad regex patterns, accepting that occasional false positives (a network-flavored message that isn't actually transient) are less harmful than false negatives that leave users staring at a red error for a benign blip.",
+			"filesAffected": [
+				"cli/src/sync/GitVaultClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Status bar feedback during vault lock wait instead of silent spinner",
+			"trigger": "When the Jolli backend locked the vault (returning a 423 response), the sync engine would silently retry for up to nine minutes while the status bar showed only \"Syncing…\". Users had no way to know why sync was taking so long or that the backend was busy.",
+			"response": "- Added a `VaultLockedWaitInfo` interface to `SyncTypes.ts` and an `onLockedWait` optional callback to `SyncEngineOpts` in `SyncEngine.ts`. The engine fires this callback before each backoff sleep in the mint retry loop, passing the current attempt number, total attempts, next retry delay, and a human-readable message. Errors thrown by the callback are caught and logged so a misbehaving UI handler cannot abort the retry loop.\n- Threaded the callback through `BootstrapOpts` in `SyncBootstrap.ts` and wired it in the VS Code orchestrator (`VsCodeSyncBootstrap.ts`), where the closure captures the status bar reference and calls `setSyncState(\"offline\", { failedCode: \"vault_locked\", lastError: \"...(retry N/M in Xs)\" })` immediately on each lock response — flipping the status bar to \"Personal Space busy\" without waiting for the round to end.",
+			"decisions": "- **Mid-round state update rather than a separate UI channel**: Updating the status bar mid-round by calling the same `setSyncState` path used for round completion was chosen over introducing a dedicated \"waiting\" state. This reuses existing rendering logic and avoids a new state machine branch. The trade-off is that the status bar briefly looks like the round ended (offline state) when it hasn't — but since `StatusBarManager` is stateless and the round's true final state overwrites it on completion, this is visually harmless and architecturally simpler.\n- **Callback errors must not abort retries**: The retry loop is the load-bearing mechanism for vault lock recovery; a UI handler throwing (e.g. due to a disposed VS Code extension context) must never prevent the engine from completing its retry schedule. Wrapping the callback in try/catch with a warn log keeps the UI integration decoupled from the engine's correctness guarantees.",
+			"filesAffected": [
+				"cli/src/sync/SyncTypes.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncBootstrap.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Auto-reconcile user-edited vault files before pulling to prevent offline failures",
+			"trigger": "Users who manually deleted or edited files inside the local vault clone caused the sync engine to crash rounds offline. The pull operation refused to run when the working tree had uncommitted changes, and the engine had no recovery path for this — it simply went offline and stayed there.",
+			"response": "- Added `hasUncommittedChanges` to `GitVaultClient.ts`, which runs `git status --porcelain` and returns true if any tracked or untracked changes exist in the working tree.\n- Inserted a pre-pull reconciliation step in `SyncEngine.ts` (`doRound`) that calls `hasUncommittedChanges` before the pull-rebase phase. If the vault is dirty, the engine stages all changes and commits them with a `[jolli-mb] reconcile: user-modified vault entries` message. Failures in this step are logged as warnings but do not abort the round — the pull-rebase itself remains the authoritative gate and will surface a clear error if the tree is still dirty.",
+			"decisions": "- **Non-fatal auto-reconcile rather than hard failure**: The vault is explicitly designed to be user-editable, so dirty state is a legitimate condition rather than an error. Making the reconcile step non-fatal (log and continue) means a transient failure during staging — such as a disk permission glitch — doesn't take the round offline unnecessarily. The pull-rebase step that follows will catch any remaining dirty state and report it clearly.\n- **Commit rather than discard dirty changes**: Staging and committing the user's edits (rather than stashing or resetting them) preserves the user's intent and pushes their manual changes to the vault on the next successful sync. This aligns with the Memory Bank design principle that the vault reflects the user's actual state, not just what the engine wrote.",
+			"todo": "Lock release robustness on WSL was identified as a follow-up: the `releaseIfOwned` path occasionally leaves a stale lock file behind after a failed round, causing subsequent sync attempts to be blocked for up to five minutes. This was observed in the session but not fixed in this commit.",
+			"filesAffected": [
+				"cli/src/sync/GitVaultClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "This session tackled three distinct reliability gaps in the sync engine that were causing confusing or misleading behavior for users. First, the engine was crashing rounds offline whenever it encountered transient network failures (TLS handshakes, DNS errors, dropped connections) and surfacing these as alarming red \"Sync failed\" errors — a unified network error classifier was introduced so these environmental hiccups produce a neutral status instead. Second, when the web interface locked the vault, the client would silently spin in \"Syncing…\" for up to nine minutes with no feedback — a mid-round callback now flips the status bar to \"Personal Space busy\" as soon as the first lock response arrives. Third, user-edited files in the local vault clone were causing pull operations to hard-fail because the working tree was dirty — the engine now automatically stages and commits any uncommitted changes before attempting to pull, treating the vault as intentionally user-editable rather than a read-only cache.",
+	"diffStats": {
+		"filesChanged": 13,
+		"insertions": 454,
+		"deletions": 46
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "3fc373e778ed2911a3efe10e64d38917fc307f2a",
+			"commitMessage": "Add network error classification, auto-reconcile dirty vault, and onLockedWait UI feedback to sync engine",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-20T02:52:49.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T02:54:59.286Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 24,
+			"conversationTurns": 12,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 25225,
+				"outputTokens": 1898,
+				"apiLatencyMs": 47486,
+				"stopReason": null,
+				"source": "jolli-proxy"
+			},
+			"stats": {
+				"filesChanged": 13,
+				"insertions": 454,
+				"deletions": 46
+			},
+			"diffStats": {
+				"filesChanged": 13,
+				"insertions": 454,
+				"deletions": 46
+			}
+		}
+	],
+	"transcripts": [
+		"3fc373e778ed2911a3efe10e64d38917fc307f2a"
+	]
+}

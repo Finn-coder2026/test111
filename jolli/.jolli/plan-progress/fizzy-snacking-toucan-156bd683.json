@@ -1,0 +1,157 @@
+{
+	"version": 1,
+	"commitHash": "156bd683a79cdb90cebaf72baa255c5d349b2474",
+	"commitMessage": "WIP: git-backed spaces snapshot before switching branches",
+	"commitDate": "2026-06-03T09:02:19.000Z",
+	"planSlug": "fizzy-snacking-toucan-156bd683",
+	"originalSlug": "fizzy-snacking-toucan",
+	"summary": "The developer was building out the git-backed Company/JM spaces feature, implementing the schema foundations, read/write paths, flush engine, factory routing, search service, site methods, migration service, and space creation entry point — while also fixing pre-existing flaky GitHub App tests by adding missing network mocks.",
+	"steps": [
+		{
+			"id": "phase1-gitexec",
+			"description": "Create backend/src/util/GitExec.ts (no behavior change)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase1-publicgitclone",
+			"description": "Refactor PublicGitClone.ts to use GitExec (signatures unchanged for callers)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase1-gitspaceindexer",
+			"description": "Rewrite only readPrivateGithubRepo in GitSpaceIndexer.ts",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase1-rest-paths",
+			"description": "Leave REST paths untouched (conscious Phase-1 boundary)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase1-dedup",
+			"description": "Optional single-line dedup: have JolliVaultGitMirror.ts import authHeaderArg from GitExec",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase2-gitexec-additions",
+			"description": "GitExec additions: runGit gains optional env?, new runGitWithStdin",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase2-jollyvaultgitmirror",
+			"description": "JolliVaultGitMirror changes: delete local authHeaderArg/execFileAsync/runGitWithStdin, route all git calls through runGit/runGitWithStdin",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase3-gitrepo",
+			"description": "Create backend/src/util/GitRepo.ts with shared read/query operations",
+			"status": "in_progress",
+			"note": "GitRepo.ts received additions (48 lines added per diff) including new methods, but the full Phase 3 scope — lsTree with core.quotePath=false, showText/showBytes, revParse/tryRevParse, blobShaAt, commitMeta, log, runText, and the unified validateGitRef — is only partially addressed. The diff shows GitRepo.ts growing but the complete operation-level consolidation described in Phase 3 (replacing duplicated ops in PublicGitClone and JolliVaultGitMirror) was not the focus of this session."
+		},
+		{
+			"id": "phase3-domain-files",
+			"description": "Domain-file changes: PublicGitClone returns GitRepo, JolliVaultGitMirror read ops delegate to GitRepo, GitSpaceIndexer.readViaClone uses GitRepo",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "git-backed-schema",
+			"description": "Schema foundations: ownership_class, git_repo, git_root_path columns on spaces; doc_edits table; personal vault backfill migration",
+			"status": "completed",
+			"note": "The developer merged two originally separate migration files (DDL + backfill) into one after user suggestion, reasoning that the backfill has no independent lifecycle from the schema change. The migration is idempotent via ownership_class IS NULL guard. DocEdits model uses snapshot-precise deleteCommitted keyed on (docId, updatedAt) to prevent losing writes that arrive during a flush — a deliberate lock-free design decision."
+		},
+		{
+			"id": "git-backed-model-dao",
+			"description": "DocEdits model + DocEditsDao (upsert with co-author merge, listBySpace, deleteCommitted, listSpaceIdsWithEdits)",
+			"status": "completed",
+			"note": "Co-author merging (union editorUserId into updatedUserIds rather than creating new rows) was a deliberate design choice to keep flush simple (one row per doc) while preserving full attribution. The snapshot-precise clear prevents silent data loss during concurrent edits without requiring a write lock."
+		},
+		{
+			"id": "git-backed-config",
+			"description": "GIT_BACKED_SPACES_ENABLED kill-switch config flag",
+			"status": "completed",
+			"note": "Flag defaults to false to ship dark. The developer also wired flag-off to silently degrade to DB-backed space creation rather than returning an error, so the frontend can always send backing:{kind:'jolli'} without knowing the flag state — a deliberate UX simplification."
+		},
+		{
+			"id": "git-backed-provisioning",
+			"description": "ensureRepoForSpace generalization in JolliVaultProvisioningService",
+			"status": "completed",
+			"note": "Refactored ensurePersonalRepoForUser to delegate to a new ensureRepoForSpace(space) so both personal vault and Company/JM spaces share the same repo provisioning path. The interface was extended and MemoryBankSyncRouter tests required updating to add the new method to mock objects."
+		},
+		{
+			"id": "git-backed-read-path",
+			"description": "Read path: resolveSpaceRepoAccess, DocEditsOverlaySource, mirror read core generalization, VaultDocMapping extraction, GitBackedSpaceContentProvider read methods",
+			"status": "completed",
+			"note": "VaultMirrorContentSource was generalized with optional repoFullName/rootPath parameters (defaulting to personal vault behavior) so both personal vault and Company/JM spaces reuse the same mirror-read core. VaultDocMapping helpers were extracted to eliminate duplication between VaultWriteAwareContentProvider and the new provider. The docs identity join (overriding synthetic mirror IDs with stable docs.id + sort_order) was a key design decision to make URLs stable and ordering DB-controlled."
+		},
+		{
+			"id": "git-backed-write-path",
+			"description": "Write path: GitBackedSpaceFlusher, SpaceFlushScheduler, provider write methods (create/update/delete/reorder), structural writes (rename/move/folder), .jolli-folder placeholders",
+			"status": "completed",
+			"note": "The developer chose Option B (stateless orphan reconcile) over Option A (explicit pending_op column) for deriving deletes — the flush compares alive docs against the mirror tree rather than tracking each delete. Folder creation deliberately does NOT commit immediately; the .jolli-folder placeholder rides the next flush (design §4.1⑨). Rename/move use rebufferSubtree to capture content before the DB path change and re-buffer at new paths, letting the flush's orphan reconcile remove stale git paths. The restore path only clears deleted_at + arms flush; full git file re-materialization from frozen blobSha is a noted follow-up."
+		},
+		{
+			"id": "git-backed-factory",
+			"description": "Factory dual-discriminator routing: ownershipClass='jolli' && !isPersonal routes to GitBackedSpaceContentProvider",
+			"status": "completed",
+			"note": "The dual-discriminator transition design (ownershipClass set → new routing, null → legacy fallback) was implemented to allow space-by-space migration without breaking unconverted spaces. Personal vault (also 'jolli' but isPersonal) and customer spaces fall through to legacy routing. The personal vault backfill migration was front-loaded to Phase 1 to prevent Phase 4 routing from misrouting existing vault spaces."
+		},
+		{
+			"id": "git-backed-reconcile",
+			"description": "Reconcile core: planReconcileOps (pure planner) and applyReconcileOps (executor)",
+			"status": "completed",
+			"note": "The planner/executor split was deliberate — keeping the git-diff-to-ops mapping pure makes it testable and reusable across the read-path enrichment, migration baseline, and push hook. Copy (C) status is treated as a new doc insert at the destination rather than tracking the source, which simplifies the model."
+		},
+		{
+			"id": "git-backed-search",
+			"description": "Search service: git grep over committed mirror content + doc_edits substring scan for in-flight edits",
+			"status": "completed",
+			"note": "The hybrid approach (git grep for committed content + doc_edits scan for in-flight) was chosen to avoid the O(N) git show fan-out the earlier interim scan used. Draft matches supersede committed matches for the same doc. Snippets are only present for draft matches (committed grep returns paths, not bodies) — noted as an acceptable interim limitation pending RAG/semantic search."
+		},
+		{
+			"id": "git-backed-site-methods",
+			"description": "Site read-only methods: listSiteArticles, getArticlesForSite, getSiteGenerationContent, getChangedArticles, checkIfNeedsUpdate, recordBuild",
+			"status": "completed",
+			"note": "Conservative full-rebuild model was chosen (all articles treated as 'updated') rather than commit-sha drift optimization, which is deferred. recordBuild is a no-op under this model. The developer noted this is acceptable for the interim."
+		},
+		{
+			"id": "git-backed-migration",
+			"description": "migrateSpaceToGit service: serialize docs to blobs, push baseline commit, verify on mirror, normalize docs.path, stamp ownership_class binding",
+			"status": "completed",
+			"note": "A critical path normalization issue was discovered and fixed: git files use .md paths but DB docs.path had no extension, which would cause the read-path join to miss. The migration normalizes docs.path to the .md git path. Content is kept in docs.content for rollback safety — the column DROP is a separate final cutover step. The service is idempotent (already-migrated spaces return alreadyMigrated:true)."
+		},
+		{
+			"id": "git-backed-creation-entry",
+			"description": "Space creation entry point: POST /spaces with backing choice (jolli/customer), flag-off degrades gracefully",
+			"status": "completed",
+			"note": "The developer initially built a convert-to-git-backed endpoint but the user correctly pointed out this was wrong — the entry point should be at creation time, not as a post-hoc conversion. The three UX options (Start from scratch → kind:jolli, customer repo → kind:customer/501, Guided setup → existing flow unchanged) were confirmed with the user. Flag-off was changed from hard 409 to silent DB degradation so the frontend can always send backing:{kind:'jolli'} without knowing the flag state."
+		},
+		{
+			"id": "git-backed-github-app-tests",
+			"description": "Fix pre-existing flaky GitHubAppRouter tests timing out due to missing network mocks",
+			"status": "completed",
+			"note": "The developer initially dismissed these as flaky but the user pushed back, leading to a definitive stash-based proof that they were pre-existing. The root cause was tests making real fetch calls to api.github.com that hang in network-restricted environments. The fix added default no-op spies for uninstallGitHubApp and cleanupOrphanedGitHubAppInstallations in beforeEach (DRY pattern matching the file's existing convention) rather than per-test, without touching any production code."
+		},
+		{
+			"id": "git-backed-space-router-backing",
+			"description": "SpaceRouter local CreateSpaceRequest interface updated with backing field; SpaceBackingChoice type in common",
+			"status": "completed",
+			"note": "A subtle shadowing bug was discovered during typecheck: SpaceRouter has its own local CreateSpaceRequest interface that shadowed the common type, so adding backing to common had no effect on the router. The fix required adding backing to both the common type and the local interface. The customer option returns 501 to reserve the API contract for B1 without shipping incomplete behavior."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 125943,
+		"outputTokens": 3058,
+		"apiLatencyMs": 70099,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

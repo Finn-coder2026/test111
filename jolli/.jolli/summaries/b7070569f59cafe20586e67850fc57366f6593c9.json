@@ -1,0 +1,76 @@
+{
+	"version": 4,
+	"commitHash": "b7070569f59cafe20586e67850fc57366f6593c9",
+	"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-21T11:39:32.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-21T11:42:44.554Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 7,
+	"conversationTurns": 3,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 23823,
+		"outputTokens": 1149,
+		"apiLatencyMs": 165939,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 23,
+		"insertions": 805,
+		"deletions": 688
+	},
+	"topics": [
+		{
+			"title": "Vault binding moved from backing type field to space metadata",
+			"trigger": "The existing approach of marking a personal space as \"vault-bound\" by changing its backing type to \"git\" was creating a collision with a separate, unrelated feature that also uses the \"git\" backing type for read-only article spaces. The two paths needed to be cleanly separated so changes to one could never accidentally affect the other.",
+			"response": "- `MemoryBankSyncRouter.ts` was updated throughout to replace all checks against `space.backingType === \"git\"` with calls to a shared `isPersonalVaultSpace` helper that inspects `space.metadata?.vault` instead. The `/credentials` response field was renamed from `personalSpaceBacking` to `alreadyVaultBound` (boolean), and the `/legacy-content` and `/complete-migration` responses no longer include a `backingType` field.\n- The `/complete-migration` handler was changed to stamp `spaces.metadata.vault = { repo }` via `spaceDao.updateSpace` rather than calling `spaceDao.setBackingType`. The repo name is now derived at runtime from the vault org config and the space slug rather than being read from a `space_content_backings` row, eliminating the dependency on that table entirely for the migration flip path.\n- `Space.ts` model validation was extended to accept and validate a `metadata.vault` object, requiring `repo` to be a non-empty string when present.",
+			"decisions": "- **Metadata over backing type**: Storing vault state in `metadata.vault` rather than in `backing_type` keeps the \"git\" backing type exclusively reserved for the article-space read path introduced by a separate feature. Personal vault spaces keep `backing_type='db'` permanently; the discriminator that routes them to vault-aware logic is the presence of `metadata.vault`. This avoids a shared enum value carrying two incompatible meanings and prevents future changes to either path from silently breaking the other.\n- **No separate backing row for migration**: The earlier design read the vault repo name from a `space_content_backings` row during `/complete-migration`. That row is now bypassed entirely — the repo name is derived from the vault org constant and the space slug at call time. This removes a failure mode where the migration flip could be blocked by a missing or stale backing row, and it keeps the vault binding self-contained in a single JSONB field on the space record.\n- **Derived state, not stored state**: Migration status is expressed entirely by whether `metadata.vault` is present or absent — there is no separate migration-phase table or status column. This was a deliberate choice to avoid persisting state that can be fully reconstructed from the vault binding itself, keeping the data model minimal and the idempotency logic trivial.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts",
+				"backend/src/model/Space.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Lint complexity fix: extract reorder-at body parser into helper function",
+			"trigger": "The route handler for document reordering contained several consecutive validation guards that pushed it over the linter's cognitive complexity threshold, causing the lint check to fail.",
+			"response": "Extracted the four validation guards from the reorder-at route handler in `DocRouter.ts` into a standalone `parseReorderAtBody` helper function. The helper returns either a validated result object or an error string, and the route handler calls it in a single conditional check.",
+			"decisions": "The extraction was driven purely by the linter's complexity limit rather than a design preference. The logic itself is unchanged; only its location moved. Returning a string-or-result union from the helper avoids introducing a new exception type and keeps the call site a single `if (typeof parsed === \"string\")` check.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		}
+	],
+	"ticketId": "JOLLI-1316",
+	"recap": "Personal Memory Bank vault binding was decoupled from the space's backing type field and moved into a dedicated metadata property on the space record. Previously, completing a migration from database-backed to vault-backed storage involved flipping the backing type to \"git\" — the same value used by a separate read-only article space feature — creating a risk that changes to either path could silently affect the other. After this change, personal vault spaces keep their backing type set to \"db\" permanently, and the presence of a vault property in the space's metadata is the sole signal that vault storage is active. The migration completion endpoint now stamps that metadata property directly rather than reading from or writing to a separate backing configuration table, removing a failure mode where a missing configuration row could block the migration flip. The plugin-facing API was also updated: the field that previously reported the raw backing type string now returns a simple boolean indicating whether the vault binding is already in place.",
+	"diffStats": {
+		"filesChanged": 23,
+		"insertions": 805,
+		"deletions": 688
+	},
+	"plans": [
+		{
+			"slug": "jolli-1316-aggregate-merge-design-b7070569",
+			"title": "JOLLI-1316 — Device-to-Device Sync: `.jolli/` Aggregate File Design",
+			"editCount": 5,
+			"addedAt": "2026-05-21T10:27:32.379Z",
+			"updatedAt": "2026-05-21T11:42:19.743Z"
+		}
+	],
+	"notes": [
+		{
+			"id": "note-d28e-b7070569",
+			"title": "Jolli Backend",
+			"format": "markdown",
+			"addedAt": "2026-05-20T09:01:28.233Z",
+			"updatedAt": "2026-05-21T11:42:19.792Z"
+		}
+	]
+}

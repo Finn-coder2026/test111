@@ -1,0 +1,200 @@
+{
+	"version": 5,
+	"commitHash": "22316c2b6f9545bd2dfbf1fa86d291e2492c603a",
+	"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-21T11:39:32.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-21T16:05:16.504Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1316",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 9839,
+		"outputTokens": 4121,
+		"apiLatencyMs": 108667,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 18,
+	"conversationTurns": 9,
+	"plans": [
+		{
+			"slug": "jolli-1316-aggregate-merge-design-b7070569",
+			"title": "JOLLI-1316 — Device-to-Device Sync: `.jolli/` Aggregate File Design",
+			"editCount": 5,
+			"addedAt": "2026-05-21T10:27:32.379Z",
+			"updatedAt": "2026-05-21T11:42:19.743Z"
+		}
+	],
+	"notes": [
+		{
+			"id": "note-d28e-b7070569",
+			"title": "Jolli Backend",
+			"format": "markdown",
+			"addedAt": "2026-05-20T09:01:28.233Z",
+			"updatedAt": "2026-05-21T11:42:19.792Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Block contributors from injecting vault repository bindings via space update",
+			"trigger": "Any user with edit access to a space could supply a vault repository reference through the standard space settings update, silently rerouting that space's content through an arbitrary repository they did not own.",
+			"response": "- `SpaceRouter.ts` now explicitly strips the vault binding field from any caller-supplied metadata before merging it with the stored record. The existing server-stamped vault binding is preserved by spreading stored metadata first, then the sanitized caller payload on top, so the strip only affects what the caller sends.\n- `common/src/types/Space.ts`: the `isPersonalVaultSpace` predicate now requires both the vault marker and the personal-space flag to be true. A vault marker on a non-personal space is treated as an inconsistency and the vault provider route is refused.",
+			"decisions": "- **Strip at the write boundary**: Rejecting the field at the point of persistence is the safest enforcement point. Validating only at read time would still allow the bad value to land in the database, leaving a window where a restart or a different read path could act on it before the guard fires.\n- **Require personal-space flag as defense-in-depth**: Even after the strip is in place, a vault marker on a non-personal space is structurally impossible under correct operation. Refusing to route through the vault provider in that case limits blast radius to a routing miss rather than a silent write to an attacker-supplied repository. The cost is near zero and the protection is meaningful if any future code path bypasses the strip.",
+			"filesAffected": [
+				"backend/src/router/SpaceRouter.ts",
+				"common/src/types/Space.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent vault migration completing after lock expiry to avoid silent data loss",
+			"trigger": "If the plugin's pull, merge, and push steps took longer than five minutes, the migration lock would expire mid-flight. Web edits made during that gap would land in the database, but the migration completion step would still flip the content source to the git mirror, making those edits permanently invisible to users.",
+			"response": "- `VaultSyncLockStore.ts`: a new `extendVaultLockIfOwner` function performs an atomic check-and-extend on the Redis lock. It confirms the exact session token still owns the lock and refreshes the TTL in one operation, returning false if the lock has been lost or taken over.\n- `MemoryBankSyncRouter.ts` (`/complete-migration` handler): calls `extendVaultLockIfOwner` before stamping the vault binding. If the lock is no longer held, the handler returns a 409 with a `migration_lock_lost` error code and does not write to the database, forcing the plugin to restart the migration so any DB writes made during the gap are picked up.\n- `MemoryBankSyncRouter.ts` (`/notify-push` handler): calls `extendVaultLockIfOwner` when a pre-binding migration push arrives, resetting the TTL from the moment the push completes. This gives the subsequent `/complete-migration` call a fresh five-minute window rather than inheriting the remainder of the original window.",
+			"decisions": "- **Abort and restart rather than merge**: When the lock is lost, the safest recovery is to force a full restart of the migration rather than attempting to reconcile the DB writes that landed during the gap. A restart causes the plugin to re-fetch the current DB content, which naturally includes any writes that arrived while the lock was expired. Attempting an in-place merge would require the server to diff two content states it was not designed to track simultaneously.\n- **Extend at notify-push, not on a heartbeat timer**: Resetting the TTL at the point the plugin signals its push is complete ties the extension to a meaningful event rather than a polling interval. The plugin already calls the notify-push endpoint as part of its normal flow, so no new round-trip or background timer is needed on the plugin side. A heartbeat approach would require plugin-side changes and introduce a new failure mode if the heartbeat missed.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultSyncLockStore.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault document edits and deletes failing before reaching the handler",
+			"trigger": "Editing or deleting a vault-backed document always returned a not-found error, even for users with the correct permissions. The permission check ran before the request handler and could only look up documents in the main database table, but vault documents exist only in the git mirror and have no database row.",
+			"response": "- `PermissionMiddleware.ts` (`resolveSpaceId`): when the database lookup returns no row, the middleware now attempts to extract the space identifier directly from the document's identifier string, which encodes it for vault documents. Non-vault identifier shapes that don't carry an embedded space identifier still fall through to a 404, keeping the fallback strictly additive.\n- The dead-code fallback that had been placed inside the request handler — which could never be reached because the middleware fired first — is superseded by this middleware-level fix.",
+			"decisions": "The fix was placed in the permission middleware rather than restructuring the route to bypass it. Moving the check into the handler would have required duplicating permission enforcement logic or introducing a new middleware variant for vault routes. Extending the existing resolver with a narrow fallback for the known vault identifier shape keeps the change minimal and preserves the existing security model — the space identifier is still resolved and the permission check still runs; only the source of the identifier changes.",
+			"filesAffected": [
+				"backend/src/middleware/PermissionMiddleware.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Diagnose and fix migration completion silently rejected due to schema mismatch",
+			"trigger": "After the security and correctness fixes were applied, vault migration still never completed — personal spaces showed no git content. The plugin was sending an empty request body to the migration completion endpoint, which the server's strict validation was rejecting with a 400 error before any handler logic ran.",
+			"response": "- `MemoryBankSyncRouter.ts`: added a structured warning log at the schema validation failure point in `/complete-migration`, capturing the raw request body and the specific validation errors. This made the root cause immediately visible in backend logs without requiring a code change to the plugin.\n- The fix itself was confirmed to be a plugin-side contract gap (the plugin was not sending the required commit identifier or session token fields). The server schema was kept strict; the plugin was updated separately to send the correct fields.",
+			"decisions": "Rather than relaxing the server-side schema to accept an empty body, the strict contract was preserved and a diagnostic log was added to surface the mismatch. Loosening the schema would have hidden the plugin bug and removed the safety guarantees the fields provide — the commit identifier prevents an early or mistaken completion call from flipping the content source before the migrated content is actually present in the repository.",
+			"todo": "The diagnostic warning log added to the schema validation failure path can be removed once the plugin contract is confirmed stable in production.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Vault storage binding moved from backing type field to space metadata",
+			"trigger": "Marking a personal memory bank space as vault-connected by changing its backing type to \"git\" was colliding with a separate, unrelated feature that uses the same \"git\" backing type for read-only article spaces. The two paths needed to be cleanly separated so changes to one could never accidentally affect the other, and the sync plugin had been left permanently broken after a server-side refactor changed the response fields the plugin depended on.",
+			"response": "- `MemoryBankSyncRouter.ts` was updated throughout to replace all checks against the raw backing type string with calls to a shared `isPersonalVaultSpace` helper that inspects `space.metadata?.vault` instead. The `/credentials` response field was renamed from `personalSpaceBacking` (a `\"db\"|\"git\"` string) to `alreadyVaultBound` (a boolean), and the `/legacy-content` and `/complete-migration` responses no longer include a `backingType` field. The full old-to-new field mapping was documented so the plugin can update its three read sites without ambiguity.\n- The `/complete-migration` handler was changed to stamp `spaces.metadata.vault = { repo }` via `spaceDao.updateSpace` rather than calling `spaceDao.setBackingType`. The repo name is now derived at runtime from the vault org config and the space slug, eliminating the dependency on the `space_content_backings` table for the migration flip path.\n- `Space.ts` model validation was extended to accept and validate a `metadata.vault` object, requiring `repo` to be a non-empty string when present.\n- `VaultMirrorContentSource.ts` gained two new exported interfaces — `VaultMirrorSnapshot` and `VaultMirrorRepoReader` — defining the vault-specific read contract. The `createVaultMirrorRepoReader` factory now returns `VaultMirrorRepoReader` instead of the article-git reader type, and `read()` takes no arguments, capturing repo info from `space.metadata.vault.repo` at construction time via closure. `VaultWriteAwareContentProvider.ts` updated its `repoReader` dependency type accordingly, and dead-code branches that the type system already ruled out were removed.",
+			"decisions": "- **Metadata over backing type**: Storing vault state in `metadata.vault` rather than in `backing_type` keeps the \"git\" backing type exclusively reserved for the article-space read path. Personal vault spaces keep `backing_type='db'` permanently; the discriminator that routes them to vault-aware logic is the presence of `metadata.vault`. This avoids a shared enum value carrying two incompatible meanings and prevents future changes to either path from silently breaking the other.\n- **No separate backing row for migration**: The earlier design read the vault repo name from a `space_content_backings` row during migration completion. That row is now bypassed entirely — the repo name is derived from the vault org constant and the space slug at call time. This removes a failure mode where the migration flip could be blocked by a missing or stale backing row, and keeps the vault binding self-contained in a single JSONB field on the space record.\n- **Vault reader owns its own interface rather than reusing the article-git one**: The article-git reader requires a backing argument on every call, but vault repos are bound at construction time. Forcing vault callers to pass a dummy argument was a type-safety hole and a leaky abstraction. Defining a separate no-argument interface makes the vault path self-contained and prevents future callers from accidentally passing stale or wrong backing config.\n- **Plugin contract updated rather than shimmed**: The refactor renamed the credentials field and removed the backing type field from two other endpoints. Rather than adding a compatibility shim on the server to re-emit the old field names, the full mapping was documented so the plugin side could update its three read sites cleanly. A shim would have left dead server code indefinitely and obscured which side owned the contract.\n- **Derived state, not stored state**: Migration status is expressed entirely by whether `metadata.vault` is present or absent — there is no separate migration-phase table or status column. This keeps the data model minimal and the idempotency logic trivial, since the vault binding itself is the complete record of migration completion.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts",
+				"backend/src/services/space-content/VaultMirrorContentSource.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/model/Space.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Full test coverage for vault content provider, error handling, and metadata validation",
+			"trigger": "After the vault decoupling refactor, branch coverage on the vault content provider sat at roughly 90% and several important runtime-guard paths — vault-not-bound errors, read-only rejections for all mutation methods, search match types, and the metadata validator — had no tests at all.",
+			"response": "- `VaultWriteAwareContentProvider.test.ts` gained parameterized test tables covering all six doc-tree mutation methods and all six site/changeset methods, each asserting the canonical read-only error is thrown. New describe blocks cover `getTreeContent` with three parentId variants, `readDocument` for document/folder/missing cases, `search` for title-only/content-only/both match types, `createDoc` slug derivation from title and the `\"untitled\"` fallback, and the vault-not-bound guard on `enqueue`.\n- `SpaceContentErrors.test.ts` was created to cover `ReadOnlyGitBackedSpaceError` (default message, custom message) and `rethrowReadOnlyGitBackedSpaceError` (rethrow path and no-op path for non-matching errors).\n- `Space.test.ts` gained seven cases for the `metadata.vault` shape validator: valid binding, null, non-object, array, missing repo, empty repo string, and non-string repo — ensuring malformed vault bindings are caught at the database write layer.",
+			"decisions": "- **Defensive runtime guards tested even though the factory prevents the bad state**: The vault provider factory only constructs a vault provider for spaces that are already vault-bound, so a missing repo at write time should never happen in production. The guard and its test were kept anyway to catch future callers that bypass the factory, making the failure loud and attributable rather than a silent no-op or a confusing downstream error.\n- **Unreachable branches deleted rather than tested**: Several fallback branches existed for states the type system already prevents. Rather than writing tests that force those branches via unsafe casts, the branches were removed. This keeps the coverage metric honest — 100% statement and line coverage now reflects real reachable code, not artificially exercised dead paths.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/model/Space.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Extract document reorder body parser into helper to satisfy lint complexity limit",
+			"trigger": "The route handler for document reordering contained several consecutive validation guards that pushed it over the linter's cognitive complexity threshold, causing the lint check to fail.",
+			"response": "Extracted the four validation guards from the reorder-at route handler in `DocRouter.ts` into a standalone `parseReorderAtBody` helper function. The helper returns either a validated result object or an error string, and the route handler calls it in a single conditional check. The logic itself is unchanged; only its location moved.",
+			"decisions": "The extraction was driven purely by the linter's complexity limit rather than a design preference. Returning a string-or-result union from the helper avoids introducing a new exception type and keeps the call site a single conditional check.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		}
+	],
+	"recap": "The Personal Memory Bank vault migration feature received a significant overhaul addressing security vulnerabilities, data-loss risks, and broken document operations. Previously, any user with edit access to a space could supply a vault repository reference through the standard space settings update, silently rerouting that space's content through an arbitrary repository. The update endpoint now strips the vault binding field from all caller-supplied input before it can reach the database, and the vault routing logic now refuses to activate on non-personal spaces as an additional safeguard.\n\nA data-loss window in the migration completion flow was also closed. If the plugin's git operations took longer than five minutes, the migration lock would expire and web edits made during that gap would land in the database unguarded — yet the completion step would still flip the content source to the git mirror, making those edits permanently invisible. The completion endpoint now performs an atomic lock ownership check before writing anything and aborts with a recoverable error if the lock has been lost, forcing the plugin to restart the migration and pick up any writes that arrived during the gap. The push notification step also resets the lock timer from the moment the plugin finishes its push, giving the completion call a fresh window.\n\nVault document edits and deletes were failing for all users with a not-found error. The permission check that runs before every request handler could only resolve a document's owning space by looking it up in the main database table, but vault documents exist only in the git mirror and have no database row. The middleware now falls back to extracting the space identifier directly from the document's identifier string when the database lookup finds nothing, allowing the permission check to complete and the handler to run normally.\n\nUnderlying all of these fixes, the vault storage binding itself was decoupled from the space's backing type field and moved into a dedicated metadata property on the space record. Personal vault spaces now keep their backing type set to the database value permanently, and the presence of a vault property in the space's metadata is the sole signal that vault storage is active. The sync plugin's credentials endpoint was updated to return a simple boolean indicating whether the vault binding is already in place, replacing the raw backing type string it previously reported, and the full field mapping was documented so the plugin could update its read sites cleanly.",
+	"diffStats": {
+		"filesChanged": 32,
+		"insertions": 1585,
+		"deletions": 728
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "6cede977cdf2b53d392d278a459de32c3843d58c",
+			"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-21T11:39:32.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T14:30:48.030Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"ticketId": "JOLLI-1316",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 8373,
+				"outputTokens": 2299,
+				"apiLatencyMs": 58845,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 38,
+			"conversationTurns": 19,
+			"diffStats": {
+				"filesChanged": 28,
+				"insertions": 1319,
+				"deletions": 712
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "b7070569f59cafe20586e67850fc57366f6593c9",
+					"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-21T11:39:32.000Z",
+					"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+					"generatedAt": "2026-05-21T11:42:44.554Z",
+					"commitType": "commit",
+					"commitSource": "plugin",
+					"transcriptEntries": 7,
+					"conversationTurns": 3,
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 23823,
+						"outputTokens": 1149,
+						"apiLatencyMs": 165939,
+						"stopReason": "end_turn",
+						"source": "anthropic-config"
+					},
+					"stats": {
+						"filesChanged": 23,
+						"insertions": 805,
+						"deletions": 688
+					},
+					"ticketId": "JOLLI-1316",
+					"diffStats": {
+						"filesChanged": 23,
+						"insertions": 805,
+						"deletions": 688
+					}
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"22316c2b6f9545bd2dfbf1fa86d291e2492c603a",
+		"6cede977cdf2b53d392d278a459de32c3843d58c",
+		"b7070569f59cafe20586e67850fc57366f6593c9"
+	]
+}

@@ -1,0 +1,43 @@
+{
+	"version": 5,
+	"commitHash": "085ce73e1082ba848f0ed1586ce20f54c0c29f50",
+	"commitMessage": "Add web-UI-wins conflict rules and staged delete support (JOLLI-1597)",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-08T04:50:46.000Z",
+	"branch": "conflict-resolution-rules-and-auto-merge-logic",
+	"generatedAt": "2026-06-08T04:51:07.239Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 11,
+	"conversationTurns": 6,
+	"llm": {
+		"model": "unknown",
+		"inputTokens": 0,
+		"outputTokens": 0,
+		"apiLatencyMs": 0,
+		"stopReason": "error"
+	},
+	"stats": {
+		"filesChanged": 9,
+		"insertions": 417,
+		"deletions": 83
+	},
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 9,
+		"insertions": 417,
+		"deletions": 83
+	},
+	"summaryError": "llm-failed",
+	"plans": [
+		{
+			"slug": "2-git-merge-conflicts-eager-whisper-085ce73e",
+			"title": "冲突合并规则 + Auto-merge 逻辑（JOLLI-1597）",
+			"addedAt": "2026-06-05T07:53:47.141Z",
+			"updatedAt": "2026-06-08T04:50:52.224Z"
+		}
+	],
+	"transcripts": [
+		"218ba4b6-0fa0-445f-9a2c-3e54dd2853ea"
+	]
+}

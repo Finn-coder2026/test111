@@ -1,0 +1,85 @@
+{
+	"version": 5,
+	"commitHash": "733574fa6be23428686bfc41de3b4f799da15958",
+	"commitMessage": "Fix history/diff to use author date and scope commits to current file incarnation",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-08T10:40:37.000Z",
+	"branch": "fix-history-and-diff-issue",
+	"generatedAt": "2026-06-08T10:41:33.353Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 34,
+	"conversationTurns": 17,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 36647,
+		"outputTokens": 2288,
+		"apiLatencyMs": 55103,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 8,
+		"insertions": 210,
+		"deletions": 71
+	},
+	"topics": [
+		{
+			"title": "Version history scoped to current file incarnation, not deleted predecessors",
+			"trigger": "When viewing the version history of a file that had been deleted and recreated at the same path, the history panel showed commits belonging to the old deleted file — including the deletion commit itself — which caused a 404 error when clicking those entries.",
+			"response": "- Added `findBackingDeletionBoundary` in `GitBackingMirror.ts` and `findMirrorDeletionBoundary` in `JolliVaultGitMirror.ts`. Each function runs a targeted git probe to find the most recent commit that deleted the given file path, then `listBackingCommits` / `listMirrorCommits` constrains the history walk to commits strictly newer than that deletion boundary, excluding the deleted file's entire prior history.\n- An earlier approach was implemented and then fully reverted: it attempted to recover the deleted file's content from the parent commit when the detail endpoint returned 404. The correct fix was recognized as a list-layer problem — the deletion commit should never appear in the history rail at all — so the parent-commit fallback was removed and the boundary-scoping approach was applied instead.\n- Unit tests in `GitBackingMirror.test.ts` and `JolliVaultGitMirror.test.ts` were updated to account for the new deletion-probe git call that now precedes the main log call; existing argument assertions were retargeted to the last call (the main log), and new incarnation-scoping test cases were added.",
+			"decisions": "- **Fix at the list layer, not the detail layer**: The first implementation tried to make the detail endpoint gracefully handle deletion commits by falling back to the parent commit's content. This was abandoned after recognizing that the real problem was the list endpoint surfacing commits that belong to a different, deleted file. Fixing the list means the deletion commit is never presented to the user and can never be clicked, which is the correct product behavior — a file recreated at the same path is a new file with its own independent history.\n- **Boundary detection without `--follow`**: The deletion-boundary probe deliberately omits `--follow` (rename tracking), while the main history walk uses `--follow`. This ensures the probe finds deletions of the exact current path rather than deletions of a renamed predecessor, correctly identifying where the current file's incarnation begins.",
+			"filesAffected": [
+				"backend/src/util/GitBackingMirror.ts",
+				"backend/src/util/JolliVaultGitMirror.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "History timestamps changed to reflect actual edit time, not publish time",
+			"trigger": "After a publish operation rebases the work branch, all commits in a batch showed the same timestamp in the version history panel — the moment of the rebase — rather than the individual times when each edit was actually made.",
+			"response": "- Changed the git log format string in both `GitBackingMirror.ts` and `JolliVaultGitMirror.ts` from `%cI` (committer date) to `%aI` (author date), affecting both the list format constant and the single-commit metadata read used by the diff detail view. Comments were added explaining why author date is the correct choice given the rebase-on-publish workflow.\n- Corresponding test descriptions and comments in both mirror test files were updated to reflect that the field now represents author date.",
+			"decisions": "The publish pipeline rebases the work branch onto the updated default branch, which rewrites every replayed commit's committer date to the single instant the rebase ran. Author date is preserved through a rebase unchanged, so it reliably reflects when the user actually made each edit. Using committer date was technically correct for non-rebased histories but produced misleading collapsed timestamps in the common publish flow.",
+			"filesAffected": [
+				"backend/src/util/GitBackingMirror.ts",
+				"backend/src/util/JolliVaultGitMirror.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Dev server stop script fixed to reliably kill all child processes",
+			"trigger": "Running the stop command for the local development server repeatedly failed to free the port, leaving orphaned background processes that blocked subsequent restarts and caused the new server to silently bind to a different port.",
+			"response": "- Both `backend/start-dev.sh` and `frontend/start-dev.sh` were rewritten to launch the server inside a new process session using `setsid`, recording the session leader's PID as the process group ID. The stop logic now sends signals to the entire process group (using the negative-PID convention), so all child and grandchild processes — including the deeply nested build tool process that actually holds the port — are terminated together.\n- The previous implementation recorded the PID of the short-lived npm parent process, which exited quickly after spawning children. By the time stop ran, that PID was already gone, so the liveness check reported \"not running\" and exited without killing anything, leaving the actual server process as an orphan.",
+			"decisions": "- **Process group kill over port-based kill**: Killing by port (using a port-lookup utility) would work for the immediate problem but is fragile — it requires knowing the port at stop time and fails if the port changes. Killing the entire process group is self-contained: the group ID is recorded at start time alongside the PID file, and the kill covers every process in the tree regardless of which one holds the port.\n- **`setsid` to establish a stable group**: Without `setsid`, the process group ID is inherited from the terminal session and shared with unrelated processes, making a group kill unsafe. Wrapping the launch in `setsid` creates an isolated group that contains only the dev server tree, so the group kill is precise even after the npm parent exits.",
+			"filesAffected": [
+				"backend/start-dev.sh",
+				"frontend/start-dev.sh"
+			],
+			"category": "devops",
+			"importance": "major"
+		},
+		{
+			"title": "Remove dead and over-configured GitHub rate-limit environment variables",
+			"trigger": "The GitHub gateway configuration had accumulated over 30 environment variables, including two that were completely unused anywhere in the codebase and roughly ten that the documentation itself described as \"don't change this\" internal tuning values with no real per-deployment use case.",
+			"response": "- Deleted two zero-reference config entries (`GH_GATEWAY_ACTIVE_ENTRY_STALE_TIMEOUT_MS` and `GH_GATEWAY_UNBLOCKABLE_AFTER_MS`) from `Config.ts` and marked them as removed in the rate-limit documentation.\n- Demoted six internal tuning constants (`GH_GIT_RATE_PER_MIN`, `GH_API_POINTS_WRITE_COST`, `GH_BREAKER_BASE_OPEN_MS`, `GH_BREAKER_MAX_OPEN_MS`, `GH_ETAG_CACHE_TTL_MS`, `GH_ALERT_THROTTLE_MS`) from environment-configurable schema entries to named module-level constants in `GitHubGatewayFactory.ts`, following the existing pattern of `DEFAULT_TIMEOUT_MS` and similar constants already present in that file. The corresponding entries were removed from `Config.ts` and from the fake config objects in both gateway test files.",
+			"decisions": "- **Demote to constants rather than delete**: The six tuning values are still needed by the code — they just don't need to be adjustable per deployment. Keeping them as named constants with comments preserves the intent and makes future promotion back to environment config straightforward, while eliminating the schema surface, documentation burden, and test maintenance cost of treating them as operator-facing configuration.\n- **Three per-install and quota variables deliberately retained**: `GH_API_RATE_PER_HOUR`, `GH_GIT_CONCURRENCY_PER_INSTALL`, and `GH_API_CONCURRENCY_PER_INSTALL` were kept as environment variables. The rate-per-hour value is injected as `2` in an integration test to exercise the cold-start fallback path, making it a useful test seam. The per-install concurrency values are genuine per-environment capacity dials relevant during gradual rollout.",
+			"filesAffected": [
+				"backend/src/config/Config.ts",
+				"backend/src/services/github-gateway/GitHubGatewayFactory.ts"
+			],
+			"category": "tech-debt",
+			"importance": "minor"
+		}
+	],
+	"recap": "The version history panel for git-backed spaces now correctly shows only the history of the current file. Previously, when a file was deleted and a new file was created at the same path, the history rail included commits from the old deleted file — and clicking those entries produced an error. The fix detects the most recent deletion of a path and limits the history walk to commits made after that point, treating the recreated file as a distinct file with its own independent history. This applies to both git-backed spaces and vault spaces.\n\nTimestamps in the version history panel now reflect when each edit was actually made rather than when the content was published. The publish process rebases pending edits onto the latest version of the space, which had been rewriting all the timestamps in a batch to the same instant. Switching to the author timestamp — which survives the rebase unchanged — means each entry in the history rail shows its true edit time.\n\nThe local development server's stop command was also fixed. It previously failed to terminate the actual server process, leaving it running in the background and blocking the port. Subsequent restarts would silently bind to a different port, causing requests to continue hitting the old server. The fix records the entire process group at startup and terminates all processes in that group on stop, so the port is reliably freed and the next start always takes over correctly.",
+	"diffStats": {
+		"filesChanged": 8,
+		"insertions": 210,
+		"deletions": 71
+	},
+	"transcripts": [
+		"ace12e82-bb71-4cae-a2a8-a37e543e91ec"
+	]
+}

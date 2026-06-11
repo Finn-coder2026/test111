@@ -1,0 +1,121 @@
+{
+	"version": 1,
+	"commitHash": "716fa1c0316e7c9a23ef6808f3554b22efa767b4",
+	"commitMessage": "Fix history panel rename-tracking, copy-boundary scoping, and git-backing docId routing",
+	"commitDate": "2026-06-10T08:39:57.000Z",
+	"planSlug": "convert-all-company-personal-jollimemor-streamed-catmull-716fa1c0",
+	"originalSlug": "convert-all-company-personal-jollimemor-streamed-catmull",
+	"summary": "Developer fixed four critical issues in the Version History panel for git-backed and Personal Vault spaces: shallow clone limiting history to one version, inability to delete git-backed spaces, and missing diffs across file renames due to git's content-similarity-based --follow detection chaining files incorrectly.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Model & fact source: git = unique source of truth; DB only transient live-edit draft buffer (doc_edits); read = EFS bare mirror by commit hash; write = 30min idle flush",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Judgment (ownershipClass: 'customer' | 'jolli') + binding (ownershipClass, repoFullName, rootPath); delete backingType/metadata.vault",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Flush scheduler: 30min idle → one commit = one version; restart recovery; no longest-retention cap this period",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "Read path & functional equivalence: mirror git ls-tree (lazy per-level), git show, git log --follow, git grep + doc_edits FTS hybrid search",
+			"status": "in_progress",
+			"note": "Git grep + doc_edits FTS hybrid search (C2) deferred to later; git log --follow now correctly scoped by deletion and copy boundaries to prevent chaining into unrelated files. Rename tracking via resolveMirrorPathAtCommit/resolveBackingPathAtCommit added to both vault and git-backing readers so pre-rename commits display correct diffs."
+		},
+		{
+			"id": "5",
+			"description": "doc_edits table (transient live-edit draft buffer): (doc_id, content, updated_user_ids, created_at, updated_at); flush clears rows",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "Soft-delete docs.deleted_at for trash (no trash table); restore via git cat-file blob <blobSha>; permanent purge = retention job",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "Reuse docs table (stable identity + brain in content_metadata); no new space_doc/space_brain tables; delete docs.content column",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8",
+			"description": "Concurrency: content write/reorder/brain all lock-free; only actual push (flush + structure write) takes per-space_id Redis lock; file-level LWW",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "9",
+			"description": "Caching & performance: EFS mirror eager pre-build at space-bind time; no LRU eviction; git ls-tree results cached by (slug, commitSha); git grep over mirror + doc_edits FTS",
+			"status": "in_progress",
+			"note": "EFS mirror now correctly handles shallow clones: new bindings use full clone (no --depth=1), and existing shallow mirrors auto-migrate via --unshallow on next refresh fetch. Copy boundary detection added to prevent git --follow from chaining into unrelated files, fixing the 'history shows commits where file doesn't exist' bug."
+		},
+		{
+			"id": "10",
+			"description": "Auth/rate-limit (A6): single access gate resolveSpaceRepoAccess; per-org GitHub App installation token (short-lived, cached); no org-wide PAT",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "11",
+			"description": "Reuse: JolliVaultGitMirror, VaultMirrorContentSource, buildAndPushCommit, VaultFlushScheduler, JolliVaultTokenUtil, JolliVaultProvisioningService",
+			"status": "in_progress",
+			"note": "JolliVaultGitMirror extended with findMirrorCopyBoundary and resolveMirrorPathAtCommit to match git-backing mirror fixes. Vault reader in DocHistoryRouter now uses same rename-aware path resolution and copy-boundary scoping as git-backing."
+		},
+		{
+			"id": "12",
+			"description": "New: GitBackedSpaceContentProvider, SpaceFlushScheduler, doc_edits DAO, DocEditsOverlaySource, resolveSpaceRepoAccess, SpaceSearchService, SpaceRegenerationJob",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "13",
+			"description": "Delete/deprecate: git_space_docs table + all read/write code; docs.content column; old doc_drafts table + DocDraft.ts; Redis pending queue",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "14",
+			"description": "Migration: backup docs table; delete docs.content; build git baseline (export → single commit); flip binding to ownershipClass='jolli'; delete metadata.vault",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "15",
+			"description": "Changeset → git native (B3): customer repo = PR; jolli repo = commit; commit-history view replaces GapAnalysis; reconcile docs on push webhook",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "16",
+			"description": "Scope (A1): this period = Company/JM only (jolli-owned repos, ownershipClass='jolli'); Personal vault = light compat (binding migration, no doc_edits); customer/PR = later (B1)",
+			"status": "in_progress",
+			"note": "Git-backed spaces now allow deletion (soft-delete space, defer remote cleanup) per your decision; backing row survives for future cleanup pass. Frontend warns user to manually close PR and delete work branch on GitHub. DAO filters added to prevent deleted space's backing row from blocking repo re-binding."
+		},
+		{
+			"id": "17",
+			"description": "Validation: functional equivalence, draft durability, flush correctness, trash soft-delete, search, rollback, concurrency, auth, single-access gate",
+			"status": "in_progress",
+			"note": "History panel now correctly tracks file renames across commits via resolveMirrorPathAtCommit (both vault and git-backing). Copy boundary detection prevents git --follow from listing commits where the file doesn't exist. Tests added for pre-rename detail reads, copy-boundary scoping, and atParent flag behavior."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 65599,
+		"outputTokens": 1759,
+		"apiLatencyMs": 22609,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

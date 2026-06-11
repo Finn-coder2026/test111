@@ -1,0 +1,16 @@
+{
+	"sessions": [
+		{
+			"sessionId": "31cac4d0-2c50-4ce1-a7cc-329f6c455263",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/31cac4d0-2c50-4ce1-a7cc-329f6c455263.jsonl",
+			"entries": [
+				{
+					"role": "assistant",
+					"content": "Confirmed: jsdom, but my `toPathname` resolves relative URLs against `window.location.origin`, which is unreliable across environments — the old code matched the raw string directly. When the base is bad, *every* relative-path \"should log\" test (`/api/docs`, `/auth/tenants`, idempotent…) fails with 0 logs; the absolute-URL tests pass. Fix: resolve against a fixed dummy base so relative paths always parse, independent of `window.location`:\n\nFixed. The root cause was my own regression: switching from raw-string matching to `new URL(input, window.location.origin)` made pathname extraction depend on `window.location.origin`. When that base isn't a valid absolute URL, parsing relative paths like `/auth/tenants` and `/api/docs` throws → `toPathname` returns `undefined` → `isApiRequest` is `false` → nothing logs. That's why the \"should log\" tests (which all use relative paths) failed with 0 calls while the absolute-URL tests (`new URL(\"http://localhost/...\")`) passed.\n\nResolving against a fixed base (`http://relative.invalid`) makes relative paths parse deterministically in any environment, while absolute inputs still ignore the base and keep their own path — so the query-string/third-party guard you wanted from #3-low is preserved.\n\nI traced all 16 cases in the file against the fix and they line up (log on `/api`+`/auth` 4xx with valid header; skip login/get-session/non-API/3xx/304/missing+malformed header; absolute URL & Request inputs still log). Verification stays with you per usual.",
+					"timestamp": "2026-06-01T11:29:39.004Z"
+				}
+			]
+		}
+	]
+}

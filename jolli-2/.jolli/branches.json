@@ -1,0 +1,70 @@
+{
+	"version": 1,
+	"mappings": [
+		{
+			"folder": "wt-JOLLI-1597",
+			"branch": "wt/JOLLI-1597",
+			"createdAt": "2026-06-03T11:24:15.182Z"
+		},
+		{
+			"folder": "JOLLI-1437-bug-title-before",
+			"branch": "JOLLI-1437-bug-title-before",
+			"createdAt": "2026-06-03T12:45:58.995Z"
+		},
+		{
+			"folder": "fix-cli-oauth-state",
+			"branch": "fix-cli-oauth-state",
+			"createdAt": "2026-06-03T12:45:59.820Z"
+		},
+		{
+			"folder": "JOLLI-1336-memory-space-as-source",
+			"branch": "JOLLI-1336-memory-space-as-source",
+			"createdAt": "2026-06-03T12:46:00.675Z"
+		},
+		{
+			"folder": "JOLLI-1453-push-memory-show-DuplicateNameError",
+			"branch": "JOLLI-1453-push-memory-show-DuplicateNameError",
+			"createdAt": "2026-06-03T12:46:00.757Z"
+		},
+		{
+			"folder": "JOLLI-1520-login-on-appjolliai-get-cascading-429s",
+			"branch": "JOLLI-1520-login-on-appjolliai-get-cascading-429s",
+			"createdAt": "2026-06-03T12:46:01.036Z"
+		},
+		{
+			"folder": "JOLLI-1519-vscode-plugin",
+			"branch": "JOLLI-1519-vscode-plugin",
+			"createdAt": "2026-06-03T12:46:01.140Z"
+		},
+		{
+			"folder": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"createdAt": "2026-06-03T12:46:01.375Z"
+		},
+		{
+			"folder": "JOLLI-1577-release-personal-space-write-lock",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"createdAt": "2026-06-03T12:46:01.934Z"
+		},
+		{
+			"folder": "JOLLI-1451-add-trace-id-to-logs",
+			"branch": "JOLLI-1451-add-trace-id-to-logs",
+			"createdAt": "2026-06-03T12:46:02.515Z"
+		},
+		{
+			"folder": "add-prompt-template-v3",
+			"branch": "add-prompt-template-v3",
+			"createdAt": "2026-06-03T12:46:02.664Z"
+		},
+		{
+			"folder": "JOLLI-1576-unify-backend-git-cli",
+			"branch": "JOLLI-1576-unify-backend-git-cli",
+			"createdAt": "2026-06-03T12:46:02.914Z"
+		},
+		{
+			"folder": "keep-personal-space-same-as-git-backed-space",
+			"branch": "keep-personal-space-same-as-git-backed-space",
+			"createdAt": "2026-06-11T04:40:23.564Z"
+		}
+	]
+}

@@ -1,0 +1,49 @@
+{
+	"version": 5,
+	"commitHash": "8cb46d95e71f6d56bcb72c0b372028a370558c04",
+	"commitMessage": "Remove synthetic jrn passthrough from vault doc row builders",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-10T15:50:59.000Z",
+	"branch": "keep-personal-space-same-as-git-backed-space",
+	"generatedAt": "2026-06-10T15:51:19.672Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 10,
+	"conversationTurns": 5,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 14806,
+		"outputTokens": 693,
+		"apiLatencyMs": 19288,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 4,
+		"insertions": 35,
+		"deletions": 28
+	},
+	"topics": [
+		{
+			"title": "Vault doc rows now use database-generated identifiers matching git-backed spaces",
+			"trigger": "The developer noticed that vault document rows were being created with a special synthetic identifier passed in explicitly, while git-backed spaces let the database generate the identifier automatically. This inconsistency was identified as unnecessary and potentially confusing, especially since the branch had not yet shipped to production.",
+			"response": "- Removed the explicit synthetic identifier passthrough from `buildVaultDocRow` in `VaultDocTreeReconciler.ts` and from `buildCreateRow` in `VaultWriteAwareContentProvider.ts`. Both functions previously set the `jrn` field to a value derived from the file path; that field is now omitted entirely, letting `DocDao.createDoc` generate a slug-form identifier identical to what git-backing rows receive.\n- Updated four test assertions across `VaultDocTreeReconciler.test.ts` and `VaultWriteAwareContentProvider.test.ts` to verify that the payload passed to `createDoc` does NOT contain a `jrn` field, and that the returned identifier matches the DAO-generated slug pattern rather than the synthetic path-derived form. Removed the `syntheticGitSpaceJrn` import from both test files and both production files.",
+			"decisions": "- **Change now rather than after launch**: The synthetic passthrough was originally added to smooth the deployment transition, but the provider's mirror fallback chain makes it redundant — older clients holding a path-derived identifier can always resolve it through that fallback regardless of what the new row stores. Changing before the branch ships means the production database will never contain the third identifier format, keeping the system to two forms (legacy adopted rows and DAO slug rows) rather than three.\n- **Preserve fallback rather than migrate old identifiers**: Rather than writing a migration to update any existing synthetic identifiers, the team confirmed that the mirror fallback resolves them permanently by deriving the value from the file path. This avoids a data migration with no user-visible benefit and keeps the compatibility guarantee implicit in the read path rather than requiring a one-time script.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultDocTreeReconciler.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		}
+	],
+	"recap": "Vault document rows now receive their identifiers from the same database-generated mechanism used by git-backed spaces. Previously, vault rows were created with an explicitly computed identifier derived from the file path, making vault a special case in the identity model. The change was made before the feature reached production, so the live database will only ever contain two identifier formats: legacy identifiers preserved from before the vault migration, and the standard database-generated slug form shared with git-backed spaces. Older clients that already hold a path-derived identifier continue to work through a permanent fallback in the read layer, which can reconstruct those values from the file path on demand.",
+	"diffStats": {
+		"filesChanged": 4,
+		"insertions": 35,
+		"deletions": 28
+	},
+	"transcripts": [
+		"7e32e0b7-d6b9-47fd-8c1e-500faae6c03d"
+	]
+}

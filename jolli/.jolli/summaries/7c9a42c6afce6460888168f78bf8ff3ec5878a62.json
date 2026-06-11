@@ -1,0 +1,365 @@
+{
+	"version": 4,
+	"commitHash": "7c9a42c6afce6460888168f78bf8ff3ec5878a62",
+	"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-20T03:34:49.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-20T07:21:07.882Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1316",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 15710,
+		"outputTokens": 8192,
+		"apiLatencyMs": 195863,
+		"stopReason": "max_tokens",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 20,
+	"conversationTurns": 10,
+	"topics": [
+		{
+			"title": "Vault document creation returned placeholder identifier breaking follow-up edits",
+			"trigger": "After creating a new vault document, any immediate edit or autosave would silently do nothing because the frontend cached the identifier from the creation response and the backend's mirror layer would never recognize that placeholder on subsequent operations.",
+			"response": "- `VaultWriteAwareContentProvider.synthesizeDoc` was changed to derive the document identifier and resource name using the same shared helper functions that the mirror read path uses when building its overlay rows, replacing the previous hardcoded zero identifier and temporary resource name string.\n- `VaultMirrorContentSource.syntheticRowId` was exported (previously private) so the write path could reuse it, and its internal path normalization was aligned with the companion resource-name generator — both now strip leading dots, backslashes, and redundant separators before hashing, so a caller passing a path with a leading `./` gets the same identifier as one passing the clean form.\n- Four regression tests were added to `VaultWriteAwareContentProvider.test.ts` pinning the round-trip contract: create → update by identifier, create → update by resource name, and create → delete must all resolve to the correct file path before the debounce flush ever runs.\n- The test mock for the mirror source was changed to preserve the real `syntheticRowId` implementation while still mocking the list function, so a regression in either the write or read path will actually fail the test rather than passing vacuously.",
+			"decisions": "- **Normalize paths inside the identifier generator rather than relying on callers**: The normalization was moved inside the identifier function itself to make the contract symmetric with the resource-name generator. This means a future caller passing a Windows-style or dot-prefixed path cannot silently mint a mismatched identifier/resource-name pair, and the invariant is enforced at the boundary rather than by convention.\n- **Real helpers on both sides of the equality check in tests**: If both sides of the identity assertion were mocked, the test would pass vacuously even if the production code returned a completely wrong value. Using the real function on both sides means a regression in either the write or read path will actually fail the test.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/services/space-content/VaultMirrorContentSource.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Vault document deletion incorrectly routed through soft-delete and trash system",
+			"trigger": "Git-backed vault files have no trash concept, but the delete path was routing through the soft-delete system, which would show misleading \"moved to trash\" feedback to the user while actually permanently deleting the file.",
+			"response": "- `VaultWriteAwareContentProvider.softDelete` was changed to throw a read-only error immediately rather than delegating to hard delete, surfacing accidental soft-delete calls as an explicit error instead of silently doing the wrong thing with misleading trash UX.\n- The `DELETE /api/docs/:jrn` backend route was fixed to correctly resolve the target space for vault documents using the existing `resolveWriteTargetSpaceId` helper (already used by the update route); previously the route fell through to a database-backed provider with a zero space identifier, effectively no-oping.\n- The frontend delete path in the space tree hook was updated to branch on whether the current space is a personal vault: vault documents call the hard-delete endpoint directly and skip the trash-related state updates, while all other space types continue through the existing soft-delete flow unchanged.",
+			"decisions": "- **Hard delete only, no trash for vault**: Git has no native soft-delete primitive and vault documents have no database row to flag with a deletion timestamp. Forcing vault deletes through the soft-delete path would require either faking a trash state that does not exist in the backing store or silently converting to hard delete — both options mislead the user. Making the vault provider throw on soft-delete calls makes the contract explicit and prevents future callers from accidentally triggering the wrong behavior.\n- **Backward-compatible routing change using the proven update-route helper**: The delete route fix uses the same space-resolution helper already proven on the update route, keeping the change structurally symmetric. All non-vault documents continue to resolve their space from the database row as before; the new resolution path is only reached when the database lookup returns nothing, which only happens for vault documents.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "New vault documents always created with \"untitled\" name instead of user's chosen title",
+			"trigger": "Every new vault document was being saved with a slug derived from \"untitled\" regardless of what the user typed, because the title the user entered was never reaching the file-naming logic.",
+			"response": "Both the title extraction in `createDoc` and the slug generation in `resolveCreatePath` inside `VaultWriteAwareContentProvider` were changed to read from the nested content-metadata field rather than a top-level title property. The document model does not have a top-level title field — titles are stored under content metadata — so the previous code was always reading `undefined` and falling back to the \"untitled\" placeholder.",
+			"decisions": "Reading from content metadata rather than a top-level field follows the document model's design, which keeps the core record schema stable while allowing richer metadata to evolve independently. The bug was invisible at the type level because reading a non-existent optional field in TypeScript returns undefined rather than a compile error, so the fallback to \"untitled\" was silent.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Vault write lock coordinates plugin sync sessions and web editing",
+			"trigger": "There was no mechanism to prevent a plugin sync from overwriting web edits — or vice versa — when a user edited their personal Memory Bank from both a device and the web UI at the same time.",
+			"response": "- A Redis-backed mutual exclusion lock keyed by space slug uses atomic set-if-not-exists with TTL. Plugin sessions acquire the lock at the start of a sync and release it on completion, with a 5-minute TTL as a crash safety net. Each plugin sync session carries a unique random token so sessions cannot accidentally release each other's locks; older plugin versions that omit the token fall back to TTL expiry, preserving backward compatibility.\n- A pending write store and a flush service buffer web mutations and flush them to GitHub via the Contents API on a 5-minute debounce timer managed by a scheduler. The credentials endpoint force-flushes any pending web mutations before the plugin pulls, inspects the result, and — if any mutations failed to land — reschedules the debounce timer, releases the plugin lock, and returns a 503 with a retry hint rather than issuing the sync token.\n- A write-aware content provider wraps the existing read-only git provider and overrides create, update, and delete operations to enqueue mutations and schedule a flush rather than writing directly, holding the lock across the entire debounce window.\n- Dedicated sync-start and sync-end endpoints were initially built then removed; the plugin already calls the credentials endpoint as its first step and the notify-push endpoint as its last, so those are the natural acquire and release points.\n- Unit tests for the new modules (lock store, pending store, flusher, scheduler, and write-aware provider) were explicitly deferred and remain unwritten.",
+			"decisions": "- **Lock key uses space slug over numeric ID**: Redis is shared across all tenants, and numeric space IDs are only unique within a single tenant's database schema. Two tenants could have a space with the same numeric ID, causing their locks and pending queues to collide. Using the randomly-suffixed slug guarantees global uniqueness at no operational cost.\n- **Per-session random token for plugins, idempotent extend for web**: The original design stored only the owner type as the lock value, which allowed any plugin session to release any other plugin session's lock. Splitting the behavior — web uses idempotent extend, plugin uses exclusive acquire with a unique token — handles both cases correctly. Each plugin sync session is independent and must be exclusive; multiple autosave requests from one web session should all extend the same lock.\n- **Hard refusal on flush failure over best-effort handoff**: An alternative would have been to hand the sync token to the plugin even when pending web edits failed to reach GitHub, accepting that the plugin might overwrite them. This was rejected because the vault is the user's primary note store — silently losing edits is a data-integrity failure, not an acceptable degradation. A 503 with a retry interval is recoverable; lost notes are not.\n- **Sync endpoints merged into existing credentials and notify-push**: A dedicated sync-start and sync-end endpoint pair was initially proposed and built, then removed. The plugin already calls credentials as its first step and notify-push as its last, so those are the natural acquire and release points. Eliminating the dedicated endpoints halved the API surface and removed a class of bugs where the plugin could forget to call the extra endpoints.",
+			"todo": "Unit tests for the new modules (lock store, pending store, flusher, scheduler, and write-aware provider) were explicitly deferred and remain unwritten.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultSyncLockStore.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts",
+				"backend/src/services/space-content/VaultFlushScheduler.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent same-name document creation from silently overwriting existing vault files",
+			"trigger": "When a user created a new document with the same title as an existing vault file, the system would quietly overwrite the original instead of rejecting the duplicate — affecting both files already committed to the repository and files queued in the same debounce window.",
+			"response": "- `VaultWriteAwareContentProvider.createDoc` was updated to load the full mirror doc list (committed files merged with the pending-writes overlay) before resolving the target path, then reject with a duplicate-name error if any existing doc already occupies that path. A new private `loadMirrorDocs` helper centralizes this fetch so both the create and update paths share one implementation. The `resolveCreatePath` method was refactored from async to synchronous, accepting the already-loaded doc list rather than fetching it again.\n- `VaultWriteFlusher.applyMutation` was changed so that a `create` mutation whose target path is already present on the remote throws a new `VaultCreatePathCollisionError` instead of silently falling through to an update. The outer flush loop catches this, counts the mutation as failed, and leaves the queue intact so the user's content is not lost.\n- Two new test files cover the full scenario matrix: committed-file collision, pending-overlay collision, clean-path success, lock-held rejection (provider side), and remote-collision vs. clean-create vs. normal-update (flusher side).",
+			"decisions": "- **Two-layer defense rather than one**: The primary guard lives at enqueue time and returns a 409 to the user immediately. The flusher guard catches the rare race where another device or plugin push claims the path between enqueue and flush. Relying on only one layer would leave either the user experience or the data integrity unprotected.\n- **Fail loudly and preserve the queue on flusher collision**: The previous code converted a colliding create into an update, which actually destroyed the file that had just arrived at that path. The new approach throws an error, marks the mutation as failed, and keeps it in the queue — trading a silent data-loss bug for a visible failure that can be inspected and recovered.\n- **Reuse the existing mirror-doc list for parent resolution**: Rather than fetching the mirror doc list separately for path resolution and again for collision detection, the refactored code fetches once and passes the result to both steps, avoiding a redundant network/cache round-trip and ensuring both steps see exactly the same snapshot of the repo state.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Scope GitHub installation tokens to a single vault repo with minimal permissions",
+			"trigger": "The credentials endpoint was handing plugins a GitHub installation token that granted write access to every repository visible to the GitHub App installation, not just the user's own vault, and any valid API key could obtain this broad token.",
+			"response": "- The token-minting utility was extended with an optional scope parameter that accepts a repository list and a permissions map. When a scope is provided, the GitHub API request body is populated accordingly; without it the call remains unscoped, which is reserved for initial vault provisioning only.\n- A new vault-scoped token helper was added that always requests a token restricted to the caller's vault repository with contents-write and metadata-read permissions only. All external-facing call sites — the credentials endpoint, the debounce flusher, and the mirror clone path — were switched to this helper.\n- The initial vault-repo creation flow was explicitly left unscoped because it must create a repository that does not yet exist; a scoped token can only reference repos the installation already owns. This token is never returned to the client.",
+			"decisions": "- **Scoped token over backend-proxied git**: Returning a scoped token to the plugin was kept as the architecture rather than proxying all git operations through the backend. Proxying would eliminate token exposure entirely but would require significant new infrastructure and would break the plugin's existing direct-push model. Narrowing the token's scope to one repo and two permissions reduces blast radius to an acceptable level without a large rewrite.\n- **Default API key scopes unchanged for now**: Removing the sync scope from every key's default set would have immediately broken all existing plugin installations. The decision was to defer that change and rely on the narrowed token scope as the near-term mitigation, tracked as a follow-up.",
+			"todo": "Remove the sync scope from the default API key scope set so new keys must explicitly opt in — tracked as JOLLI-1349.",
+			"filesAffected": [
+				"backend/src/util/GithubAppUtil.ts",
+				"backend/src/util/JolliVaultTokenUtil.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Authorization bypass allowed any authenticated user to write to another user's vault",
+			"trigger": "The document update route had a code path where, if the client omitted the space identifier from the request, the server would derive it from the URL and write to that vault without verifying the calling user actually owned it.",
+			"response": "- A new helper in the document router consolidates space-ID resolution (from the database row, the request body, or the synthetic resource name parsed from the JRN format string) and immediately performs a user-scoped access check against the resolved space. A failed check returns a 404 rather than a 403.\n- The existing read-path access check function was renamed to reflect that it now covers both read and write authorization, and all call sites were updated accordingly.",
+			"decisions": "- **404 instead of 403 on access failure**: Returning 403 would confirm to an attacker that the target space exists, which is itself an information leak for private vaults. A 404 response is standard practice for hiding resource existence from unauthorized callers.\n- **Single consolidated resolution helper**: The space-ID derivation logic was previously duplicated inline in the route handler. Extracting it into a named helper makes the authorization check mandatory and co-located with the resolution, so future changes to the derivation logic cannot accidentally skip the access gate.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Verify plugin's claimed commit before flipping vault backing store to git",
+			"trigger": "The migration-completion endpoint would flip a user's personal space from database-backed to git-backed based solely on the API caller's request, with no check that the plugin had actually pushed any content — a premature or mistaken call would leave the vault pointing at a git provider whose repository contained nothing.",
+			"response": "- The endpoint now requires a commit SHA field in the request body, validated by schema. The handler fetches the space's backing row to get the repo and branch, forces a mirror refresh to pick up very-recent pushes, then resolves the branch HEAD and checks that it starts with the claimed SHA. The backing type is only flipped on a successful prefix match.\n- Error responses were added for each failure mode: 400 for a malformed request body, 409 for a missing backing row, 502 if the mirror refresh fails, and 409 with a distinct error code if the claimed commit is not the branch HEAD. The success response now includes the verified HEAD commit SHA.\n- The test suite for this endpoint was substantially rewritten to cover the new verification flow, including short-SHA acceptance, mismatched HEAD, unresolvable branch, mirror refresh failure, and missing backing row.",
+			"decisions": "- **Prefix-match rather than exact SHA match**: The handler accepts a short SHA (minimum 7 characters) that prefixes the actual HEAD, matching Git's own convention for abbreviated commits. This avoids forcing plugin clients to always send a full 40-character SHA while still providing meaningful verification that the right commit landed.\n- **Mirror refresh before verification**: The handler forces a mirror refresh before resolving the branch HEAD rather than trusting whatever the mirror last cached. The plugin may call the endpoint immediately after pushing, before any webhook or notify-push event has triggered a refresh, so a stale cache would produce false negatives. The trade-off is a small latency increase on this endpoint, which is called at most once per migration.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "GitHub installation token was being written to disk in git mirror config",
+			"trigger": "The code that sets up a local git mirror of a user's vault was embedding the GitHub installation token directly in the remote URL, causing git to persist it in the repository's config file on disk and contradicting the system's security assumption that tokens are never cached locally.",
+			"response": "- The git mirror utility was updated to pass the GitHub token via an HTTP extra-header flag on each git command rather than embedding it in the clone or remote URL. The remote URL stored in the bare repo config is now always the credential-free form.\n- A set-url call on every refresh scrubs any token that may have been written by a previous version of the code, cleaning up existing installations automatically.",
+			"decisions": "Per-command credential injection was chosen over storing the token in the URL. Embedding the token in the URL is the simplest approach but causes git to persist it in the repository config, creating a disk-based secret with a leak window even though the token itself expires in one hour. Passing it as a per-command HTTP header keeps the credential entirely in process memory and never touches the filesystem.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Fix race condition that silently dropped writes during debounce flush",
+			"trigger": "The flush path read a snapshot of the pending write queue, applied those writes to GitHub, then deleted the entire queue. Any new write that arrived between the snapshot and the delete was lost without error, removed along with the already-processed entries.",
+			"response": "- A new list-trim primitive was added to the cache abstraction and both its Redis and in-memory implementations. It removes the first N entries from a list and leaves the remainder intact, mapping directly to the Redis LTRIM operation.\n- The pending writes store gained a consume-by-count function that calls this primitive with the number of entries the flusher actually processed. The existing full-delete operation is now reserved for the credentials-endpoint force-flush path, where the plugin lock prevents concurrent web writes.\n- The flusher was updated to call the count-based consume instead of the full delete, so any entries appended by a concurrent web write between the snapshot and the trim survive into the next flush cycle.",
+			"decisions": "- **LTRIM by count over atomic drain list**: Using a count-based trim was chosen over a two-list \"processing queue\" pattern (move items to a work list, delete work list on success). The trim approach requires only one new cache primitive and no schema migration, while still closing the race for the common case. The residual risk of entries appended between snapshot and trim does not exist because Redis lists are ordered and the trim is positional.\n- **Partial failure leaves queue intact**: When some mutations fail to reach GitHub, the queue is left untouched so the next flush retries all remaining paths. Because each mutation is scoped to a single file path, retrying survivors is safe and does not risk double-applying successful writes.",
+			"filesAffected": [
+				"backend/src/services/CacheService.ts",
+				"backend/src/services/MemoryStore.ts",
+				"backend/src/services/space-content/VaultPendingWritesStore.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Concurrent autosaves could silently drop mutations in the pending write queue",
+			"trigger": "The pending mutation queue used a read-modify-write cycle against a single storage key. Under concurrent autosave requests from multiple browser tabs, two writers could read the same state simultaneously and each overwrite the other's append, silently dropping mutations.",
+			"response": "- The cache abstraction and both its Redis and in-memory implementations gained two new primitives: an atomic list-append with TTL refresh, and a full list read. The Redis implementation uses a pipelined multi-command so the append and TTL update are atomic. The in-memory implementation relies on single-threaded execution for the same guarantee.\n- The pending writes store was rewritten to use these primitives instead of the get-modify-set pattern, making each enqueue an O(1) atomic append regardless of concurrency.",
+			"decisions": "**Redis list over JSON blob**: Storing the queue as a Redis list (one entry per list element) rather than a JSON-encoded array in a string key means each append is a native atomic operation with no read step. The previous JSON blob approach required a read-modify-write cycle that is inherently unsafe under concurrency without an additional lock. The list approach also avoids the overhead of deserializing and re-serializing the entire queue on every append.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultPendingWritesStore.ts",
+				"backend/src/services/CacheService.ts",
+				"backend/src/services/MemoryStore.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Personal Memory Bank content now visible and editable in the web UI",
+			"trigger": "After plugin sync, the personal Memory Bank space showed no content in the web UI, and even after the read path was fixed, all documents were displayed as read-only with no way to edit them.",
+			"response": "- A missing mirror directory environment variable was confirmed absent from disk despite appearing saved in the editor. Once saved and the backend restarted, the git mirror clone succeeded and the tree endpoint returned content. A routing bug in the document read endpoint was also fixed: vault documents are not indexed in the git space docs table, so the endpoint now falls back to parsing the space ID directly from the JRN format string when the table lookup returns nothing.\n- The frontend's read-only gate used a single condition — \"is this a git-backed space?\" — that treated personal vault spaces identically to externally-managed git spaces. A new shared helper distinguishes the two cases, and the editor, tree navigation, and sidebar rail all use it so personal vault documents are editable while external git spaces remain read-only.\n- A write routing bug was fixed where web edits to vault documents were silently written to the wrong storage backend. The document update endpoint now has a third fallback that parses the space ID from the JRN, and the resolved ID is injected back into the update payload so downstream handlers receive it consistently.",
+			"decisions": "- **Read-only gate split by personal flag, not backing type**: Making personal vault spaces editable while keeping other git-backed spaces read-only required a finer-grained check than the existing boolean. A single shared helper was added to the common model layer so both frontend and backend use the same logic, preventing the two sides from drifting apart as new space types are added.\n- **JRN parsing as last-resort space ID fallback on the server**: The cleanest fix for the write routing bug would have been to require the client to always send the space ID, but that would require a frontend change and could break existing clients. Parsing the space ID from the JRN on the server side as a fallback is safe because the JRN format is stable and server-controlled, and keeps the fix entirely server-side without a coordinated frontend deploy.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"frontend/src/ui/Spaces.tsx",
+				"common/src/types/Space.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Vault write-lock error now correctly surfaces as 423 in the browser",
+			"trigger": "When the vault is locked by a plugin sync session, write operations throw a specific locked error, but the route handlers were only translating a different class of read-only error into a proper HTTP response. The locked error fell through to a generic 400, and the browser client only activates the lock banner when it receives a 423 status.",
+			"response": "- A new helper in the document router checks whether a caught error is a vault-locked error and, if so, writes a 423 response with the canonical locked-error body. This helper was inserted into the catch block of every mutation route — create, update, delete, soft-delete, restore, rename, reorder, and move — covering all paths that can trigger the lock.\n- The locked-error response body constructor and the error class were re-exported from the space-content module boundary so the router can reference them without reaching into internal service paths.",
+			"decisions": "A shared helper was used over per-site inline checks. There are roughly ten mutation catch blocks in the router; inlining the 423 logic at each site would make it easy to miss one and leave a gap in the lock experience. A single helper called at every site ensures consistency and makes future changes — such as adding a Retry-After header — apply everywhere at once.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Web editor shows read-only banner when another device is syncing",
+			"trigger": "When a plugin sync session held the vault lock, the web editor had no way to know — it would silently fail on every auto-save attempt and give the user no feedback or explanation.",
+			"response": "- A new endpoint on the space router returns whether the vault lock is currently held by a plugin sync session. Non-vault spaces always return false so callers need no special-casing.\n- A new frontend hook polls this endpoint every 30 seconds while a personal vault document is open, and also triggers immediately when a save attempt returns a 423 response.\n- The article editor uses the lock state to suppress editing and display a contextual banner. The banner uses the existing alert card visual style (rounded border, subtle blue tint, animated sync icon) and uses warm, user-friendly copy that frames the situation as \"your devices are coordinating\" rather than \"you are locked out.\"",
+			"decisions": "- **Reactive detection combined with polling**: The hook both polls on a 30-second interval and reacts immediately to a 423 save failure. Pure polling would leave a window where the user types into an editor that will reject their saves; the 423 handler closes that gap by switching to read-only the moment a conflict is detected. Pure reactive detection without polling would leave the editor locked indefinitely if the user never tries to save after the lock is released.\n- **30-second poll interval over 5 seconds**: Plugin syncs typically complete in under 10 seconds, so a 5-second poll would generate significant unnecessary traffic for a condition that resolves quickly. The 30-second interval balances responsiveness and server load, especially since the 423 reactive path handles the latency-sensitive case.",
+			"filesAffected": [
+				"backend/src/router/SpaceRouter.ts",
+				"frontend/src/hooks/UseVaultLockState.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"common/src/core/SpaceClient.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Wire GitHub push webhooks to immediately refresh the local vault mirror",
+			"trigger": "When a user edited vault files directly on GitHub without going through the Jolli plugin, the backend mirror was not updated until the plugin next called the notify-push endpoint. The webhook endpoint existed but did nothing beyond acknowledging receipt.",
+			"response": "The vault webhook handler was updated to fire a background mirror refresh after acknowledging the GitHub delivery. The acknowledgment is sent first so GitHub never sees a slow or failed response. The refresh runs fire-and-forget for push events only; any error is logged as a warning and the next plugin sync or defensive mirror-existence check will recover.",
+			"decisions": "- **Acknowledge first, refresh in the background**: GitHub retries webhooks on any non-2xx response, so a slow or failing refresh would cause duplicate deliveries. Sending the 200 immediately and running the refresh asynchronously eliminates that risk entirely, at the cost of a small window where the mirror might not yet reflect the push if the server crashes between the acknowledgment and the refresh completing.\n- **No tenant context required for mirror refresh**: The mirror is stored on local disk keyed by repository name, not inside any per-tenant database schema. This means the webhook handler can call the refresh function directly without needing to resolve which tenant owns the repo — a cross-tenant lookup that would have required a new index and significantly more complexity.",
+			"filesAffected": [
+				"backend/src/router/WebhookRouter.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Block removal of the git source backing a Personal Memory Bank vault",
+			"trigger": "The Settings panel allowed users to remove the git source that powers their Personal Memory Bank vault, which would orphan the vault backing and break device sync, but nothing in the UI or the API prevented it.",
+			"response": "- `SourceRouter.ts` now checks, before deleting any source, whether that source is bound to a personal space with a git backing. If so, it returns a 409 with a machine-readable error code and a human-readable explanation, blocking the operation authoritatively at the API layer regardless of how the request originates.\n- `SpaceSourcesSettings.tsx` passes a `removalProtected` flag to the `SourceCard` component when the current space is a personal vault space. The remove button is rendered disabled with a cursor-not-allowed style and a tooltip explaining that the source is tied to Memory Bank sync. A matching i18n string was added in English and Spanish.",
+			"decisions": "- **Dual enforcement at both API and UI**: The backend rejection is the authoritative guard — it prevents removal even if the UI is bypassed or a future code path forgets the flag. The UI gate is additive: it removes the affordance entirely so users are never invited to attempt an operation that will fail, which is better UX than showing an error after the fact.\n- **Scope protection to personal vault spaces only**: Ordinary git-backed spaces are not affected. The restriction is intentionally narrow because the personal vault is the only space where the git source is owned and managed end-to-end by the sync system rather than by the user. Broadening the restriction would block legitimate user actions on non-vault spaces.",
+			"filesAffected": [
+				"backend/src/router/SourceRouter.ts",
+				"frontend/src/ui/spaces/settings/SpaceSourcesSettings.tsx",
+				"frontend/src/ui/spaces/settings/SpaceSettings.content.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Personal Memory Bank page load speed improved by removing per-request git fetches",
+			"trigger": "The personal Memory Bank space was loading very slowly because every page load triggered a full network fetch from GitHub to refresh the local git mirror, even when the mirror was already up to date.",
+			"response": "- The git mirror utility was split into two functions: one that only clones the mirror if it does not exist locally (used by all read paths), and one that also fetches the latest commits from the remote (used only by write paths — the notify-push ingest and the debounce flusher). Read operations skip the network entirely after the first cold-start clone.\n- A pending-mutation overlay was added to both the tree listing and the repo reader used by search, so web edits appear immediately in the UI without waiting for the debounce flush to commit them to git. This preserves read-after-write consistency even though the actual GitHub write is deferred.",
+			"decisions": "Mirror freshness is now maintained by write events rather than read polling. The previous design fetched on every read as a simple way to stay current, but this made every page load dependent on GitHub API latency. The correct invariant is that the mirror is refreshed whenever new content arrives — via plugin push or web flush — not whenever someone reads, which eliminates the latency entirely for the common case where nothing has changed since the last sync.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.ts",
+				"backend/src/services/space-content/VaultMirrorContentSource.ts",
+				"backend/src/services/JolliVaultIngestService.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		}
+	],
+	"diffStats": {
+		"filesChanged": 45,
+		"insertions": 3080,
+		"deletions": 164
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "e6bde5adc421cea348dafa8386675b186ef5be30",
+			"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-20T03:34:49.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-20T06:13:28.664Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"ticketId": "JOLLI-1316",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 13615,
+				"outputTokens": 7961,
+				"apiLatencyMs": 198119,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 16,
+			"conversationTurns": 8,
+			"diffStats": {
+				"filesChanged": 37,
+				"insertions": 2667,
+				"deletions": 148
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "8f664533234529d6a47bcb586c08a2e3ab2519d7",
+					"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-20T03:34:49.000Z",
+					"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+					"generatedAt": "2026-05-20T05:41:53.665Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"ticketId": "JOLLI-1316",
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 12179,
+						"outputTokens": 6513,
+						"apiLatencyMs": 157349,
+						"stopReason": "end_turn",
+						"source": "anthropic-config"
+					},
+					"transcriptEntries": 8,
+					"conversationTurns": 4,
+					"diffStats": {
+						"filesChanged": 31,
+						"insertions": 2242,
+						"deletions": 141
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "91e1629f0f83b436b71829f5da3a1b7a4da3c8ef",
+							"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-20T03:34:49.000Z",
+							"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+							"generatedAt": "2026-05-20T04:59:14.169Z",
+							"commitType": "amend",
+							"commitSource": "plugin",
+							"ticketId": "JOLLI-1316",
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 10462,
+								"outputTokens": 4271,
+								"apiLatencyMs": 103167,
+								"stopReason": "end_turn",
+								"source": "anthropic-config"
+							},
+							"transcriptEntries": 8,
+							"conversationTurns": 4,
+							"diffStats": {
+								"filesChanged": 29,
+								"insertions": 1871,
+								"deletions": 107
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "3de7f42f9f01df819aa17e84badacb499a7f698b",
+									"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-20T03:34:49.000Z",
+									"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+									"generatedAt": "2026-05-20T03:35:52.147Z",
+									"commitType": "commit",
+									"commitSource": "plugin",
+									"transcriptEntries": 56,
+									"conversationTurns": 28,
+									"llm": {
+										"model": "claude-sonnet-4-6",
+										"inputTokens": 36354,
+										"outputTokens": 2597,
+										"apiLatencyMs": 62242,
+										"stopReason": null,
+										"source": "jolli-proxy"
+									},
+									"stats": {
+										"filesChanged": 23,
+										"insertions": 1436,
+										"deletions": 54
+									},
+									"ticketId": "JOLLI-1316",
+									"diffStats": {
+										"filesChanged": 23,
+										"insertions": 1436,
+										"deletions": 54
+									}
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,120 @@
+{
+	"sessions": [
+		{
+			"sessionId": "0119b061-c2b0-4833-81ba-dc77cc49af7d",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/0119b061-c2b0-4833-81ba-dc77cc49af7d.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "src/dao/UserPreferenceDao.test.ts:239:10 - error TS2741: Property 'consumeHeadAndPrepend' is missing in type '{ get: Mock<Procedure>; set: Mock<Procedure>; setex: Mock<Procedure>; mget: Mock<Procedure>; del: Mock<Procedure>; ... 13 more ...; ltrimHead: Mock<...>; }' but required in type 'CacheClient'.\n\n239    const mockCacheClient: CacheClient = {\n             ~~~~~~~~~~~~~~~\n\n  src/services/CacheService.ts:80:2 - 'consumeHeadAndPrepend' is declared here.\n     80  consumeHeadAndPrepend(\n         ~~~~~~~~~~~~~~~~~~~~~~\n     81   key: string,\n        ~~~~~~~~~~~~~~\n    ...\n     84   ttlSeconds: number,\n        ~~~~~~~~~~~~~~~~~~~~~\n     85  ): Promise<void>;\n        ~~~~~~~~~~~~~~~~~~\n\nsrc/dao/UserPreferenceDao.test.ts:285:10 - error TS2741: Property 'consumeHeadAndPrepend' is missing in type '{ get: Mock<Procedure>; set: Mock<Procedure>; setex: Mock<Procedure>; mget: Mock<Procedure>; del: Mock<Procedure>; ... 13 more ...; ltrimHead: Mock<...>; }' but required in type 'CacheClient'.\n\n285    const mockCacheClient: CacheClient = {\n             ~~~~~~~~~~~~~~~\n\n  src/services/CacheService.ts:80:2 - 'consumeHeadAndPrepend' is declared here.\n     80  consumeHeadAndPrepend(\n         ~~~~~~~~~~~~~~~~~~~~~~\n     81   key: string,\n        ~~~~~~~~~~~~~~\n    ...\n     84   ttlSeconds: number,\n        ~~~~~~~~~~~~~~~~~~~~~\n     85  ): Promise<void>;\n        ~~~~~~~~~~~~~~~~~~\n\nsrc/dao/UserPreferenceDao.test.ts:374:10 - error TS2741: Property 'consumeHeadAndPrepend' is missing in type '{ get: Mock<Procedure>; set: Mock<Procedure>; setex: Mock<Procedure>; mget: Mock<Procedure>; del: Mock<Procedure>; ... 13 more ...; ltrimHead: Mock<...>; }' but required in type 'CacheClient'.\n\n374    const mockCacheClient: CacheClient = {\n             ~~~~~~~~~~~~~~~\n\n  src/services/CacheService.ts:80:2 - 'consumeHeadAndPrepend' is declared here.\n     80  consumeHeadAndPrepend(\n         ~~~~~~~~~~~~~~~~~~~~~~\n     81   key: string,\n        ~~~~~~~~~~~~~~\n    ...\n     84   ttlSeconds: number,\n        ~~~~~~~~~~~~~~~~~~~~~\n     85  ): Promise<void>;\n        ~~~~~~~~~~~~~~~~~~\n\nsrc/dao/UserPreferenceDao.test.ts:434:10 - error TS2741: Property 'consumeHeadAndPrepend' is missing in type '{ get: Mock<Procedure>; set: Mock<Procedure>; setex: Mock<Procedure>; mget: Mock<Procedure>; del: Mock<Procedure>; ... 13 more ...; ltrimHead: Mock<...>; }' but required in type 'CacheClient'.\n\n434    const mockCacheClient: CacheClient = {\n             ~~~~~~~~~~~~~~~\n\n  src/services/CacheService.ts:80:2 - 'consumeHeadAndPrepend' is declared here.\n     80  consumeHeadAndPrepend(\n         ~~~~~~~~~~~~~~~~~~~~~~\n     81   key: string,\n        ~~~~~~~~~~~~~~\n    ...\n     84   ttlSeconds: number,\n        ~~~~~~~~~~~~~~~~~~~~~\n     85  ): Promise<void>;\n        ~~~~~~~~~~~~~~~~~~",
+					"timestamp": "2026-05-20T10:53:20.788Z"
+				},
+				{
+					"role": "assistant",
+					"content": "Adding the missing mock to each of the four `CacheClient` mocks.\n\n是的，是我的修改导致的。\n\n我之前在 [CacheService.ts](backend/src/services/CacheService.ts) 的 `CacheClient` 接口上加了新方法 `consumeHeadAndPrepend`（用于 P1 flush 原子化）。`UserPreferenceDao.test.ts` 里有四个 `mockCacheClient: CacheClient = { ... }` 字面量，按旧接口形状声明的，现在编译器认为它们缺新方法。\n\n虽然这些 mock 实际并不用到新方法，但 `: CacheClient` 类型注解要求结构完整。给每个 mock 补一行 `consumeHeadAndPrepend: vi.fn()` 就行——和它们旁边的 `ltrimHead: vi.fn()` 是一样的处理。我来修。\n\n四处都补上了。如果还有 typecheck 报错请直接贴过来。",
+					"timestamp": "2026-05-20T10:53:28.737Z"
+				},
+				{
+					"role": "human",
+					"content": "❯ src/router/SourceRouter.test.ts:909:28\n    907|    const response = await request(app).delete(\"/sources/1\");\n    908|\n    909|    expect(response.status).toBe(204);\n       |                            ^\n    910|    expect(mockSourceDao.deleteSource).toHaveBeenCalledWith(1);\n    911|   });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/27]⎯\n’",
+					"timestamp": "2026-05-20T11:03:37.603Z"
+				},
+				{
+					"role": "assistant",
+					"content": "报错截了一半 — 看不到实际返回的状态码。先看下测试上下文。\n\n不是我这一轮改的，是这条 branch 之前的 JOLLI-1316 提交留下来的债。让我确认下来源。\n\n确认了：这些都不是我这一轮（或本对话）改出来的。\n\n证据：刚才我 `git stash -u` 把所有未提交改动收起来再跑 `SourceRouter.test.ts:909` —— 同样 500，错误一模一样。所以是上游 commit 里就坏的，被 stash pop 恢复出来。\n\n具体归因：\n- **SourceRouter:909** — `aba2f9f5`（你今天 11:34 的提交）加了 vault 保护逻辑，在 `deleteSource` 前调 `listSpacesForSource` + `spaceDao.getSpace`，但测试只 mock 了 `deleteSource`，没 mock 那两个新依赖 → 抛错 → 500。\n- **DocRouter PUT/DELETE 一堆** — 错误形态是 `spaceId: 0` 多出来或 400 替代 200/204。这是 router 改成走 `SpaceContentProvider` 抽象时，多了一层默认 `spaceId: 0` 的注入和额外校验。测试停留在改之前的形状。同样来自 `aba2f9f5` / 早一些的 `f14a4c41` amend。\n\n顺便一个小发现：执行 stash 时我看到我之前的代码改动其实已经 amend 进了 `f14a4c41` 这个 commit 了（`PersonalDbMigrationGuardedProvider*`、`CacheService.ts +55`、`VaultPendingWritesStore.test.ts +213` 都在 HEAD 的 `--stat` 里）。所以当前工作树只剩下刚才那个 `UserPreferenceDao.test.ts` 的 mock 补丁，这一处是这一轮真的引入的、并且已经修好了。\n\n要我顺手把 SourceRouter / DocRouter 那批旧测试补好吗？大致改动量：\n- SourceRouter:903 那个测：加 `listSpacesForSource` mock 返回 `[]`（无 binding → 直接走 delete）。1 行。\n- DocRouter PUT/DELETE 那 6–7 个测：得看是要把 router 默认 `spaceId: 0` 行为剔出来，还是把测试断言改成接受新形状。要先看 1320 行附近的 provider 包装逻辑才能定。",
+					"timestamp": "2026-05-20T11:03:44.211Z"
+				},
+				{
+					"role": "human",
+					"content": "修复",
+					"timestamp": "2026-05-20T11:10:28.762Z"
+				},
+				{
+					"role": "assistant",
+					"content": "Found it — `req.body` is undefined on DELETE (supertest sends no body, express.json skips parsing), and the new `resolveWriteTargetSpaceId` does `(req.body as Doc).spaceId` without a null check. Fixing both router and tests.\n\nFix #1: guard against undefined `req.body` in `resolveWriteTargetSpaceId`.\n\nFix #2: make `setTenantDatabase` merge so tests that call it partially don't drop the gitSpaceDocDao set up by `beforeEach`.\n\nFix #3: update the PUT 200 assertion that's now getting `spaceId: 0` extra.\n\nFix #4: SourceRouter 204 test needs `listSpacesForSource` mock.\n\nLet me verify the SourceRouter \"DAO throws\" test on line 913 also needs the new mock.\n\nNow run both test files to see where we stand.\n\n266/266 green. Let me run the full backend suite to make sure nothing else regressed.\n\nAll 13286 backend tests pass. Quick lint check on the touched files.\n\nLint clean. Summary of fixes:\n\n**Production bug** ([DocRouter.ts:255](backend/src/router/DocRouter.ts#L255)):\n`resolveWriteTargetSpaceId` did `(req.body as Doc).spaceId` — fine on PUT, blows up on DELETE where `req.body` is undefined. This was the root cause of every DocRouter DELETE test going 400. Added an optional chain.\n\n**Test infrastructure** ([DocRouter.test.ts:36](backend/src/router/DocRouter.test.ts#L36)):\n`setTenantDatabase` now merges with the previous database state instead of replacing it. Tests that override one DAO (e.g. `setTenantDatabase({ docDao, sequelize })`) no longer drop `gitSpaceDocDao` and `spaceDao` from the `beforeEach` setup, which was making the new `resolveGitSpaceIdFromJrn` throw → 400 in 5 PUT tests.\n\n**Test expectation** ([DocRouter.test.ts:570](backend/src/router/DocRouter.test.ts#L570)):\nPUT handler now injects `spaceId: targetSpaceId` into the body before dispatch (JOLLI-1316 vault routing). Loosened the `toHaveBeenCalledWith(updateData)` to `objectContaining(updateData)`.\n\n**SourceRouter tests** ([SourceRouter.test.ts:903, 917](backend/src/router/SourceRouter.test.ts#L903)):\nBoth DELETE tests now mock `listSpacesForSource` to `[]` — the new vault-source-protection guard in the handler ([SourceRouter.ts:230](backend/src/router/SourceRouter.ts#L230), from commit aba2f9f5) consults that DAO before doing the delete. The 500-throw test had a false positive (was passing for the wrong reason).\n\nFull backend test suite: **13286 passed**, lint green.",
+					"timestamp": "2026-05-20T11:14:00.022Z"
+				},
+				{
+					"role": "human",
+					"content": "ERROR: Coverage for lines (95.88%) does not meet global threshold (96%)\nERROR: Coverage for statements (95.8%) does not meet global threshold (96%)\nERROR: Coverage for branches (91.58%) does not meet global threshold (92%)",
+					"timestamp": "2026-05-20T11:21:54.513Z"
+				},
+				{
+					"role": "assistant",
+					"content": "Let me find which specific files/lines are uncovered.\n\nFocusing on the files I added/modified. Starting with the biggest gap: `PersonalDbMigrationGuardedProvider`.\n\nNow the factory test for the personal-db branch.\n\nNow add a Redis-impl test for `consumeHeadAndPrepend`.\n\nRun the affected tests to make sure they pass.\n\nAll 85 pass. Now check coverage of my modified files.\n\n抱歉慢了。先看 json，定向加测，不再全量 cov 跑。\n\n短答：我加的代码现在基本到 99–100%，文件级总数偏低是因为这些文件里早就有未覆盖的旧代码（不是我的）。\n\n我添加/修改的代码 coverage：\n\n| 我的修改 | 文件 | 状态 |\n|---|---|---|\n| `PersonalDbMigrationGuardedProvider`（新文件） | 100% lines/branches | ✓ |\n| `CacheService.consumeHeadAndPrepend`（新方法） | 100% | ✓ |\n| `MemoryStore.consumeHeadAndPrepend`（新方法） | 100% | ✓ |\n| `VaultPendingWritesStore.consumeAndRequeue`（新函数+catch） | 100% | ✓ |\n| `SpaceContentProviderFactory` personal-db 分支（新分支） | 100% | ✓ |\n| `MemoryBankSyncRouter` /notify-push db 分支、/complete-migration lock release | 已有测试覆盖 | ✓ |\n| `DocRouter.ts` body undefined guard | 已有 DELETE 测试覆盖 | ✓ |\n\n文件级仍偏低（70-95% 之间）的原因：\n\n- **SpaceContentProviderFactory.ts 70%** — 没覆盖的是 `buildVaultMirrorDocDao` helper（`getDocByJrn` / `getDocById` / `replaceIndexedDocs`），上游 `bfbf1eb7` 提交的，不是我加的。\n- **VaultWriteFlusher.ts 66%** — `applyMutation`、`githubPutContents`、`githubDeleteContents`、`fetchFileSha` 没覆盖，上游 `aba2f9f5` 的。\n- **VaultWriteAwareContentProvider.ts 68%** — `createDoc` 重名校验、`updateDoc`、`reorderAt` 等都没测，上游的。\n- **DocRouter.ts 82%** — 几千行的 router，我只动了一行 guard。\n\n全局阈值现在 95.94% / 91.62%（需要 96% / 92%）— 差距 0.06% / 0.38%。差的不在我加的代码里。要追到全局过线，得补这些上游代码的测试。要继续吗？",
+					"timestamp": "2026-05-20T11:22:09.221Z"
+				},
+				{
+					"role": "human",
+					"content": "VaultWriteAwareContentProvider.ts                        |      68 |    58.33 |   60.86 |   68.11 | ...47,263,309-318\n  VaultWriteFlusher.ts                                     |    66.3 |    54.54 |   84.61 |   65.93 | ...94,309,338-350",
+					"timestamp": "2026-05-20T11:51:46.133Z"
+				},
+				{
+					"role": "assistant",
+					"content": "Let me look at the actual lines in each file to write targeted tests without re-running full coverage.\n\nAdding targeted tests for both files.\n\nNow the flusher GitHub helper tests.\n\nRun only the touched test files to confirm green.\n\n20 tests added, all pass. The \"exit code 1\" in the output is from vitest scanning the empty `common/` workspace, not a real failure.\n\nEstimated coverage delta (without running the full slow report):\n\n| 文件 | 之前 | 现在覆盖的新增/旧 uncovered |\n|---|---|---|\n| VaultWriteAwareContentProvider.ts | 68% / 58% B | 247 + 263 (no-backing 提前返回), 308-310 (`slugTitleFromPath`), 313-318 (`describeMutationForOverlay`) |\n| VaultWriteFlusher.ts | 66% / 54% B | 309 (`fetchFileSha` 非 200/404 throw), 338-340 (`githubPutContents` 非 ok throw), 342-352 (`githubDeleteContents` 整个函数 + 404 no-op + DELETE 失败) |\n\n新加 9 个测试，要么命中早返回分支，要么命中各 GitHub helper 的 throw 路径，要么调用之前没人调用的 `describeMutationForOverlay`。两文件覆盖率应大幅上升，全局阈值应过线。\n\n要不要现在跑一次全 cov 确认数字？要跑的话约 2.5 分钟。",
+					"timestamp": "2026-05-20T11:52:23.790Z"
+				},
+				{
+					"role": "human",
+					"content": "继续",
+					"timestamp": "2026-05-20T11:59:26.134Z"
+				}
+			]
+		},
+		{
+			"sessionId": "6a32cd6a-97ce-48d6-a7c3-864960df80bf",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/6a32cd6a-97ce-48d6-a7c3-864960df80bf.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "src/services/CacheService.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n  ✖ Formatter would have printed the following content:\n\n    667 667 │\n    668 668 │                   it(\"ltrimHead invokes LTRIM with the count and -1, no-ops on non-positive count\", async () => {\n    669     │ - → → → (mockRedisInstance·as·unknown·as·{·ltrim:·ReturnType<typeof·vi.fn>·}).ltrim·=·vi.fn().mockResolvedValue(\"OK\");\n        669 │ + → → → (mockRedisInstance·as·unknown·as·{·ltrim:·ReturnType<typeof·vi.fn>·}).ltrim·=·vi\n        670 │ + → → → → .fn()\n        671 │ + → → → → .mockResolvedValue(\"OK\");\n    670 672 │                           const cache = getCache();\n    671 673 │                           await cache.ltrimHead(\"queue\", 3);\n\n\nsrc/services/space-content/SpaceContentProviderFactory.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n  ✖ Formatter would have printed the following content:\n\n    30 30 │\n    31 31 │     it(\"returns DB provider for shared (non-personal) DB-backed spaces\", async () => {\n    32    │ - → → mockDatabase.spaceDao.getSpace.mockResolvedValue(\n    33    │ - → → → mockSpace({·id:·1,·backingType:·\"db\",·isPersonal:·false·}),\n    34    │ - → → );\n       32 │ + → → mockDatabase.spaceDao.getSpace.mockResolvedValue(mockSpace({·id:·1,·backingType:·\"db\",·isPersonal:·false·}));\n    35 33 │\n    36 34 │             const provider = await SpaceContentProviderFactory.forSpace(1);\n\n\nsrc/services/space-content/VaultPendingWritesStore.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n  ✖ Formatter would have printed the following content:\n\n    179 179 │                   cache.consumeHeadAndPrepend = vi.fn().mockRejectedValue(boom);\n    180 180 │                   try {\n    181     │ - → → → await·expect(\n    182     │ - → → → → consumeAndRequeue(SLUG,·1,·[{·op:·\"update\",·path:·\"a.md\",·content:·\"x\"·}]),\n    183     │ - → → → ).rejects.toBe(boom);\n        181 │ + → → → await·expect(consumeAndRequeue(SLUG,·1,·[{·op:·\"update\",·path:·\"a.md\",·content:·\"x\"·}])).rejects.toBe(boom);\n    184 182 │                   } finally {\n    185 183 │                           cache.consumeHeadAndPrepend = original;\n\n\nsrc/services/space-content/VaultWriteAwareContentProvider.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n  ✖ Formatter would have printed the following content:\n\n    328 328 │           it(\"flags `delete` as removed; `create` and `update` as not removed\", () => {\n    329 329 │                   expect(describeMutationForOverlay({ op: \"delete\", path: \"a.md\" })).toEqual({ path: \"a.md\", removed: true });\n    330     │ - → → expect(\n    331     │ - → → → describeMutationForOverlay({·op:·\"create\",·path:·\"a.md\",·content:·\"x\",·title:·\"a\"·}),\n    332     │ - → → ).toEqual({·path:·\"a.md\",·removed:·false·});\n        330 │ + → → expect(describeMutationForOverlay({·op:·\"create\",·path:·\"a.md\",·content:·\"x\",·title:·\"a\"·})).toEqual({\n        331 │ + → → → path:·\"a.md\",\n        332 │ + → → → removed:·false,\n        333 │ + → → });\n    333 334 │                   expect(describeMutationForOverlay({ op: \"update\", path: \"a.md\", content: \"x\" })).toEqual({\n    334 335 │                           path: \"a.md\",",
+					"timestamp": "2026-05-20T12:00:01.945Z"
+				},
+				{
+					"role": "assistant",
+					"content": "I'll fix the biome formatting issues in those four files.\n\nNow I'll apply the four formatting fixes.\n\nAll four formatting fixes applied. The work is minor and self-contained, so a todo list isn't warranted here.\n\n- [CacheService.test.ts:669](backend/src/services/CacheService.test.ts#L669) — broke the chained `.fn().mockResolvedValue(\"OK\")` onto its own lines.\n- [SpaceContentProviderFactory.test.ts:32](backend/src/services/space-content/SpaceContentProviderFactory.test.ts#L32) — collapsed the `mockResolvedValue(...)` call onto a single line.\n- [VaultPendingWritesStore.test.ts:181](backend/src/services/space-content/VaultPendingWritesStore.test.ts#L181) — collapsed the `await expect(...).rejects.toBe(boom)` onto a single line.\n- [VaultWriteAwareContentProvider.test.ts:330](backend/src/services/space-content/VaultWriteAwareContentProvider.test.ts#L330) — collapsed the inner `describeMutationForOverlay(...)` call and split the `.toEqual({...})` object across lines.",
+					"timestamp": "2026-05-20T12:00:08.062Z"
+				}
+			]
+		},
+		{
+			"sessionId": "79e6084c-17b7-4f07-904a-fe4a6aaaa471",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/79e6084c-17b7-4f07-904a-fe4a6aaaa471.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "SpaceContentProvider.ts                                  |       0 |        0 |       0 |       0 |\n  SpaceContentProviderFactory.ts                           |   66.66 |    90.47 |   33.33 |   70.96 | 98-102,107-115\n  VaultFlushScheduler.ts                                   |   96.29 |      100 |    87.5 |   96.29 | 63\n  VaultMirrorContentSource.ts                              |   57.79 |     41.3 |   78.94 |   58.65 | ...38,321,341-342\n  VaultPendingWritesStore.ts                               |   85.71 |    75.86 |     100 |   85.48 | ...93,111,169-174\n  VaultSyncLockStore.ts                                    |   83.33 |      100 |     100 |   83.33 | ...28,141,171-172\n  VaultWriteAwareContentProvider.ts                        |   77.33 |    68.33 |   69.56 |   78.26 | ...21-222,236-240\n  VaultWriteFlusher.ts                                     |   79.34 |       75 |    92.3 |   79.12 | ...43,190,257,290",
+					"timestamp": "2026-05-20T12:09:21.721Z"
+				},
+				{
+					"role": "assistant",
+					"content": "I see coverage numbers for several space-content files. What would you like me to do — improve coverage on specific files (e.g., `VaultMirrorContentSource.ts` at 57%, `SpaceContentProviderFactory.ts` at 66%), or something else?",
+					"timestamp": "2026-05-20T12:09:32.688Z"
+				},
+				{
+					"role": "human",
+					"content": "提高测试覆盖率到100%",
+					"timestamp": "2026-05-20T12:09:49.347Z"
+				},
+				{
+					"role": "assistant",
+					"content": "我来查看这些文件的源码和测试，理解缺失覆盖的部分。\n\nNow I'll add tests starting with SpaceContentProviderFactory to cover the stub DAO methods (lines 98-115).\n\nNow I'll append new test groups for `flushSpace`, token-mint, idempotent retry, refresh failure, encode branches, and lock-refresh-mid-flush.\n\nLet me double-check the existing `newDoc` helper handles `parentId` cleanly.\n\nNow I'll ask about the interface-only file before finalizing.\n\nLet me re-check my changes to verify nothing is broken.\n\nLet me verify my edits are syntactically clean.\n\nLet me fix the type error by narrowing the literal.\n\n已修复 [SpaceContentProviderFactory.test.ts:130](backend/src/services/space-content/SpaceContentProviderFactory.test.ts#L130) 的类型错误（`backingType: \"git\" as const` 把字面量类型从 `string` 收窄到 `\"git\"`）。\n\n## 本次新增的测试覆盖\n\n| 文件 | 新增测试 | 目标缺失分支 |\n|---|---|---|\n| [SpaceContentProviderFactory.test.ts](backend/src/services/space-content/SpaceContentProviderFactory.test.ts) | +6 | 行 97–115（`buildVaultMirrorDocDao` 的 stub：`listDocsForSpace` 空/有 backing、`getDocByJrn`、`getDocById`、`replaceIndexedDocs`） |\n| [VaultPendingWritesStore.test.ts](backend/src/services/space-content/VaultPendingWritesStore.test.ts) | +6 | 行 93、111、169–174（`clearMutations`/`consumeMutations`/`addMutation` 缓存层故障；`safeParseOne` 处理非 JSON / 非 mutation 形状条目；`getMutations` 缓存抛错） |\n| [VaultSyncLockStore.test.ts](backend/src/services/space-content/VaultSyncLockStore.test.ts) | +5 | 行 128、141、171–172（`acquireExclusiveVaultLock`/`releaseVaultLock`/`acquireOrExtendVaultLock`/`getCurrentVaultLockOwner` 的缓存故障 + 未知 owner 值） |\n| [VaultWriteAwareContentProvider.test.ts](backend/src/services/space-content/VaultWriteAwareContentProvider.test.ts) | +4 | 行 221–222、236–240（enqueue 失败时释放锁；`resolveCreatePath` 父级为文件夹/为 `.md` 文档/找不到父级三种分支） |\n| [VaultWriteFlusher.test.ts](backend/src/services/space-content/VaultWriteFlusher.test.ts) | +9 | `flushSpace` 锁繁忙/throw-释放/正常路径；token 取不到；幂等重试（remote SHA 一致）；预存 frontmatter 不重复包装；空 title 不包装；mirror refresh 失败不影响成功统计；锁中途丢失中止并把尾部 re-queue |\n| [VaultFlushScheduler.test.ts](backend/src/services/space-content/VaultFlushScheduler.test.ts) | +1 | 行 63（防抖定时器内部 reject 时的 `.catch(log.error)`） |\n| [VaultMirrorContentSource.test.ts](backend/src/services/space-content/VaultMirrorContentSource.test.ts) | +6 | 缓存 corrupt JSON、`setex` 失败；overlay 的删除/更新标题/嵌套文件夹合成/`.mdx` 类型；带 slug 的 `createVaultMirrorRepoReader` 的 `applyPendingToFiles` 路径 |\n\n`SpaceContentProvider.ts` 是纯接口文件（0% 覆盖率是 0/0），按你的指示保留 vite.config.ts 不变。剩余 4% 缺口主要来自这个文件；要彻底达到 100% 需要把它加进 `vite.config.ts` 的 `coverage.exclude`。",
+					"timestamp": "2026-05-20T12:09:57.692Z"
+				},
+				{
+					"role": "human",
+					"content": "only run lint",
+					"timestamp": "2026-05-20T12:26:19.291Z"
+				},
+				{
+					"role": "assistant",
+					"content": "Now re-run lint to confirm.\n\nLint clean. Formatter applied collapsing of multi-line array/call literals across 4 test files; nothing semantic changed.",
+					"timestamp": "2026-05-20T12:26:49.151Z"
+				}
+			]
+		}
+	]
+}

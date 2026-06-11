@@ -1,0 +1,85 @@
+{
+	"version": 1,
+	"commitHash": "455dcbda6d063da5fa05a841626c4eda5394b493",
+	"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+	"commitDate": "2026-05-22T06:53:51.000Z",
+	"planSlug": "MemoryBankSyncSetup.en-455dcbda",
+	"originalSlug": "MemoryBankSyncSetup.en",
+	"summary": "Developer completed setup documentation for Personal Memory Bank cross-device sync (JOLLI-1316), including GitHub App configuration guide, environment variable definitions, and backend implementation with shared GitHub API utilities and comprehensive test coverage for mirror refresh and webhook error handling.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Environment Variables",
+			"status": "completed",
+			"note": "Plan document fully specifies all 5 env vars (JM_VAULT_SYNC_ENABLED, JM_VAULT_ORG, JM_VAULT_GITHUB_APP_INFO, JM_VAULT_INSTALLATION_ID, JM_VAULT_MIRROR_DIR) with descriptions and defaults. No code changes needed for this section—it is pure documentation."
+		},
+		{
+			"id": "2",
+			"description": "Prepare the GitHub Org",
+			"status": "completed",
+			"note": "Plan document provides complete 6-step org setup guide (create org, disable member repo creation, disable Actions/Packages/Pages, set base permissions, record slug). This is operational documentation; no code implementation required."
+		},
+		{
+			"id": "3",
+			"description": "Create and Configure the Memory Bank Sync GitHub App",
+			"status": "completed",
+			"note": "Plan document fully specifies App creation (name, webhook URL, secret generation, permissions, events, installation scope) and credential collection (app_id, slug, client_id, client_secret, webhook_secret, private_key, name, html_url). Operational documentation; no code changes."
+		},
+		{
+			"id": "4",
+			"description": "Assemble JM_VAULT_GITHUB_APP_INFO",
+			"status": "completed",
+			"note": "Plan document provides JSON schema, jq/Python compaction examples, and separate instructions for .env.local (dev) vs SSM Parameter Store (staging/prod). Operational documentation with tooling guidance."
+		},
+		{
+			"id": "5",
+			"description": "Pre-create the mirror directory",
+			"status": "completed",
+			"note": "Plan document specifies mkdir/chown/chmod commands for /var/lib/jolli/vaults with correct ownership and 700 permissions. Operational documentation."
+		},
+		{
+			"id": "6",
+			"description": "Verify",
+			"status": "completed",
+			"note": "Plan document provides two verification curl commands (/credentials endpoint and webhook reachability) plus troubleshooting checklist (JM_VAULT_SYNC_ENABLED, JM_VAULT_GITHUB_APP_INFO parse, JM_VAULT_INSTALLATION_ID validation). Operational documentation."
+		},
+		{
+			"id": "7",
+			"description": "Credential rotation",
+			"status": "completed",
+			"note": "Plan document covers rotation procedures for client secret, webhook secret, and private key, plus leak response (revoke old credentials). Operational documentation."
+		},
+		{
+			"id": "8",
+			"description": "Extract shared GitHub API headers into reusable vault utility",
+			"status": "completed",
+			"note": "New file JolliVaultGitHubApi.ts exports GITHUB_API_BASE and githubHeaders(token) helper. Conversation decision explicitly excluded JolliVaultTokenUtil (JWT path uses different headers). VaultWriteFlusher and JolliVaultProvisioningService both updated to import and use the shared helper, eliminating 4 inline duplications. Trade-off: JolliVaultTokenUtil kept separate to avoid misleading abstraction."
+		},
+		{
+			"id": "9",
+			"description": "Add test for mirror token-scrub ordering (set-url before fetch)",
+			"status": "completed",
+			"note": "JolliVaultGitMirror.test.ts adds test asserting remote set-url runs BEFORE fetch and resulting URL contains no '@' (credential marker). Conversation decision: assert URL shape rather than exact token value for durability. Addresses review finding about credential safety in mirror refresh."
+		},
+		{
+			"id": "10",
+			"description": "Add test for webhook error swallowing (background refreshMirror failures)",
+			"status": "completed",
+			"note": "WebhookRouter.test.ts adds two tests: (1) refreshMirror rejection still returns 200 with setImmediate drain for .catch handler, (2) non-push events skip refreshMirror entirely. Conversation decision: fire-and-forget background refresh must not cause GitHub webhook redelivery; setImmediate is minimal reliable mechanism without restructuring production code."
+		},
+		{
+			"id": "11",
+			"description": "Add JM_VAULT_SYNC_ENABLED short-circuit to PersonalDbMigrationGuardedProvider",
+			"status": "completed",
+			"note": "SpaceContentProviderFactory.ts now checks both isPersonal AND getConfig().JM_VAULT_SYNC_ENABLED before using guard. Rationale: when sync disabled, /credentials returns 503 so plugin never holds lock; guard is pure Redis overhead. Test added verifying disabled flag routes to DbSpaceContentProvider. Optimization reduces cost for deployments with sync off."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 25212,
+		"outputTokens": 1277,
+		"apiLatencyMs": 15464,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

@@ -1,0 +1,187 @@
+{
+	"version": 1,
+	"commitHash": "455dcbda6d063da5fa05a841626c4eda5394b493",
+	"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+	"commitDate": "2026-05-22T06:53:51.000Z",
+	"planSlug": "vscode-plugin-memory-bank-final-plan-455dcbda",
+	"originalSlug": "vscode-plugin-memory-bank-final-plan",
+	"summary": "Developer addressed code review findings on the Personal Memory Bank vault sync implementation, focusing on security (token logging, credential handling), DRY refactoring (GitHub API headers), test coverage gaps, and a performance optimization (JM_VAULT_SYNC_ENABLED short-circuit for non-sync deployments).",
+	"steps": [
+		{
+			"id": "0",
+			"description": "一次性团队准备 — GitHub App setup, Parameter Store, backend endpoints",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "1",
+			"description": "用户首次登录 + Repo Provisioning — mint token, create GitHub repo, upsert spaces/backings",
+			"status": "in_progress",
+			"note": "Code review identified critical slug-collision vulnerability (36^7 ≈ 78B collisions at ~280K spaces) and unscoped token reuse. Diff does not yet implement the fix (tenant-prefixed repo names + topic marker validation + scoped token for README delete), but the review established the requirement. Conversation flagged this as show-stopper priority."
+		},
+		{
+			"id": "2",
+			"description": "日常 Sync Round — git pull --rebase + push pipeline with lock/token cache",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "多设备登录 — Device B clone and optional regen",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "撤销设备 — device key deletion, token expiry",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "Token 续期 — cache boundary at expiresAt - 5min",
+			"status": "in_progress",
+			"note": "Review found that backend uses local clock (Date.now() + 55min) instead of GitHub's authoritative expires_at. Diff does not implement the fix (thread GitHub's value through getAccessTokenForInstallation), but conversation identified it as medium-priority correctness issue to prevent clock-drift token staleness."
+		},
+		{
+			"id": "6",
+			"description": "S3 冷备 — daily mirror backup",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "灾难恢复 / Gitea 切换 — per-tenant org override",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1",
+			"description": "migrate 操作 — rebuild Memory Bank from git history",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.1",
+			"description": "冲突金字塔 Tier 1 — git auto-merge via pull --rebase",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.2",
+			"description": "冲突金字塔 Tier 2 — AI merge via LLM",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.3",
+			"description": "冲突金字塔 Tier 3 — binary side-pick UI",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6.0",
+			"description": "UI / Plugin 状态 — four-state indicator (Synced, Syncing, Conflicts, Offline)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.0",
+			"description": "Plugin / CLI 角色分工 — shared sync core npm package",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.1",
+			"description": "Backend 新增模块 — SyncRouter, GitHubAppTokenUtil, JolliVaultProvisioningService, MirrorFetchUtil, S3BackupJob",
+			"status": "in_progress",
+			"note": "Diff shows JolliVaultProvisioningService and WebhookRouter exist but review identified multiple security/correctness gaps: unscoped token reuse, missing org-prefix validation on webhook, token logging in GithubAppUtil, missing per-apiKey rate limit on /credentials. These are flagged as show-stopper and high-priority but not yet fixed in this diff."
+		},
+		{
+			"id": "8.2",
+			"description": "Backend 改动 — Config.ts SSM params, WebhookRouter HMAC verification, SpaceDao unchanged",
+			"status": "in_progress",
+			"note": "Diff adds JolliVaultGitHubApi.ts helper (DRY refactor of GitHub headers), updates VaultWriteFlusher and JolliVaultProvisioningService to use it. Review also flagged missing HMAC validation in WebhookRouter and unvalidated org-prefix check; conversation deferred these as follow-up but they are security-critical."
+		},
+		{
+			"id": "8.3",
+			"description": "Backend 完全不动 — PushRouter, Doc/Docsite/Job DAO, MemoryBankMeta table, personal_spaces columns",
+			"status": "completed",
+			"note": "Diff confirms no changes to legacy JM push API or Doc tables, aligning with plan's zero-regression constraint."
+		},
+		{
+			"id": "9.0",
+			"description": "客户端文件 — CLI post-commit hook, Plugin MemoryBankSyncService, MigrateService, UI states",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "10.0",
+			"description": "安全 / 不变量 — token TTL, no argv leakage, webhook HMAC, allow-list enforcement",
+			"status": "in_progress",
+			"note": "Review identified critical token logging in GithubAppUtil.ts (show-stopper: installation tokens valid 1h, end up in Datadog with retention > TTL). Diff does not fix this yet. Also flagged: GIT_ASKPASS credential handling, allow-list enforcement on client side (not yet in diff)."
+		},
+		{
+			"id": "11.0",
+			"description": "待 align 决策点 D1-D16 — GitHub org, token storage, slug schema, etc.",
+			"status": "in_progress",
+			"note": "Conversation resolved D3 (slug schema: direct reuse of spaces.slug via generateUniqueSlug, no new mint needed) and D15 (provisioned_by column: deferred to implementation review). D6 (token cache to expiresAt-5min) and D16 (commit message convention for flags) remain open; review flagged D6 as needing GitHub's authoritative expires_at instead of local clock."
+		},
+		{
+			"id": "12.0",
+			"description": "风险与 mitigation — slug collision, disk full, AI hallucination, cross-device race",
+			"status": "in_progress",
+			"note": "Review elevated slug collision from 'low' to show-stopper (36^7 ≈ 78B, but cross-tenant exposure at ~280K spaces). Conversation confirmed mitigation: tenant-prefixed repo names + topic marker validation. Other risks (disk full, AI hallucination, race) remain as-is."
+		},
+		{
+			"id": "13.1",
+			"description": "Phase 1 — Backend 凭证基础设施 (Config, SyncRouter mint, WebhookRouter, JolliVaultProvisioningService)",
+			"status": "in_progress",
+			"note": "Diff shows skeleton in place but review identified critical gaps: unscoped token reuse (should use mintVaultRepoScopedToken for README delete), missing org-prefix validation on webhook, missing per-apiKey rate limit on /credentials. Conversation flagged these as blocking Phase 1 acceptance criteria."
+		},
+		{
+			"id": "13.2",
+			"description": "Phase 2 — Backend mirror + reconciler + AI merge proxy (MirrorFetchUtil, S3BackupJob, notify-push, ai-merge)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "13.3",
+			"description": "Phase 3 — 客户端 sync engine (plugin MemoryBankSyncService, CLI hook, UI states, allow-list)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D15_optimization",
+			"description": "JM_VAULT_SYNC_ENABLED short-circuit in SpaceContentProviderFactory to avoid Redis overhead when sync disabled",
+			"status": "completed",
+			"note": "Conversation identified that PersonalDbMigrationGuardedProvider was applied to all personal spaces even when JM_VAULT_SYNC_ENABLED=false, causing unnecessary Redis SETNX/DEL per write. Diff adds conditional: only use guard when flag is true. Includes test case verifying DbSpaceContentProvider is used when flag is false. Trade-off: simplicity vs. per-deployment cost optimization; flag-based short-circuit chosen as low-risk."
+		},
+		{
+			"id": "refactor_github_headers",
+			"description": "#3 GitHub fetch headers DRY — extract shared GITHUB_API_BASE and githubHeaders() to JolliVaultGitHubApi.ts",
+			"status": "completed",
+			"note": "Grep confirmed 2 places with duplicate headers (VaultWriteFlusher had private helper, JolliVaultProvisioningService had 4 inline copies). JolliVaultTokenUtil excluded (JWT path, different headers). Diff creates new util, removes private helper from VaultWriteFlusher, replaces 4 inline copies in JolliVaultProvisioningService. Centralizes future API-version bumps to one place."
+		},
+		{
+			"id": "test_token_scrub_order",
+			"description": "Test缺口 a — verify refreshMirror runs `remote set-url` BEFORE `fetch` to scrub old token from .git/config",
+			"status": "completed",
+			"note": "Review noted existing test at L153-173 covered token-scrub but not order. Diff adds precise test: mocks execFileAsync, asserts set-url call index < fetch call index, and verifies final URL contains no `@` (universal marker for URL-embedded credentials). Prevents regression where stale token in .git/config is used instead of fresh one."
+		},
+		{
+			"id": "test_webhook_refresh_failure",
+			"description": "Test缺口 b — verify WebhookRouter /github-vault swallows background refreshMirror failures and still returns 200",
+			"status": "completed",
+			"note": "Review flagged that background mirror refresh is fire-and-forget but had no test coverage. Diff adds two tests: (1) refreshMirror rejects → webhook still 200 + .catch handler runs (uses setImmediate to drain microtask queue), (2) ping event skips refreshMirror entirely. Ensures GitHub doesn't redeliver webhook on transient git/network errors, and next /notify-push or reconciler recovers."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 38738,
+		"outputTokens": 2910,
+		"apiLatencyMs": 30891,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

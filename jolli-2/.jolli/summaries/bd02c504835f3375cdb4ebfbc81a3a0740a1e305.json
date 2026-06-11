@@ -1,0 +1,162 @@
+{
+	"version": 5,
+	"commitHash": "bd02c504835f3375cdb4ebfbc81a3a0740a1e305",
+	"commitMessage": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-02T03:20:34.000Z",
+	"branch": "add-prompt-template-v3",
+	"generatedAt": "2026-06-02T06:31:25.935Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"transcriptEntries": 14,
+	"conversationTurns": 7,
+	"summaryError": "llm-failed",
+	"topics": [
+		{
+			"title": "Skip GitHub API calls entirely when a vault repo is already provisioned",
+			"trigger": "Every sync request — even for users who had already completed vault migration — was triggering a GitHub token mint and a repo-existence check, burning into the shared rate limit unnecessarily. The provisioning step was designed for first-time setup but ran unconditionally on every request.",
+			"response": "- In `JolliVaultProvisioningService.ts`, added an early-return fast path immediately after the space lookup: if the space already has vault metadata stamped (meaning migration completed and the repo is verified to exist), the function returns immediately with `alreadyVaultBound: true` and `githubRepoCreated: false` — no token mint, no `GET /repos` call. The `alreadyVaultBound` flag in the slow path is now a compile-time constant `false` since the bound case can never reach it.\n- Updated `JolliVaultProvisioningService.test.ts` to flip the default mock space to the pre-migration (unbound) state, since the GitHub-calling code path is now only reachable for unbound spaces. The already-bound test case explicitly overrides the mock and asserts zero mint calls and zero fetch calls.",
+			"decisions": "- **Safety of skipping the existence check**: The fast path is safe because the vault metadata field is only stamped by the migration-completion endpoint, which itself verifies that a commit from the plugin has landed on GitHub before writing. There is no code path that stamps the field without a confirmed repo, so the existence check is genuinely redundant for bound spaces — skipping it introduces no correctness risk.\n- **Hardcoding `alreadyVaultBound: false` in the slow path**: Rather than computing the flag from the space object (which would always be false at that point given the early return above), the value is set as a literal constant. This makes the invariant explicit in code and avoids a misleading read of `space.metadata?.vault` that could confuse future readers into thinking the bound case is still reachable there.",
+			"filesAffected": [
+				"backend/src/services/JolliVaultProvisioningService.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		},
+		{
+			"title": "Cache repo-scoped vault tokens in Redis to reduce token-mint API calls",
+			"trigger": "The GitHub token-minting endpoint has a shared 5,000-per-hour cap across all vault users in the installation. A single sync round was minting the same repo-scoped token multiple times — once for the plugin credentials response, and again inside mirror refresh and ingest — with no reuse between calls or between requests.",
+			"response": "- In `JolliVaultTokenUtil.ts`, introduced a private `mintRepoScopedTokenCached` function as the single choke point for all repo-scoped token requests. It reads from a Redis cache keyed by repo slug, validates that the cached token has more than fifteen minutes of life remaining, and only calls GitHub if the cache misses or the token is too close to expiry. The cache entry TTL is set to the token's real expiry minus sixty seconds so a cached entry can never outlive the credential it carries. All cache failures degrade gracefully to a miss.\n- Both public-facing functions (`mintVaultRepoScopedToken` and `mintVaultRepoScopedTokenWithExpiry`) now delegate to the cached entry point, so every caller — plugin credentials, mirror refresh, flush, ingest — automatically benefits without any signature changes.\n- Updated `JolliVaultTokenUtil.test.ts` to mock the cache service with an in-memory map and added two new test cases: one asserting that a second call for the same repo slug returns the cached token without hitting GitHub, and one asserting that a near-expiry cached token triggers a fresh mint.",
+			"decisions": "- **Caching only repo-scoped tokens, not the unscoped installation token**: The unscoped token grants write access to every repository in the installation. Caching it in Redis would meaningfully expand the blast radius of a cache compromise. The repo-scoped token is already handed to the plugin and held in memory there, so caching it server-side in the same shared store that already holds sync locks does not introduce a materially new exposure surface.\n- **Fifteen-minute minimum remaining lifetime guard**: The plugin holds a token for an entire pull-merge-push cycle, bounded by a five-minute lock TTL. A fifteen-minute floor gives comfortable headroom even if the plugin is slow or retries, preventing a token from expiring mid-operation after being handed out. Server-side callers finish in seconds, so the same floor is safely conservative for them too.\n- **Cache as optimization, never a correctness dependency**: Every cache read and write is wrapped in try/catch and degrades to a miss on any failure. This means a Redis outage or serialization error causes an extra GitHub call rather than a broken sync — the same behavior as before this change. The module documentation was updated to reflect that repo-scoped tokens are now cached, replacing the previous blanket \"tokens are never cached\" note.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultTokenUtil.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		},
+		{
+			"title": "Fix new-user first sync always failing with a conflict error",
+			"trigger": "New users attempting to sync their memory bank for the first time consistently received a \"409\" error and could never complete the initial setup. The problem persisted even after deleting the local vault, the remote repository, and all cached credentials, and starting over from scratch.",
+			"response": "- Root cause was traced through logs and git history: the backend's repository provisioning seeded every new vault with a baseline commit (an auto-generated README that was immediately deleted), making the remote \"populated\" from the start. The plugin's first-sync path, when the local vault was empty, skipped the push step entirely and sent a local commit hash to the backend that had never actually reached the remote — causing the backend's strict commit-verification check to reject it with a conflict error every time.\n- `JolliVaultProvisioningService.ts` was updated to create new vault repositories with no initial content (`auto_init: false`), removing the `deleteAutoInitReadme` function and its associated token-minting call entirely. With an empty remote, the plugin's existing empty-vault first-bind path takes over: it pushes its first commit to create the branch, then completes the migration successfully.\n- `invalidateCachedRepoToken` was added to `JolliVaultTokenUtil.ts` and called immediately after a fresh repository is created. When a vault repository is deleted and recreated under the same name, any previously cached access token is bound to the old repository's internal identifier and grants no access to the new one; dropping the cache entry at creation time prevents the plugin from receiving a stale token that would cause every subsequent push to be rejected.",
+			"decisions": "- **Empty remote over seeded baseline**: Creating the repository with no initial content was chosen over alternatives like force-pushing or rebasing the plugin's local history onto the remote baseline. A seeded remote forced the plugin onto a reconcile code path that had a latent bug — it could produce a local commit without pushing it, then report that commit as complete. An empty remote sidesteps the entire class of problem by keeping the plugin on its well-tested empty-vault path, and the backend's mirror layer already handles empty repositories gracefully.\n- **Cache invalidation on repo creation, not on token mint**: The stale-token problem was fixed at the moment a new repository is created rather than at the moment a token is requested. Fixing it at mint time would require the token layer to detect repository recreation, which it has no reliable way to do. Fixing it at creation time is the only point where the system definitively knows the old cached token is invalid, and the invalidation is best-effort — a cache failure simply lets the stale entry expire on its own TTL rather than blocking provisioning.\n- **Backend fix retained alongside plugin fix**: The plugin was independently fixed on a separate branch to handle the born-but-unpushed commit case. The backend change was kept anyway as defense in depth: an empty remote is safe for any plugin version, eliminates two unnecessary baseline commits from every user's vault history, and removes a code path (README cleanup) that had its own failure modes and test surface.",
+			"todo": "The plugin's empty-legacy branch still has a latent issue: it does not verify that a local commit has actually reached the remote before reporting it as the completed migration commit. This was worked around by the backend change but not fixed in the plugin codebase.",
+			"filesAffected": [
+				"backend/src/services/JolliVaultProvisioningService.ts",
+				"backend/src/util/JolliVaultTokenUtil.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Increase test coverage for new token cache invalidation logic",
+			"trigger": "The newly added cache invalidation function needed test coverage to reach the project's 99% coverage target, and the provisioning tests were broken because their mock of the token utility was missing the new function.",
+			"response": "- `JolliVaultTokenUtil.test.ts` gained two new cases: one verifying that after invalidation the next token request goes back to the remote rather than serving the cached value, and one verifying that a cache storage failure during invalidation is silently swallowed rather than propagated to the caller.\n- `JolliVaultProvisioningService.test.ts` was updated to replace the now-removed README-cleanup test cases with a revised creation test asserting exactly two network calls (lookup + create), `auto_init` set to false, no DELETE requests, and a call to the new cache invalidation function. The mock for the token utility was updated to expose the new invalidation function and remove the repo-scoped token mint that no longer exists in the production path.",
+			"decisions": "Cache invalidation failure was explicitly tested as a swallowed error rather than a propagated one. The invalidation step is best-effort by design — a Redis outage at the moment of repository creation should not prevent the user from completing provisioning. Testing the silent-failure branch ensures this contract is enforced and does not accidentally regress if the error-handling code is later refactored.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultTokenUtil.test.ts",
+				"backend/src/services/JolliVaultProvisioningService.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		}
+	],
+	"recap": "This commit tackled a GitHub API rate-limiting problem in the memory bank sync flow. Previously, a single sync round-trip could trigger four separate calls to GitHub's token-minting endpoint — a shared 5,000-per-hour cap across all vault users. The developer addressed this on two fronts: first, by adding a fast path in the provisioning service that skips all GitHub calls entirely when a user's vault is already set up (since the repository is guaranteed to exist at that point); second, by introducing a Redis-backed cache for repo-scoped tokens, so that all server-side callers — the plugin credentials endpoint, mirror refresh, flush, and ingest — share a single minted token per repository for roughly the duration of its one-hour lifetime. The cache includes a safety guard that refuses to serve tokens with less than fifteen minutes remaining, protecting against mid-operation expiry. Together these changes reduce token-mint calls from roughly four per sync to approximately one per repository per hour under normal steady-state conditions.\n\nNew users can now complete their first memory bank sync without encountering a persistent conflict error. The failure affected every new account: the backend provisioned each vault repository with a small placeholder commit, which put the remote into a state the plugin's first-sync logic was not designed to handle. The plugin would prepare a local commit, skip the push step, and then report that unpushed commit to the backend as the completed sync — which the backend's verification step correctly rejected, creating a loop with no exit. Repositories are now created completely empty, so the plugin's first push establishes the branch and the sync completes normally.\n\nA related problem with cached access tokens was also fixed. When a user deleted and recreated their vault repository, the backend could serve a token tied to the old repository's identity, causing every push to the new repository to be rejected silently. The fix drops any cached token the moment a new repository is created, ensuring the plugin always receives a credential that matches the current repository. If the cache cannot be cleared due to a temporary outage, the stale token expires on its own schedule rather than blocking the user.",
+	"transcripts": [
+		"b52340550ffb3280f09ea0595379e95c4cf521a9",
+		"3015d0f4-3d0a-4d45-890a-896243c79672",
+		"fc1aef4d-20f8-4265-bbcf-ba626442ac54",
+		"ae0ce211-e880-4afc-85ff-f71b28bdba2a"
+	],
+	"diffStats": {
+		"filesChanged": 4,
+		"insertions": 345,
+		"deletions": 182
+	},
+	"children": [
+		{
+			"version": 5,
+			"commitHash": "9e2a6df7f5ad955491283dc4ee103fcb78b33883",
+			"commitMessage": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-06-02T03:20:34.000Z",
+			"branch": "add-prompt-template-v3",
+			"generatedAt": "2026-06-02T05:58:29.879Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"transcriptEntries": 4,
+			"conversationTurns": 2,
+			"summaryError": "llm-failed",
+			"transcripts": [
+				"b52340550ffb3280f09ea0595379e95c4cf521a9",
+				"3015d0f4-3d0a-4d45-890a-896243c79672",
+				"fc1aef4d-20f8-4265-bbcf-ba626442ac54"
+			],
+			"diffStats": {
+				"filesChanged": 4,
+				"insertions": 328,
+				"deletions": 180
+			},
+			"children": [
+				{
+					"version": 5,
+					"commitHash": "737d8e743e9aa22e813a67ef012390a1de6671a2",
+					"commitMessage": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-06-02T03:20:34.000Z",
+					"branch": "add-prompt-template-v3",
+					"generatedAt": "2026-06-02T05:53:46.526Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"transcriptEntries": 26,
+					"conversationTurns": 13,
+					"summaryError": "llm-failed",
+					"transcripts": [
+						"b52340550ffb3280f09ea0595379e95c4cf521a9",
+						"3015d0f4-3d0a-4d45-890a-896243c79672"
+					],
+					"diffStats": {
+						"filesChanged": 4,
+						"insertions": 328,
+						"deletions": 180
+					},
+					"children": [
+						{
+							"version": 5,
+							"commitHash": "b52340550ffb3280f09ea0595379e95c4cf521a9",
+							"commitMessage": "Cache repo-scoped vault tokens and add provisioning fast path for bound spaces",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-06-02T03:20:34.000Z",
+							"branch": "add-prompt-template-v3",
+							"generatedAt": "2026-06-02T03:22:55.728Z",
+							"commitType": "commit",
+							"commitSource": "plugin",
+							"transcriptEntries": 7,
+							"conversationTurns": 3,
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 15234,
+								"outputTokens": 1443,
+								"apiLatencyMs": 38335,
+								"stopReason": null,
+								"source": "jolli-proxy"
+							},
+							"stats": {
+								"filesChanged": 4,
+								"insertions": 218,
+								"deletions": 35
+							},
+							"diffStats": {
+								"filesChanged": 4,
+								"insertions": 218,
+								"deletions": 35
+							},
+							"transcripts": [
+								"b52340550ffb3280f09ea0595379e95c4cf521a9"
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

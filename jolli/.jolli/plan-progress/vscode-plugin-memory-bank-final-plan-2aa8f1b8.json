@@ -1,0 +1,289 @@
+{
+	"version": 1,
+	"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+	"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+	"commitDate": "2026-05-19T08:41:10.000Z",
+	"planSlug": "vscode-plugin-memory-bank-final-plan-2aa8f1b8",
+	"originalSlug": "vscode-plugin-memory-bank-final-plan",
+	"summary": "The developer implemented the backend infrastructure for Personal Memory Bank vault sync (JOLLI-1316 Phase 1-2), including GitHub App configuration, provisioning service, sync router endpoints, and a Redis-cached direct mirror read path for web UI access to vault content, then debugged end-to-end connectivity issues with GitHub App installation and permissions.",
+	"steps": [
+		{
+			"id": "phase0",
+			"description": "阶段 0 —— 一次性团队准备: GitHub App 'Jolli Vault Sync' + 安装到 jolli-vaults + 4 个 Parameter Store 参数 + backend 上线 mint endpoint + webhook endpoint",
+			"status": "in_progress",
+			"note": "The GitHub App was created and installed (to jolli-foster-est org after debugging), and the Config.ts changes add the required SSM parameter fields (JM_VAULT_GITHUB_APP_INFO, JM_VAULT_INSTALLATION_ID, JM_VAULT_ORG, JM_VAULT_MIRROR_DIR). However, the actual Parameter Store SecureString setup for production was not implemented in code — the session used .env.local. The transcript reveals a chain of configuration mistakes: wrong installation_id (133366477 vs 133366183), App installed to personal account instead of org, insufficient permissions (contents/administration needed write), and App visibility set to 'Only on this account' preventing org installation."
+		},
+		{
+			"id": "phase1",
+			"description": "Phase 1 —— Backend 凭证基础设施: GitHubAppTokenUtil + Config.ts 新增字段 + SyncRouter.ts POST /api/mb-sync/credentials + WebhookRouter.ts GitHub App push webhook + JolliVaultProvisioningService.ensurePersonalRepoForUser",
+			"status": "completed",
+			"note": "All Phase 1 components are implemented: Config.ts gains JM_VAULT_* fields, MemoryBankSyncRouter.ts implements /credentials, /notify-push, and /ai-merge (returning 501 per design), JolliVaultProvisioningService handles idempotent repo provisioning with triple-safety against duplicate creation (GET-before-POST + 422 race handling + recheck). The new MEMORY_BANK_SYNC API key scope was added. SpaceDao gains setBackingType() and createPersonalSpaceIfNeeded() accepts backingType override. The /credentials endpoint was confirmed working end-to-end in the debugging session. The /ai-merge endpoint intentionally returns 501 as the plan specifies plugin uses local Anthropic key."
+		},
+		{
+			"id": "phase2",
+			"description": "Phase 2 —— Backend mirror + reconciler + AI merge proxy + S3 backup: MirrorFetchUtil + MirrorReconcilerJob + POST /api/mb-sync/notify-push + POST /api/mb-sync/ai-merge + S3BackupJob",
+			"status": "in_progress",
+			"note": "The /notify-push endpoint is implemented and the mirror fetch utility (JolliVaultGitMirror) exists. However, the MirrorReconcilerJob (hourly SHA reconciliation) and S3BackupJob (daily full backup) are not present in the diff. The ai-merge endpoint returns 501 intentionally. The developer also added GET /legacy-content and POST /complete-migration endpoints for the db→git migration flow per the updated design doc. A key architectural decision made during the session: vault spaces use Redis-cached direct mirror reads instead of git_space_docs table, with commit-SHA-versioned cache keys eliminating explicit invalidation logic."
+		},
+		{
+			"id": "phase3",
+			"description": "Phase 3 —— 客户端 sync engine: MemoryBankSyncService + GitCredentialsService + MigrateService + CLI post-commit hook + 4状态UI + Settings面板 + Tier 3 prompt + git --version检测 + offline queue + syncTranscripts开关 + Allow-list + .gitignore自动写入",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "A1",
+			"description": "架构决策 A1: Repo 拓扑 — 1 用户 = 1 GitHub repo",
+			"status": "completed",
+			"note": "Implemented as designed: JolliVaultProvisioningService creates one repo per user using the space slug, with org-level repo creation via POST /orgs/{org}/repos."
+		},
+		{
+			"id": "A2",
+			"description": "架构决策 A2: 源头 of truth — GitHub repo; backend 只读 mirror 给 Web UI / agent",
+			"status": "completed",
+			"note": "Implemented via VaultMirrorContentSource which reads from local git mirror rather than GitHub API directly, with Redis caching using commit-SHA-versioned keys. The decision to use Redis-cached direct mirror read over git_space_docs table was made during the session after evaluating performance (both ~same with batch cat-file) and consistency (mirror has no stale window)."
+		},
+		{
+			"id": "A3",
+			"description": "架构决策 A3: 客户端 git 实现 — 系统 git CLI (child_process)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "A4",
+			"description": "架构决策 A4: Backend 凭证存储 — AWS Parameter Store SecureString",
+			"status": "in_progress",
+			"note": "Config.ts fields are defined to load from SSM, but the actual SSM loading implementation was not shown in the diff. The session used .env.local for local development. Production SSM setup is a deployment concern flagged as needed before going to production."
+		},
+		{
+			"id": "A5",
+			"description": "架构决策 A5: 同步元数据走 git; 仅 lock/sync-state.json/token cache 留设备本地",
+			"status": "in_progress",
+			"note": "Backend side implemented correctly — no MemoryBankMeta table, using space_content_backings.last_indexed_commit_sha. Client-side sync-state.json and sync.lock are part of Phase 3 (not started)."
+		},
+		{
+			"id": "A6",
+			"description": "架构决策 A6: 多 tenant 隔离 — v1 共用 jolli-vaults org; schema 预留 per-tenant org 切换",
+			"status": "completed",
+			"note": "Implemented via Config.ts JM_VAULT_ORG defaulting to 'jolli-vaults' with no per-tenant override logic in v1, matching the plan's intent."
+		},
+		{
+			"id": "D1",
+			"description": "决策点 D1: GitHub org 用现有还是新建 jolli-vaults",
+			"status": "in_progress",
+			"note": "In the dev environment, jolli-foster-est org was used instead of jolli-vaults. The code defaults JM_VAULT_ORG to 'jolli-vaults' but the actual org setup for production is pending."
+		},
+		{
+			"id": "D2",
+			"description": "决策点 D2: App 私钥存哪 — AWS Parameter Store SecureString + IAM Role",
+			"status": "in_progress",
+			"note": "Config schema supports loading from SSM but actual SSM wiring not in diff; dev used .env.local."
+		},
+		{
+			"id": "D3",
+			"description": "决策点 D3: Repo slug schema — 直接复用 spaces.slug",
+			"status": "completed",
+			"note": "JolliVaultProvisioningService reads space.slug directly for the GitHub repo name, with no additional slug generation."
+		},
+		{
+			"id": "D4",
+			"description": "决策点 D4: Backup 频率 — 每日全量 mirror 到 S3",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D5",
+			"description": "决策点 D5: Privacy policy 改稿",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D6",
+			"description": "决策点 D6: Token cache 策略 — mint 后缓存到 expiresAt - 5min",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D7",
+			"description": "决策点 D7: Provisioning 失败重试 — 指数退避，最多 5 次",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D8",
+			"description": "决策点 D8: UI 文案 review — PR checklist 无 git/repo/commit 词汇",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D9",
+			"description": "决策点 D9: 上线 30 天内 v2 切 Gitea 演练",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D10",
+			"description": "决策点 D10: 多 tenant 隔离 — v1 单 org; schema 预留 per-tenant org",
+			"status": "completed",
+			"note": "Implemented as designed with JM_VAULT_ORG in Config.ts."
+		},
+		{
+			"id": "D11",
+			"description": "决策点 D11: Transcripts 默认行为 — 默认 off",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D12",
+			"description": "决策点 D12: Branch model — 每分支一个 branchFolderName",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D13",
+			"description": "决策点 D13: fetch 轮询节奏 — 60-120s 一次 git fetch",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D14",
+			"description": "决策点 D14: git --version 不足时行为 — 弹友好提示 + offline queue",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D15",
+			"description": "决策点 D15: Jolli-provisioned vault vs 外部 source repo 的判别 — 加 provisioned_by 列 vs 隐式区分",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "D16",
+			"description": "决策点 D16: per-file flags 信息存哪 — commit message convention vs 独立表",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "schema-1",
+			"description": "Schema: spaces + space_content_backings 复用现有 git-backed space 基础设施，v1 不加任何新列",
+			"status": "completed",
+			"note": "No new columns added. JolliVaultProvisioningService upserts into existing space_content_backings with type='git', repo, branch, include fields. The personal_spaces_migrations table mentioned in transcript was confirmed already removed."
+		},
+		{
+			"id": "schema-2",
+			"description": "SpaceDao.createPersonalSpaceIfNeeded 不动一个字 (直接复用现有 slug)",
+			"status": "in_progress",
+			"note": "The method signature was extended to accept optional backingType override, which is a minimal change. The core slug generation logic is untouched. The diff shows the method now accepts opts parameter but the existing behavior is preserved when opts is not provided."
+		},
+		{
+			"id": "migrate-op",
+			"description": "§4 migrate 操作: 遍历 source repo git log, 写 summaries, 不调 sync API, 完成后由 sync round push",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "conflict-pyramid",
+			"description": "§5 冲突金字塔: Tier 1 git auto-merge, Tier 2 AI on conflict marker, Tier 3 binary pick",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "ui-states",
+			"description": "§6 UI / Plugin 状态: 四态 (Synced/Syncing/N conflicts/Offline) + Settings 面板",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "plugin-cli-roles",
+			"description": "§7 Plugin / CLI 角色分工: 共享 sync core npm 包",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "backend-sync-router",
+			"description": "§8.1 新增 SyncRouter.ts: POST /api/mb-sync/credentials + notify-push + ai-merge",
+			"status": "completed",
+			"note": "All three endpoints implemented. /credentials provisions repo and mints token, /notify-push validates aggregates and triggers mirror pull, /ai-merge returns 501 per design (plugin uses local Anthropic key). Also added GET /legacy-content and POST /complete-migration per the updated design doc. Tests cover 503 master switch, 401 missing user context, 502 GitHub API errors, 404 ref not found, and idempotency scenarios."
+		},
+		{
+			"id": "backend-token-util",
+			"description": "§8.1 新增 GitHubAppTokenUtil.ts: 签 App JWT + mint scoped Installation Token",
+			"status": "completed",
+			"note": "Implemented as JolliVaultTokenUtil (referenced in mocks). getVaultGithubApp() added to GitHubApp.ts model with tests covering undefined when not configured and full population when JM_VAULT_GITHUB_APP_INFO is set."
+		},
+		{
+			"id": "backend-provisioning",
+			"description": "§8.1 新增 JolliVaultProvisioningService.ts: ensurePersonalRepoForUser idempotent",
+			"status": "completed",
+			"note": "Implemented with triple-safety idempotency. The session confirmed the service correctly handles repo deletion + backing_type reset scenarios, though the transcript reveals the plugin may cache tokens and not re-call /credentials — flagged as a plugin-side issue where git push/fetch failures (401/404) should trigger credential refresh."
+		},
+		{
+			"id": "backend-mirror",
+			"description": "§8.1 新增 MirrorFetchUtil.ts: mirror fetch 到本地 git bare repo",
+			"status": "in_progress",
+			"note": "JolliVaultGitMirror exists and is used by the ingest service. However the reconciler job (hourly SHA reconciliation) is not in the diff. A key operational issue surfaced: the default mirror path /var/lib/jolli/vaults requires root permissions; the fix is to set JM_VAULT_MIRROR_DIR to a user-writable path like ~/.jolli-vaults-mirror."
+		},
+		{
+			"id": "backend-s3",
+			"description": "§8.1 新增 S3BackupJob.ts: 每日全量 git clone --mirror + 加密上传 S3",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "backend-config",
+			"description": "§8.2 改动 Config.ts: 加 GitHub App 相关字段，启动时从 SSM 拉",
+			"status": "completed",
+			"note": "All five JM_VAULT_* config fields added with appropriate Zod schemas. JM_VAULT_SYNC_ENABLED master switch implemented as a feature flag that causes 503 responses when false."
+		},
+		{
+			"id": "backend-spacedao",
+			"description": "§8.2 改动 SpaceDao.ts: createPersonalSpaceIfNeeded 已存在无需改",
+			"status": "in_progress",
+			"note": "The method was extended (not left unchanged) to accept backingType override, and new setBackingType() method was added for the db→git migration flip. Both have tests. The extension is minimal and backward-compatible."
+		},
+		{
+			"id": "backend-webhook",
+			"description": "§8.2 改动 WebhookRouter.ts: 接 GitHub App push webhook, HMAC-SHA256 验签",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "backend-backing-dao",
+			"description": "§8.2 改动 SpaceContentBackingDao.ts: 可能加 provisioned_by 列 (D15)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "client-cli",
+			"description": "§9 客户端 CLI: post-commit hook 改成写文件 + 跑 sync round",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "client-plugin",
+			"description": "§9 客户端 Plugin: MemoryBankSyncService + GitCredentialsService + MigrateService + 删旧 BindingChooserWebviewPanel",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "security-invariants",
+			"description": "§10 安全不变量: Token 不进 argv/不写盘, GIT_ASKPASS, Webhook 验签, App 私钥仅活在 backend 进程内存等",
+			"status": "in_progress",
+			"note": "The MEMORY_BANK_SYNC API key scope is enforced. Token TTL is set via INSTALLATION_TOKEN_TTL_SECONDS. However GIT_ASKPASS implementation is client-side (Phase 3), webhook HMAC verification is not yet in the diff, and App private key SSM loading is configured but not shown as implemented."
+		},
+		{
+			"id": "redis-cache",
+			"description": "§8.4 (O8) Redis-cached direct mirror read for vault spaces: VaultMirrorContentSource + commit-SHA-versioned cache keys + SpaceContentProviderFactory routing",
+			"status": "completed",
+			"note": "Fully implemented: VaultMirrorContentSource with Redis caching using commit-SHA-versioned keys (eliminating explicit invalidation), SpaceContentProviderFactory routes personal+git spaces to vault path while leaving article spaces on git_space_docs. The once-migration script to clean vault rows from git_space_docs was explicitly removed after the developer noted no migration had occurred yet so there were no rows to clean. The developer confirmed this is scoped strictly to personal spaces with an explicit isPersonal guard in the ingest service."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 55167,
+		"outputTokens": 4959,
+		"apiLatencyMs": 105657,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

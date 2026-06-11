@@ -1,0 +1,85 @@
+{
+	"version": 1,
+	"commitHash": "716fa1c0316e7c9a23ef6808f3554b22efa767b4",
+	"commitMessage": "Fix history panel rename-tracking, copy-boundary scoping, and git-backing docId routing",
+	"commitDate": "2026-06-10T08:39:57.000Z",
+	"planSlug": "ticklish-dancing-petal-716fa1c0",
+	"originalSlug": "ticklish-dancing-petal",
+	"summary": "Developer fixed four critical issues in the Version History panel for git-backed and Personal Vault spaces: shallow clone limiting history to one version, inability to delete git-backed spaces, file rename tracking across commits, and stale document display when switching between docs.",
+	"steps": [
+		{
+			"id": "Phase 1",
+			"description": "New bottom layer `GitExec` and parsing layer `GitRepo`",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 2",
+			"description": "Let GitHubGateway's GitTransport delegate to GitExec",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 3",
+			"description": "Migrate vault (JolliVaultGitMirror.ts)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 4",
+			"description": "Collect remaining direct git calls",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Issue 1",
+			"description": "Version history showing only one version (shallow clone)",
+			"status": "completed",
+			"note": "Removed `--depth=1` from fresh clones in GitBackingCloneService and added automatic `--unshallow` migration for existing shallow mirrors via `isShallowRepo` probe. Known boundary: legacy mirrors only migrate on next update through `cloneOrFetch`, not on history page load alone."
+		},
+		{
+			"id": "Issue 2",
+			"description": "Deleting git-backed space returned 409 SPACE_STILL_GIT_BACKED",
+			"status": "completed",
+			"note": "Removed 409 guard to allow soft-delete; deferred cleanup of PR/work-branch/mirror per user decision. Added `deleted_at IS NULL` filter to DAO queries to prevent deleted space's backing row from blocking repo re-binding. Frontend now warns users to manually clean up remote artifacts."
+		},
+		{
+			"id": "Issue 3",
+			"description": "File rename tracking: show correct diff across renames",
+			"status": "completed",
+			"note": "Implemented single `--follow --name-status` walk with `atParent` flag to resolve file's pre-rename name for `before`-cursor pagination. Added copy-boundary detection (`findBackingCopyBoundary` / `findMirrorCopyBoundary`) to exclude unrelated commits when git's similarity detection chains files; copy events mark incarnation start while renames legitimately carry history. Applied symmetrically to both git-backing and vault mirrors."
+		},
+		{
+			"id": "Issue 4",
+			"description": "History panel freezes on previous document after switching",
+			"status": "completed",
+			"note": "Introduced generation counter in InfiniteScroll to supersede in-flight requests when `fetchData` identity changes (doc switch), discarding stale responses. Vault reader now detects stale editor state and shows loading instead of firing requests with old jrn/path. Git-backing simplified to use `docId` (no editor dependency), eliminating the stale-window entirely for that space type."
+		},
+		{
+			"id": "Issue 5",
+			"description": "Git-backed history rootPath double-prefix bug",
+			"status": "completed",
+			"note": "Materialized docs rows carry canonical full repo path in `sourceMetadata.path`; backend now uses this as source of truth instead of re-piecemeal constructing from rootPath. Removed jrn-based path resolution fallback for git-backing (only vault retains jrn+path form). Explicit 400 rejection of jrn-form queries against git-backing spaces clarifies contract."
+		},
+		{
+			"id": "Issue 6",
+			"description": "Git-backed history keyed by docId instead of jrn+path",
+			"status": "completed",
+			"note": "Unified git-backing with DB-backed docs to query by `docId` (materialized table rows); vault alone retains `(jrn, path)` since it has no docs rows. New `resolveGitBackingHistoryTarget` reads docs row to derive space and canonical repo path. Eliminates rootPath double-prefix risk and removes editor-load-time dependency for git-backing history."
+		},
+		{
+			"id": "Issue 7",
+			"description": "Rename-before commits show no diff in version history",
+			"status": "completed",
+			"note": "Extended `resolveBackingPathAtCommit` / `resolveMirrorPathAtCommit` with `atParent` option to apply target commit's own rename before returning (file's parent-side name). History reader now uses parent-side name when walking `before` cursor, allowing `git log` to find pre-rename commits. Fixes both git-backing and vault independently."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 50266,
+		"outputTokens": 1218,
+		"apiLatencyMs": 16926,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

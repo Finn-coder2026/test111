@@ -1,0 +1,96 @@
+{
+	"version": 5,
+	"commitHash": "3de7f42f9f01df819aa17e84badacb499a7f698b",
+	"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-20T03:34:49.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-20T03:35:52.147Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 56,
+	"conversationTurns": 28,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 36354,
+		"outputTokens": 2597,
+		"apiLatencyMs": 62242,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"stats": {
+		"filesChanged": 23,
+		"insertions": 1436,
+		"deletions": 54
+	},
+	"topics": [
+		{
+			"title": "Vault write lock coordinates plugin sync and web editing sessions",
+			"trigger": "The developer needed a way to prevent a plugin sync from overwriting web edits (and vice versa) when a user edits their personal Memory Bank from both a device and the web UI simultaneously.",
+			"response": "- `VaultSyncLockStore` implements a Redis-backed mutual exclusion lock keyed by space slug (not numeric ID) using atomic set-if-not-exists with TTL. The lock is acquired in the credentials endpoint at the start of a plugin sync session and released in the notify-push endpoint when the sync completes, with a 5-minute TTL as a crash safety net. Web edit sessions acquire the lock as a different owner type, so the two sides are distinguishable and can be released independently without passing tokens over the wire.\n- `VaultPendingWritesStore` and `VaultWriteFlusher` buffer web mutations in Redis and flush them to GitHub via the Contents API on a 5-minute debounce timer managed by `VaultFlushScheduler`. The credentials endpoint force-flushes any pending web mutations before the plugin pulls, ensuring the plugin always sees the latest state.\n- `VaultWriteAwareContentProvider` wraps the existing read-only git provider and overrides create, update, and delete operations to enqueue mutations and schedule a flush rather than writing directly, holding the lock across the entire debounce window.",
+			"decisions": "- **Lock key uses space slug instead of numeric ID**: Redis is shared across all tenants, and numeric space IDs are only unique within a single tenant's database schema. Two tenants could both have a space with ID 1, causing their locks and pending queues to collide. Using the randomly-suffixed slug (e.g. `personal-space-3c6hrzg`) guarantees global uniqueness at no operational cost.\n- **Owner type as lock value instead of random token**: An earlier design passed a random token from the credentials response back through notify-push to prove ownership before releasing. This was simplified to use the owner type string (\"plugin\" or \"web\") as the lock value, since the combination of space slug and owner type already uniquely identifies a lock holder. The release call uses a Lua atomic compare-and-delete so safety is preserved without the round-trip token.\n- **Sync endpoints merged into existing credentials and notify-push**: A dedicated `/sync-start` and `/sync-end` endpoint pair was initially proposed and built, then removed. The plugin already calls credentials as its first step and notify-push as its last, so those are the natural acquire and release points. Eliminating the dedicated endpoints halved the API surface and removed a class of bugs where the plugin could forget to call the extra endpoints.",
+			"todo": "Unit tests for the new modules (lock store, pending store, flusher, scheduler, write-aware provider, and overlay logic) were explicitly deferred in the conversation and remain unwritten.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultSyncLockStore.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts",
+				"backend/src/services/space-content/VaultFlushScheduler.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Web editor shows read-only banner when another device is syncing",
+			"trigger": "When a plugin sync session held the vault lock, the web editor had no way to know — it would silently fail on every auto-save attempt with a 423 error and give the user no feedback or explanation.",
+			"response": "- A new endpoint on the space router returns whether the vault lock is currently held by a plugin sync session. Non-vault spaces always return false so callers need no special-casing. A new frontend hook polls this endpoint every 30 seconds while a personal vault document is open, and also triggers immediately when a save attempt returns a 423 response.\n- The article editor uses the lock state to suppress editing and display a contextual banner. The banner uses the existing alert card visual style from elsewhere in the codebase (rounded border, subtle blue tint, animated sync icon) and uses warm, user-friendly copy that frames the situation as \"your devices are coordinating\" rather than \"you are locked out.\"",
+			"decisions": "- **Reactive detection over proactive polling alone**: The hook both polls on a 30-second interval and reacts immediately to a 423 save failure. Pure polling would leave a 30-second window where the user types into an editor that will reject their saves; the 423 handler closes that gap by switching to read-only the moment a conflict is detected. Pure reactive detection without polling would leave the editor locked indefinitely if the user never tries to save after the lock is released.\n- **30-second poll interval chosen over 5 seconds**: The original suggestion was a 5-second poll, which was explicitly changed to 30 seconds. Plugin syncs typically complete in under 10 seconds, so a 5-second poll would generate significant unnecessary traffic for a condition that resolves quickly. The 30-second interval is a reasonable balance between responsiveness and server load, especially since the 423 reactive path handles the latency-sensitive case.",
+			"filesAffected": [
+				"backend/src/router/SpaceRouter.ts",
+				"frontend/src/hooks/UseVaultLockState.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"common/src/core/SpaceClient.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Personal Memory Bank content now visible and editable in the web UI",
+			"trigger": "After plugin sync, the personal Memory Bank space showed no content in the web UI, and even after the read path was fixed, all documents were displayed as read-only with no way to edit them.",
+			"response": "- The mirror directory environment variable was confirmed missing from disk despite appearing saved in the editor (an unsaved draft). Once saved and the backend restarted, the git mirror clone succeeded and the tree endpoint returned content. A routing bug in the document read endpoint was also fixed: vault documents are not indexed in the git space docs table, so the endpoint now falls back to parsing the space ID directly from the JRN format string when the table lookup returns nothing.\n- The frontend's read-only gate used a single condition — \"is this a git-backed space?\" — that treated personal vault spaces identically to externally-managed git spaces. A new shared helper distinguishes the two cases, and the editor, tree navigation, and sidebar rail all use it so personal vault documents are editable while external git spaces remain read-only.\n- A write routing bug was fixed where web edits to vault documents were silently written to the wrong storage backend. The document update endpoint resolved the target space by checking the database row first, then the request body, but vault documents have no database row and the client was not always sending the space ID. A third fallback now parses the space ID from the JRN, and the resolved ID is also injected back into the update payload so downstream handlers receive it consistently.",
+			"decisions": "- **Read-only gate split by personal flag, not backing type**: Making personal vault spaces editable while keeping other git-backed spaces read-only required a finer-grained check than the existing boolean. Rather than scattering the two-condition check across five call sites, a single shared helper was added to the common model layer so both frontend and backend can use the same logic. This prevents the two sides from drifting apart as new space types are added.\n- **JRN parsing as last-resort space ID fallback**: The cleanest fix for the write routing bug would have been to require the client to always send the space ID. However, that would require a frontend change and could break existing clients. Parsing the space ID from the JRN on the server side as a fallback is safe because the JRN format is stable and server-controlled, and it keeps the fix entirely server-side without a coordinated frontend deploy.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"frontend/src/ui/Spaces.tsx",
+				"frontend/src/ui/spaces/SpaceTreeNav.tsx",
+				"common/src/types/Space.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Personal Memory Bank page load speed improved by removing per-request git fetches",
+			"trigger": "The personal Memory Bank space was loading very slowly because every page load triggered a full network fetch from GitHub to refresh the local git mirror, even when the mirror was already up to date.",
+			"response": "- The git mirror utility was split into two functions: one that only clones the mirror if it does not exist locally (used by all read paths), and one that also fetches the latest commits from the remote (used only by write paths — the notify-push ingest and the debounce flusher). Read operations now skip the network entirely after the first cold-start clone.\n- The pending-mutation overlay was added to both the tree listing and the repo reader used by search, so web edits appear immediately in the UI without waiting for the debounce flush to commit them to git. This preserves read-after-write consistency even though the actual GitHub write is deferred.",
+			"decisions": "- **Mirror freshness maintained by write events, not read polling**: The previous design fetched on every read as a simple way to stay current, but this made every page load dependent on GitHub API latency. The correct invariant is that the mirror is refreshed whenever new content arrives (plugin push via notify-push, or web flush via the flusher), not whenever someone reads. This matches how the system was designed to work and eliminates the latency entirely for the common case where nothing has changed since the last sync.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.ts",
+				"backend/src/services/space-content/VaultMirrorContentSource.ts",
+				"backend/src/services/JolliVaultIngestService.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1316",
+	"recap": "This commit wired up the full device-to-device sync safety system for personal Memory Bank spaces, enabling the web UI to both display and edit content that was previously only accessible through the VS Code plugin. The core addition is a Redis-backed vault write lock that coordinates three competing writers — plugin sync sessions, web UI edits, and the background debounce flush — so they never step on each other. When a plugin sync is in progress, the web editor now switches to read-only mode and shows a friendly banner, polling every 30 seconds until the lock is released. A significant debugging session uncovered two environment issues blocking the feature: a missing directory config that was saved in the editor but never written to disk, and a routing bug that caused web edits to silently write to the wrong storage backend. The read path was also optimized to stop fetching from GitHub on every page load, replacing unconditional network calls with a smarter \"clone once, refresh on write\" strategy.",
+	"diffStats": {
+		"filesChanged": 23,
+		"insertions": 1436,
+		"deletions": 54
+	},
+	"transcripts": [
+		"3de7f42f9f01df819aa17e84badacb499a7f698b"
+	]
+}

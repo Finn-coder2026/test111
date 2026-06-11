@@ -1,0 +1,231 @@
+{
+	"version": 5,
+	"commitHash": "1ad72214f7e9291c3071bae201bb9d4ff460b763",
+	"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-27T16:26:06+08:00",
+	"branch": "release-personal-space-write-lock-on-sync",
+	"generatedAt": "2026-05-29T07:56:28.788Z",
+	"commitType": "rebase",
+	"commitSource": "cli",
+	"plans": [
+		{
+			"slug": "eager-forging-bonbon-8fbb1615",
+			"title": "JOLLI-1577 — Release Personal Space write-lock on every sync round outcome",
+			"editCount": 7,
+			"addedAt": "2026-05-27T08:26:51.893Z",
+			"updatedAt": "2026-05-28T00:59:02.260Z"
+		},
+		{
+			"slug": "sync-bootstrap-merge-fresh-local-8fbb1615",
+			"title": "Sync — Bootstrap Merge：本地全新 vault + 远端已有仓库",
+			"editCount": 3,
+			"addedAt": "2026-05-27T10:20:10.670Z",
+			"updatedAt": "2026-05-28T00:59:02.263Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Backend write-lock released on every sync round failure, not just success",
+			"trigger": "When a sync round minted a backend lock but then failed before completing a push (due to a rejected push, network error, or any exception), the lock stayed held for up to 5-9 minutes. During that window, every other device owned by the same user saw \"Personal Space is being synced by another device\" with no way to proceed.",
+			"response": "- Added `releaseLock()` to `BackendClient.ts`, posting to the existing `/api/mb-sync/release-lock` endpoint. The method is documented as best-effort: callers must swallow errors and rely on the backend TTL as a backstop for cases where the call cannot run (hard crash, power loss).\n- Introduced a `RoundLockHolder` object in `SyncEngine.runRound` that tracks the latest minted token and a `releaseInFinally` flag. The holder is mutated inside the central mint wrapper immediately after `mintGitCredentials` resolves — before any local disk persistence — so even a disk-write failure after mint still results in the lock being released in the finally block.\n- The finally block releases the backend lock before releasing the local sync lock, eliminating a self-423 race where the next round's mint could collide with an in-flight release call and trigger a 60-second retry delay.",
+			"decisions": "- **Release before local sync lock, not after**: Releasing the backend lock first means the next sync round cannot start until the HTTP release call settles. This adds roughly 100-500ms to round teardown but eliminates a race where the next round's mint arrives at the backend before the release completes, causing a spurious \"vault locked by another device\" error and a long retry wait. The extra latency was judged a much cheaper trade than the user-visible stall.\n- **Mutate the holder inside the mint wrapper, not at call sites**: Centralizing the mutation in the single function that calls the backend mint API means any future call site added anywhere in the round automatically updates the holder correctly. The alternative — mutating at each call site — would require every future developer to remember the pattern and would silently break the guarantee if a new call site was missed.\n- **Deferred migration completion clears the release flag immediately**: When a first-bind migration completion is deferred to a later round, the holder's release flag is cleared at the exact moment deferral is established, not at the retry branch. This prevents the finally block from releasing a lock that the deferred retry in the same round (or the next round's completion attempt) still needs. Releasing early would force a re-mint cycle and lose the idempotency benefit of the completion flow.",
+			"todo": "Graceful signal handling (SIGINT, SIGTERM) is explicitly out of scope — hard termination still leaks the lock to TTL. A follow-up is needed to install process-level handlers in both the CLI entry point and the VS Code extension activation lifecycle.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Bootstrap merge for fresh local vault colliding with populated remote",
+			"trigger": "When a user's local Memory Bank folder was brand new but the remote Personal Space repository already had data from another device, every sync attempt hard-failed with a git error about untracked files being overwritten. The failure was sticky — every subsequent round hit the same wall with no way out through the UI.",
+			"response": "- Created `BootstrapMerge.ts` with `shouldRunBootstrapMerge` (five strict trigger conditions that must all hold before any destructive operation runs) and `runBootstrapMerge` (the merge procedure itself: stash local files, adopt remote via checkout, walk the stash to restore pure additions and flag conflicts, then stage and commit the result).\n- The merge walk applies per-path dispositions: pure local additions are restored to the working tree, byte-identical paths are silently discarded from the stash, aggregate JSON paths are union-merged via the existing conflict resolver, and genuinely conflicting paths leave the remote version in place while the local version stays in the stash directory for the user to inspect. A canary report surfaces surviving stash entries.\n- Added `BootstrapMerge.test.ts` with end-to-end tests against a real bare git repository, covering the happy path (mixed additions, no-ops, and conflicts coexisting), the empty-merge case, race detection (HEAD born between trigger check and checkout), and stash directory cleanup when all conflicts resolve.",
+			"decisions": "- **Strict trigger conditions over broad heuristics**: The bootstrap path performs a destructive `git checkout -B` that would wipe real local history if misfired. The five conditions (unborn HEAD, remote branch fetched, dirty working tree, no local branch refs, no git stash) are designed so that any signal of real local history causes the path to abort and fall back to offline. The plan explicitly states \"better to miss-trigger and let the user intervene than to wrong-trigger and destroy data.\"\n- **Remote wins on conflict, local preserved in stash**: A union merge of aggregate JSON files is the ideal outcome for known structured types, but implementing correct per-kind merge logic for every aggregate type adds significant complexity and test surface. The v1 policy — remote wins in the working tree, local byte-for-byte preserved in the stash directory — is already zero-data-loss and unblocks the sticky failure immediately. The union merge improvement is deferred to a follow-up.\n- **Pre-flight race reassertion inside the merge function**: Even after the trigger check passes, another process could commit or create a branch before the destructive checkout runs. A second check of the two most dangerous conditions (HEAD born, local branches present) inside the merge function itself means the worst outcome of a race is one offline round, not data loss. The redundant I/O cost is negligible compared to the safety guarantee.",
+			"todo": "Union merge for aggregate JSON types (manifest, index, branches, catalog, repos) is deferred — the current \"remote wins\" policy is safe but loses local aggregate entries on conflict. A follow-up ticket should implement per-kind union merge using the existing conflict resolver infrastructure.",
+			"filesAffected": [
+				"cli/src/sync/BootstrapMerge.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/VaultPathClassifier.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Vault path classifier extended to recognize migration metadata files",
+			"trigger": "The sync engine's path classifier did not recognize the migration metadata file written by the storage engine during initialization. This caused the file to be treated as unowned, excluded from staging, and left as an untracked file that would collide with remote content during pull operations.",
+			"response": "Added `\"repo-migration\"` as a recognized path kind in `VaultPathClassifier.ts`, with a corresponding case in the classifier's switch statement for `<repo>/.jolli/migration.json`. This single change propagates to all sync paths that use the classifier — staging, dirty-path detection, and the bootstrap merge walk — without any additional call-site changes.",
+			"decisions": "Fixing the classifier as a standalone change rather than working around the gap in each individual sync path keeps the fix precise and prevents the same file from being misclassified in future sync paths added later. A workaround at the staging call site would have left the classifier inconsistent and required every new path that touches staging to repeat the workaround.",
+			"filesAffected": [
+				"cli/src/sync/VaultPathClassifier.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		},
+		{
+			"title": "Cooperative retry when backend signals web edits not yet flushed",
+			"trigger": "The backend can return a specific 503 response when web-session edits haven't been uploaded to GitHub yet, meaning a sync attempt at that moment could overwrite pending changes. Previously this response was treated as a generic network failure, forcing the user to manually retry after waiting.",
+			"response": "- A new typed error class was added in `BackendClient.ts` to represent the 503 \"pending flush\" signal, carrying the server-suggested retry delay. A parser function distinguishes this specific 503 from unrelated backend availability failures so only the cooperative back-off case is handled specially; other 503s still surface as generic errors.\n- The sync engine in `SyncEngine.ts` was updated to catch this new error type during credential minting and route it through the same waiting-and-retry loop already used for vault-locked conditions, sleeping the server-suggested duration before each retry attempt and emitting a \"waiting\" phase event. On exhausting the retry budget it falls back to a network-error result.",
+			"decisions": "- **Reuse the vault-locked retry path rather than a separate mechanism**: The 503 back-off is semantically identical to the 423 vault-locked case — both are cooperative signals asking the client to wait and retry. Sharing the same retry budget and callback means no new configuration surface and consistent observable behavior for callers, at the cost of slightly conflating two distinct backend conditions under one retry budget.\n- **Enforce a 1-second minimum sleep regardless of server suggestion**: The server-suggested delay is used directly, but floored at one second. This prevents a zero or near-zero `retryAfterSeconds` value from turning the retry loop into a tight spin, which would waste resources and could mask a misbehaving backend. The trade-off is occasionally waiting slightly longer than the server intended.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Bootstrap failure now leaves working directory completely unchanged",
+			"trigger": "During the bootstrap merge process, user files are temporarily moved to a hidden directory to allow a git operation to proceed. If that git operation then fails, the files were previously left stranded in the hidden directory rather than being restored, creating a confusing state where the user's vault appeared empty until a future sync run recovered them.",
+			"response": "- A new restore helper was added to `BootstrapMerge.ts` that moves each temporarily relocated file back to its original path, then removes the now-empty hidden directory. It mirrors the same move-with-copy-fallback pattern used when stashing files in the first place, ensuring symmetric behavior on both the forward and rollback paths.\n- The checkout failure branch in `BootstrapMerge.ts` now calls this restore helper before returning the failure result, so a failed bootstrap is a true no-op from the working directory's perspective. Only files moved by the current run are restored; any remnants from a prior aborted run are left for their own recovery cycle.",
+			"decisions": "- **Restore only what the current run moved, not the entire stash directory**: A prior aborted run may have left its own files in the hidden stash directory. Restoring everything indiscriminately could interfere with that run's recovery logic, which is designed to re-consume its own stash on the next successful attempt. Scoping the rollback to the current run's file list keeps the two recovery paths independent.\n- **Use move semantics rather than copy for the restore**: Moving a file atomically removes it from the hidden directory and places it back at the canonical path in one operation. A copy-then-delete approach would leave a window where both copies exist, and if the process exited mid-copy the hidden directory would not be pruned cleanly. The move-with-copy-fallback pattern handles the rare cross-device case while keeping the common path atomic.\n- **Make failure idempotent rather than preventing failure**: The underlying reason a checkout fails — a lock held by another process, a transient IO error — is outside the sync engine's control. Rather than trying to prevent or retry the failure here, the fix ensures the failure leaves no lasting side effects, so the next sync round can attempt bootstrap again from a clean state without any special recovery logic.",
+			"filesAffected": [
+				"cli/src/sync/BootstrapMerge.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "Two compounding bugs were fixed that together caused sync to become permanently stuck on vaults where the local folder was new but the remote repository already had data from another device. The bootstrap merge path now handles this scenario end-to-end: local files are safely stashed, the remote state is adopted, and local additions are restored — all before the normal sync round continues. Conflicting files are preserved in a stash directory the user can inspect, and a canary report surfaces them in the UI. The path is guarded by five strict trigger conditions and a second in-function race check, so a vault with any real local git history never enters the destructive checkout step.\n\nSeparately, a long-standing lock leak was closed: every sync round that minted a backend write-lock but then failed before completing a push now explicitly releases that lock before the round finishes. Previously, any failure between lock acquisition and a successful push left other devices unable to sync for up to nine minutes. The release call is placed before the local sync lock is freed, closing a secondary race that would have caused the next round to immediately collide with its own in-flight release and wait another minute before retrying.\n\nThis commit addressed two distinct reliability gaps in the sync engine. First, it introduced handling for a new backend signal — a 503 response indicating that pending web-session edits have not yet been flushed to GitHub — so the sync engine now waits and retries cooperatively rather than failing immediately, mirroring the existing behavior for vault-locked conditions. Second, it fixed a data-safety issue in the bootstrap merge path: when the initial checkout step fails partway through, files that had been temporarily relocated to a hidden staging directory are now moved back to their original locations, making the failure truly side-effect-free. Prior to this fix, a failed bootstrap would leave user files stranded in a hidden directory until a future successful run recovered them, which could cause confusion if the process exited in the interim.",
+	"diffStats": {
+		"filesChanged": 15,
+		"insertions": 2022,
+		"deletions": 104
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "825e4e8b04e0f542d7ff9cfa9ad4da71294139db",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-27T16:26:06+08:00",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-29T06:07:44.110Z",
+			"commitType": "rebase",
+			"commitSource": "cli",
+			"diffStats": {
+				"filesChanged": 15,
+				"insertions": 2022,
+				"deletions": 104
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "3a9270ebc60fad410373cb88c76121f74e7d477c",
+					"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-27T08:26:06.000Z",
+					"branch": "release-personal-space-write-lock-on-sync",
+					"generatedAt": "2026-05-29T06:02:12.654Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"transcriptEntries": 17,
+					"conversationTurns": 8,
+					"diffStats": {
+						"filesChanged": 15,
+						"insertions": 2022,
+						"deletions": 104
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "2e81f96d35d140d65429e34fc74b0c2baf508cdc",
+							"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-27T16:26:06+08:00",
+							"branch": "release-personal-space-write-lock-on-sync",
+							"generatedAt": "2026-05-29T03:43:52.530Z",
+							"commitType": "rebase",
+							"commitSource": "cli",
+							"diffStats": {
+								"filesChanged": 14,
+								"insertions": 1996,
+								"deletions": 97
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "cc264fbd4cc6718e77060f6b8ce8d368b0e3acfd",
+									"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-27T08:26:06.000Z",
+									"branch": "release-personal-space-write-lock-on-sync",
+									"generatedAt": "2026-05-29T02:11:45.381Z",
+									"commitType": "amend",
+									"commitSource": "plugin",
+									"transcriptEntries": 11,
+									"conversationTurns": 5,
+									"diffStats": {
+										"filesChanged": 14,
+										"insertions": 1996,
+										"deletions": 97
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "6a6c754f0ce728d31aa0d2fb774d27190f49eb39",
+											"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-27T08:26:06.000Z",
+											"branch": "release-personal-space-write-lock-on-sync",
+											"generatedAt": "2026-05-28T01:07:28.861Z",
+											"commitType": "amend",
+											"commitSource": "cli",
+											"transcriptEntries": 2,
+											"conversationTurns": 1,
+											"diffStats": {
+												"filesChanged": 14,
+												"insertions": 1763,
+												"deletions": 97
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "8fbb161534629adda0087b0e9e502ec1a241bb59",
+													"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-27T08:26:06.000Z",
+													"branch": "release-personal-space-write-lock-on-sync",
+													"generatedAt": "2026-05-28T01:00:32.655Z",
+													"commitType": "commit",
+													"commitSource": "cli",
+													"transcriptEntries": 11,
+													"conversationTurns": 6,
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 29865,
+														"outputTokens": 2069,
+														"apiLatencyMs": 53396,
+														"stopReason": "end_turn",
+														"source": "anthropic-config"
+													},
+													"stats": {
+														"filesChanged": 14,
+														"insertions": 1763,
+														"deletions": 97
+													},
+													"diffStats": {
+														"filesChanged": 14,
+														"insertions": 1763,
+														"deletions": 97
+													}
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"3a9270ebc60fad410373cb88c76121f74e7d477c",
+		"cc264fbd4cc6718e77060f6b8ce8d368b0e3acfd",
+		"6a6c754f0ce728d31aa0d2fb774d27190f49eb39",
+		"8fbb161534629adda0087b0e9e502ec1a241bb59"
+	]
+}

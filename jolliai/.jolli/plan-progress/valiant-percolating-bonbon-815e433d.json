@@ -1,0 +1,67 @@
+{
+	"version": 1,
+	"commitHash": "815e433daa487d31fabb54cb5fb340e4bd2218f9",
+	"commitMessage": "Fix SSH/https transport split by folding git remotes to canonical https form",
+	"commitDate": "2026-06-11T06:16:13.000Z",
+	"planSlug": "valiant-percolating-bonbon-815e433d",
+	"originalSlug": "valiant-percolating-bonbon",
+	"summary": "Developer fixed duplicate repo entries in repos.json when SSH and HTTPS remotes point to the same repository, unified local folder-reuse logic across TS and Kotlin, and investigated a backend 503 error unrelated to the trace ID plan.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "New ambient trace-context module (CLI core)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Stamp traceId into local logs",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Set the trace boundary (runWithTrace) — one trace per logical operation",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "Inject x-jolli-trace on every outbound Jolli-backend call",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "(Dropped) Surface traceId in the VS Code error banner",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "transport_folding",
+			"description": "SSH/HTTPS transport folding for repo identity normalization (unplanned work)",
+			"status": "completed",
+			"note": "Extracted `foldGitTransportToHttps()` to shared core layer (KBPathResolver.ts) to normalize SSH/SCP/git:// forms into HTTPS, preventing duplicate repos.json rows when same repo is cloned via different transports. Decision to fold into HTTPS (not strip to bare host/path) preserves existing HTTPS rows unchanged, minimizing upgrade churn. Ported to Kotlin (KBPathResolver.kt) with explicit lockstep comment since both IDEs resolve the same Memory Bank. Added `canonicalizeRepoMapping()` and `reconcileMappingAdditive()` for additive-only healing of legacy SSH-style rows without deleting cross-device entries."
+		},
+		{
+			"id": "local_folder_reuse",
+			"description": "Unify local folder-reuse predicate with vault identity normalizer (unplanned work)",
+			"status": "completed",
+			"note": "Integrated `foldGitTransportToHttps()` into `KBPathResolver.normalizeRemoteUrl()` so users switching remote transport (SSH↔HTTPS) on same machine reuse existing folder instead of creating `<repo>-2`. Kotlin port synchronized to prevent IDE divergence. Existing split folders (`repo` + `repo-2`) are not auto-merged; new writes route to original folder but old secondary folder contents remain (deferred migration strategy). Known inconsistency remains: local predicate lowercases entire URL while vault identity preserves path case—noted as explicit todo for separate decision."
+		},
+		{
+			"id": "hide_autosync",
+			"description": "Hide auto-sync toggle in Settings panel until feature is ready",
+			"status": "completed",
+			"note": "Added `hidden` class to `#syncAutoGroup` in SettingsHtmlBuilder.ts. Chose hiding over removal to protect users with already-saved enabled state—removing the DOM element would cause settings save script to write `false` on next save, silently disabling auto-sync for existing users."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 36180,
+		"outputTokens": 850,
+		"apiLatencyMs": 13704,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

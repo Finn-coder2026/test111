@@ -1,0 +1,1636 @@
+{
+	"version": 5,
+	"commitHash": "94ca91ce5dec2552d4227f4fb6a644098e36d744",
+	"commitMessage": "Closes JOLLI-1563: Overhaul sync engine with security hardening, conflict recovery, and space binding support",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-22T17:51:48+08:00",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-22T09:55:01.460Z",
+	"commitType": "squash",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1563",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 20842,
+		"outputTokens": 8192,
+		"apiLatencyMs": 192971,
+		"stopReason": "max_tokens",
+		"source": "anthropic-config"
+	},
+	"e2eTestGuide": [
+		{
+			"title": "Manual sync from the terminal using the new CLI command",
+			"preconditions": "Have the Jolli CLI installed and a Memory Bank set up for a repository. Have the terminal open in that repository's folder.",
+			"steps": [
+				"Open a terminal and navigate to your repository folder.",
+				"Type `jolli sync-memory-bank` and press Enter.",
+				"Wait a few seconds for the command to finish.",
+				"Check the output printed in the terminal.",
+				"Repeat the test while your internet connection is disabled to verify the offline case."
+			],
+			"expectedResults": [
+				"When sync completes successfully, the terminal prints a confirmation message and returns to the prompt with no error.",
+				"If there are unresolved conflicts, the terminal prints a message directing you to resolve them in the IDE panel and exits without an error code.",
+				"When offline or when authentication fails, the terminal prints an error message describing the problem and exits with a failure code (the shell's `echo $?` or `echo %ERRORLEVEL%` shows a non-zero value)."
+			]
+		},
+		{
+			"title": "Vault identity guard prevents sync from running on an unrelated git repository",
+			"preconditions": "Have an existing source-code repository on your machine that is NOT a Jolli Memory Bank. Have Jolli Memory installed and running.",
+			"steps": [
+				"Open Jolli Memory settings and set the Memory Bank folder path to point at the existing source-code repository folder.",
+				"Trigger a manual sync (either from the sidebar button or by running `jolli sync-memory-bank` in the terminal).",
+				"Check the status bar in the IDE and any terminal output for an error message."
+			],
+			"expectedResults": [
+				"Sync does not proceed and no files in the source-code repository are modified or pushed.",
+				"A clear error is shown (in the status bar or terminal) indicating the folder is not a valid Memory Bank — no silent failure or indefinite spinner."
+			]
+		},
+		{
+			"title": "Vault-locked \"Personal Space busy\" status during concurrent sync from another device",
+			"preconditions": "Have two devices signed in to the same Jolli account, both with the Memory Bank configured. Alternatively, ask a teammate to start a sync on their device at the same time.",
+			"steps": [
+				"Start a sync on the first device so it holds the sync lock.",
+				"Immediately trigger a manual sync on the second device (click the Sync button in the Memory Bank sidebar or run the CLI command).",
+				"Watch the status bar on the second device for the next minute or so."
+			],
+			"expectedResults": [
+				"The status bar on the second device shows \"Personal Space busy\" (with a warning-style background, not a red error background) while it waits for the first device to finish.",
+				"The status bar does NOT show \"Sync failed\" or \"Offline\" during the wait.",
+				"Once the first device's sync finishes, the second device eventually completes its own sync and the status bar returns to its normal neutral state."
+			]
+		},
+		{
+			"title": "Auto-sync toggle and interval input are independent of the manual Sync button",
+			"steps": [
+				"Open the Jolli Memory Settings panel.",
+				"Find the \"Auto-sync to Personal Space\" toggle and turn it OFF.",
+				"Check whether the manual \"Sync to Personal Space Now\" button is still visible and clickable.",
+				"Click the manual Sync button and wait for it to complete.",
+				"Turn the auto-sync toggle back ON and look for a numeric interval input field next to it.",
+				"Try typing a number below 90 in the interval field, then a number above 1440 (24 hours), and note what happens."
+			],
+			"expectedResults": [
+				"Turning off auto-sync does NOT disable or hide the manual Sync button — it remains fully clickable.",
+				"Clicking the manual Sync button while auto-sync is off still triggers a sync and shows normal progress feedback.",
+				"When auto-sync is on, a numeric interval input is visible and active; when auto-sync is off, that input appears greyed out.",
+				"Values below 90 minutes or above 1440 minutes are rejected or automatically corrected to the nearest allowed value."
+			]
+		},
+		{
+			"title": "Sync button in the Memory Bank sidebar toolbar",
+			"steps": [
+				"Open the Memory Bank sidebar panel in the IDE.",
+				"Look at the toolbar at the top of the sidebar for a Sync button (it may appear as an icon).",
+				"Click the Sync button.",
+				"Watch the status bar for feedback while the sync runs."
+			],
+			"expectedResults": [
+				"A Sync button is visible in the Memory Bank sidebar toolbar without needing to open the Settings panel.",
+				"Clicking it triggers a sync round — the status bar shows syncing activity and then returns to its normal state when done."
+			]
+		},
+		{
+			"title": "Transient network errors no longer show a red \"Sync failed\" indicator",
+			"preconditions": "You will need to simulate a brief network interruption — for example, by disabling Wi-Fi for a few seconds while a sync is in progress, then re-enabling it.",
+			"steps": [
+				"Trigger a manual sync from the sidebar button or Settings panel.",
+				"While the sync is running, briefly disable your network connection (turn off Wi-Fi or unplug ethernet) for about five seconds, then re-enable it.",
+				"Watch the status bar throughout and after the sync attempt."
+			],
+			"expectedResults": [
+				"During the network interruption the status bar does NOT flash a red \"Sync failed\" message.",
+				"The status bar either shows nothing special (returning to the neutral \"Jolli Memory\" label) or retries automatically.",
+				"A red error indicator only appears if the sync ultimately fails for a non-network reason after retries are exhausted."
+			]
+		}
+	],
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-a4aa3718",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 11,
+			"addedAt": "2026-05-20T03:19:59.600Z",
+			"updatedAt": "2026-05-22T06:08:52.763Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-final-plan-a4aa3718",
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)",
+			"editCount": 4,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-22T06:08:52.769Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-a4aa3718",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 9,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-22T06:08:52.771Z"
+		},
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-d60fa902",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 51,
+			"addedAt": "2026-05-18T02:47:11.243Z",
+			"updatedAt": "2026-05-19T10:39:46.569Z",
+			"jolliPlanDocUrl": "https://jolli.ai/very/articles?doc=2384",
+			"jolliPlanDocId": 2384
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-d60fa902",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 9,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-19T10:39:46.571Z",
+			"jolliPlanDocUrl": "https://jolli.ai/very/articles?doc=2385",
+			"jolliPlanDocId": 2385
+		}
+	],
+	"jolliDocId": 2386,
+	"jolliDocUrl": "https://jolli.ai/very/articles?doc=2386",
+	"topics": [
+		{
+			"title": "Persistent self-locked 423 detection with reduced maximum wait time",
+			"trigger": "When a sync attempt failed partway through, the lock it had acquired was never released, causing the next attempt to show a misleading \"another device is syncing\" message and force a wait of up to nine minutes. In-memory detection of this condition disappeared on reload or crash, so a device that crashed mid-sync would still misidentify its own dangling lock as belonging to a different device.",
+			"response": "- Added `PendingLockStore.ts`, a new persistence layer that writes the lock token from a successful credential request to a small JSON file on disk. The file is scoped by a hash of the user's API key so switching accounts automatically invalidates stale entries. Writes use an atomic temp-file-then-rename pattern and restrict file permissions to owner-read-only on POSIX systems.\n- Updated `SyncEngine.ts` to read self-lock state once at the top of the retry loop before any new mint could overwrite the file, persist the token immediately after every successful mint, and clear the file after confirmed lock releases. The `selfLocked` flag flows through the wait callback and the terminal error result so both the status bar and CLI output show the correct message.\n- Tightened the retry backoff schedule so the maximum wait in the self-locked state is six minutes instead of nine (down from the original nine-minute budget introduced in the first commit).\n- Extended `SyncTypes.ts` to make `selfLocked` a required field on the locked-wait callback info and an optional field on the terminal error shape so the VS Code status bar can render the correct tooltip variant.",
+			"decisions": "- **Separate file over extending the existing state store**: The existing sync state file is keyed by a user slug that the engine does not know until after a successful credential mint — the exact moment that is too late for diagnosing a 423. A dedicated tiny file keyed by an API key hash is readable before any mint attempt, keeping the hot retry path fast and avoiding a read-modify-write on the larger state file every round.\n- **TTL grace window over requiring a backend token echo**: Requiring the backend to echo the lock holder's token in the 423 response would be a breaking API change with a deployment window risk. The client instead treats any persisted entry older than the full retry schedule duration as expired, so a worst-case crashed-mid-push entry stays self-attributed through exactly one full backoff cycle and then auto-expires, preventing a stale record from mislabeling an unrelated peer-held lock hours later.\n- **Self-release ruled out as unsafe**: The backend lock has no per-token epoch, so a release call cannot distinguish the current device's lock from one that has since expired and been claimed by a different device on the same account. Releasing blindly could interrupt an active sync on another machine and cause data loss. The shorter wait and accurate messaging carry zero risk of cross-device interference.\n- **Capture self-lock state once per retry loop, not per attempt**: Reading the persisted state once at the start of the loop and holding it for all retries prevents a concurrent process's write from flipping the classification mid-flight. A concurrent mint on the same machine during the backoff window will not update the label, which is acceptable given that concurrent same-machine syncs are already prevented by the local process lock.\n- **Backoff schedule of 1m / 3m / 5m over fixed short intervals**: The original implementation used six retries at five-second intervals. This was changed to three retries with increasing delays after recognizing that a sync round on another device typically takes longer than 30 seconds. The longer, escalating schedule avoids hammering the backend while giving the other device enough time to complete.",
+			"todo": "- The backend team needs to add a lock-release endpoint that accepts a per-mint token so the client can safely release its own dangling lock without risking releasing another device's active lock. Explicitly deferred pending that backend work.",
+			"filesAffected": [
+				"cli/src/sync/PendingLockStore.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"cli/src/sync/BackendClient.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Server push rejection surfaces as a permanent sync failure instead of silent retry",
+			"trigger": "When a server refused a push due to branch protection rules, a pre-receive hook, or a payload size limit, users had no indication the server had actively refused their content — the engine silently retried indefinitely as if the failure were a temporary network blip.",
+			"response": "- Added `isServerRejectionMessage` in `GitClient.ts` with a dedicated pattern set covering pre-receive hook declines, protected-branch policies, permission denials, and oversized payloads. The function is checked before the network classifier because server-side refusals often close the socket in ways that resemble network errors at the string level.\n- Wired the new classifier into both push-failure branches in `SyncEngine.ts`, producing a new `push_rejected` error code that routes to the terminal red \"Sync failed\" path rather than the silent transient retry path.\n- Added `push_rejected` to `SyncTypes.ts` as a `TerminalSyncErrorCode` and gave it a dedicated status-bar visual (\"Push rejected — see Memory Bank log for details\") in `StatusBarManager.ts`'s exhaustive switch.",
+			"decisions": "- **Detection order — rejection before network**: Server rejection patterns are tested before network patterns. Server-side refusals frequently close the connection mid-stream, producing socket-hangup messages that are indistinguishable from a dropped network at the string level. Checking rejection first ensures these cases are never silently retried.\n- **Terminal rather than retryable classification**: A server that has declined content due to policy will decline it again on the next round. Retrying wastes cycles and hides the real problem; the user must act — fix permissions, reduce payload, or contact an admin — before any retry can succeed.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"vscode/src/util/StatusBarManager.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Status bar failure display rebuilt as exhaustive per-error-code visual mapping",
+			"trigger": "Adding a new sync error code required manually updating an if/else chain in the status bar, and any omission silently fell back to a generic \"Sync failed\" label with no compile-time warning.",
+			"response": "- Replaced the if/else chain in `StatusBarManager.ts` with a `terminalCodeVisual` function containing an exhaustive switch over `TerminalSyncErrorCode`. Each code gets its own text, headline, and background color. A `default` branch with an `assertNever`-style pattern catches any future unhandled code at compile time and falls back gracefully at runtime.\n- Split `SyncTypes.ts` into `TransientSyncErrorCode` (just `\"network\"`) and `TerminalSyncErrorCode` (everything else), with `SyncErrorCode` as their union. An `isTerminalSyncError` predicate replaces all scattered inequality comparisons throughout the codebase.",
+			"decisions": "- **Compile-time exhaustiveness over runtime fallback**: Encoding the visual mapping as a typed switch means adding a new terminal error code is a build error until a UI treatment is chosen. The previous if/else chain accepted new codes silently and displayed a generic label, making omissions invisible until a user reported a confusing status bar message.\n- **Splitting the union type**: Separating transient from terminal codes in the type system lets call sites express intent precisely. Replacing scattered inequality checks with a named predicate makes the classifier boundary explicit, and a future split of the transient category becomes a single-file change rather than a grep-and-replace.",
+			"filesAffected": [
+				"vscode/src/util/StatusBarManager.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"vscode/src/sync/StatusOrchestrator.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Sync engine refuses to initialize an unrelated folder as a Memory Bank",
+			"trigger": "If a user pointed the Memory Bank setting at a folder that already contained unrelated files, the engine would silently run a git initialization, commit everything in that folder, and push it to the user's personal-space remote — potentially leaking documents they never intended to share.",
+			"response": "- Added a `dirLooksLikeMemoryBank` helper in `SyncEngine.ts` that reads the directory listing and returns true only for empty directories or directories containing a `.jolli/` marker.\n- The first-bind initialization path now calls this helper before running `git init`. A non-Memory-Bank folder returns a new terminal error (`not_memory_bank_folder`) with a message directing the user to choose an empty folder or an existing Memory Bank location.",
+			"decisions": "- **Guard on first-bind path only**: The check runs only when no `.git/` directory is present yet, leaving existing repositories unaffected. This keeps the scope minimal and avoids disrupting users who have already set up a valid Memory Bank.\n- **Error rather than confirmation prompt**: Returning an error rather than asking \"use anyway?\" keeps the engine stateless and pushes the confirmation UX to the UI layer, which can implement it without coupling the engine to a specific interaction model.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Vault marker URL case mismatch fixed to restore sync after upgrade",
+			"trigger": "After installing the latest plugin update, syncing stopped working entirely for existing users. The vault identity check compared stored repository addresses against live ones, but the upgrade changed how addresses were formatted — existing stored addresses used mixed-case owner names while the new code produced all-lowercase names, causing a mismatch on every sync attempt.",
+			"response": "- Updated `verifyVaultMarker` in `VaultMarker.ts` to normalize the stored URL through the same case-folding logic applied to the live credential URL before comparing, so old mixed-case markers pass verification instead of being rejected.\n- Added a one-time rewrite path in `SyncEngine.ts`: when a marker passes only after normalization, the engine immediately overwrites it in canonical lowercase form so subsequent rounds take the fast byte-equality path and the migration branch is never triggered again.",
+			"decisions": "- **Silent in-place migration over requiring user action**: Deleting or prompting the user to reset the marker file would have been simpler to implement but would interrupt every existing user on upgrade. Rewriting the file transparently on the first successful post-upgrade sync means users never see an error and the legacy format disappears naturally after one round.\n- **Normalize on read rather than on write only**: Applying normalization at comparison time handles markers written by any past version without needing to enumerate all historical formats. The rewrite-on-match step then collapses the legacy form so the normalization branch does not run indefinitely.",
+			"filesAffected": [
+				"cli/src/sync/VaultMarker.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Lock ownership token forwarded with every push notification",
+			"trigger": "The server had no way to verify that the client sending a push notification was the same one that acquired the write lock during credential fetch, meaning any caller could release another session's lock.",
+			"response": "- `BackendClient.ts` `notifyPush` now accepts and forwards `lockOwnerToken` as a required field in the request body. The docstring was updated to clarify that a 400 response signals a client-side programming error rather than a recoverable runtime condition.\n- `SyncEngine.ts` was updated at both call sites — the steady-state push path and the first-bind migration push path — to pass `state.creds.lockOwnerToken` into `notifyPush`. The `GitCredentials` type already carried this field; it was simply not being forwarded.\n- `BackendClient.test.ts` was updated to assert that `lockOwnerToken` is included in the push notification request body, and a new test case confirms that a 400 `invalid_request` response surfaces as a typed error rather than being swallowed.",
+			"decisions": "- **Thread existing field rather than introduce a new type**: Rather than creating a new session wrapper type or changing the credential storage shape, the fix threads the already-present token from the existing credentials object through to the one function that calls the notify endpoint. This kept the change minimal and avoided ripple effects across the VS Code and IntelliJ surfaces that bundle the same sync engine.\n- **400 treated as a client bug, not a retry trigger**: A missing or malformed token is rejected by the server with a 400 status. Retry logic was explicitly not added for this case — if it occurs it means the token was never threaded correctly, which is a programming error that should surface loudly in logs rather than be silently retried.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Detect and surface invalid Memory Bank folder path as a named error",
+			"trigger": "When a user configured a relative or path-traversal-containing folder path in Settings, the sync engine silently fell back to the default folder location. Content appeared to vanish while the Settings panel continued to show the user's chosen path.",
+			"response": "- `KBPathResolver.ts` gained two new exports: `isValidLocalFolder` (a pure predicate) and `assertValidLocalFolder` (a throwing variant that raises `InvalidLocalFolderError` when the path is present but not absolute or contains `..`). `InvalidLocalFolderError` carries the offending value and a human-readable message.\n- `SyncBootstrap.deriveMemoryBankRoot` now calls `assertValidLocalFolder` before delegating to `resolveKbParent`, converting the sync write path from a warn-and-fallback to a hard throw. The lenient fallback behavior in `resolveKbParent` is preserved for read-only callers such as UI discovery and migration preview.\n- `SyncEngine.runRound`'s outer catch block was extended to detect `InvalidLocalFolderError` and map it to the new `SyncErrorCode` value `\"localfolder_invalid\"`, so the status bar renders a specific \"Memory Bank folder invalid\" message rather than a generic offline indicator.",
+			"decisions": "- **Strict on write, lenient on read**: The decision to throw only on the sync write path — and keep the warn-and-fallback on read paths — was deliberate. Read-only callers like the UI folder picker and migration preview can tolerate a fallback gracefully; the sync engine cannot, because silently using a different folder than the one shown in Settings is a data-integrity hazard.\n- **Named error code over generic failure**: Mapping the invalid-path condition to its own error code rather than the catch-all allows the UI to show a targeted message pointing the user at the Settings input. A generic failure gives no actionable direction and makes the condition harder to diagnose in production.",
+			"filesAffected": [
+				"cli/src/core/KBPathResolver.ts",
+				"cli/src/sync/SyncBootstrap.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Status orchestrator logs and classifies unexpected engine exceptions",
+			"trigger": "When the sync engine threw an unexpected exception, the orchestrator caught it silently, set the status to \"Offline\" with no log output, and fired a round-finished event with no error detail — making failures completely invisible and indistinguishable from a dropped network connection.",
+			"response": "- Updated the catch block in `StatusOrchestrator.ts` to log the exception message and full stack trace, then construct a result with a `sync_failed_after_retries` code and pass it through the normal state, outcome-recording, and round-finished paths — the same path a classified failed round takes.\n- Added tests covering the `InvalidLocalFolderError` mapping and the generic uncaught-error path that now attaches error detail.",
+			"decisions": "Routing unexpected exceptions through the same result path as classified failures ensures the status bar, round-outcome recorder, and round-finished listeners all receive consistent data. The previous bare offline state-set bypassed the detail-building path entirely, so even if a listener tried to inspect the error it would find nothing. Reusing the existing rendering path avoided introducing new branching logic.",
+			"filesAffected": [
+				"vscode/src/sync/StatusOrchestrator.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Migration completion failure now surfaces as a visible sync error",
+			"trigger": "When the final step of a legacy migration failed to notify the backend, the sync engine swallowed the error and reported a successful sync. The backend's migration flag never flipped, so the next round re-ran the entire migration from scratch while the user saw a green \"Synced\" indicator throughout.",
+			"response": "Changed `tryCompleteMigration` in `SyncEngine.ts` from a fire-and-forget call to a discriminated union result type. On failure it now returns a structured failure result with a `migration_failed` code instead of logging and returning silently. Both call sites now propagate the failure result immediately, so the round exits with a terminal error that the status bar renders as red \"Sync failed\" until the backend recovers.",
+			"decisions": "Surfacing the error as terminal rather than swallowing it trades a misleading green indicator for a visible red one. The backend's completion endpoint is idempotent, so the next round retries cleanly once the backend recovers — the user sees red until recovery, then green, rather than a permanently misleading green with silent repeated re-migration.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Intermediate symlink check added to Memory Bank directory scan",
+			"trigger": "The bootstrap scan that locates per-repo summary directories only checked whether the final directory entry was a symlink. A race condition could swap a parent directory for a symlink between the earlier symlink-sweep step and the scan, causing a quarantine rename to move files into an attacker-controlled location.",
+			"response": "- Added an `intermediateContainsSymlink` helper in `MemoryBankBootstrap.ts` that walks each path segment above the leaf using `lstat` and returns true on the first symlink found.\n- The summaries scan now calls this helper before `lstat`-ing the leaf directory, skipping any repo whose intermediate path contains a symlink and logging a warning.",
+			"decisions": "- **Walk intermediate segments with `lstat`**: The standard `lstat` call follows symlinks on all intermediate segments and only reports symlink status for the final component, so checking only the leaf left parent segments unguarded. Walking each intermediate segment closes the time-of-check/time-of-use window entirely.\n- **Missing intermediate treated as safe**: The helper bails early on a missing intermediate segment rather than treating it as suspicious, preserving existing behavior for repos whose directories have not been created yet.",
+			"filesAffected": [
+				"cli/src/sync/MemoryBankBootstrap.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Git URL comparison now case-insensitive for GitHub, GitLab, and Bitbucket",
+			"trigger": "GitHub and similar forges treat repository owner and name as case-insensitive — a rename changes the canonical casing but old URLs still resolve. When the backend returned a URL with different casing than what was stored locally, the engine reported a permanent vault-mismatch error with no automatic recovery.",
+			"response": "Added a `CASE_INSENSITIVE_PATH_HOSTS` set in `VaultMarker.ts` containing GitHub, GitLab, and Bitbucket. The `normalizeGitUrl` function now lowercases the URL path only when the host is in this set, leaving self-hosted servers unchanged.",
+			"decisions": "- **Opt-in lowercasing per host over universal lowercasing**: Applying lowercase universally would break self-hosted Gitea or Gogs instances on case-sensitive filesystems where two differently-cased repository names are genuinely distinct. Maintaining an explicit allowlist of known case-insensitive forges is the safe default — a false negative on an unlisted forge is recoverable by the user; a false positive that merges two distinct repositories is not.\n- **Path only, not host**: The host component is always lowercased regardless of forge, since DNS is universally case-insensitive. Separating host and path normalization keeps the rules aligned with actual protocol semantics.",
+			"filesAffected": [
+				"cli/src/sync/VaultMarker.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Conflict resolution loop no longer silently drops unresolved conflicts",
+			"trigger": "When a user viewed the diff between conflicting file versions more than eight times before making a decision, the conflict was silently treated as \"skip\" and disappeared without any record. Users who needed to compare both sides multiple times before deciding lost their conflict entirely after the eighth view.",
+			"response": "Replaced the capped loop in `ConflictResolver.ts` with an unbounded loop that exits only when the user makes an explicit pick. Repeated diff views loop indefinitely until a real choice is made. The previous silent skip fallback and its comment were removed.",
+			"decisions": "Removing the cap is safe because every loop iteration awaits a real user interaction — the loop cannot spin without a human click. The original cap was intended to guard against a runaway UI autoclicking the diff button, but that scenario is the UI's responsibility to prevent. Encoding a safety bound in the sync engine caused data loss for legitimate users and obscured the real problem rather than surfacing it.",
+			"filesAffected": [
+				"cli/src/sync/ConflictResolver.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Replace misleading IDE panel conflict guidance with actionable file list in CLI",
+			"trigger": "When a sync round ended with unresolved conflicts, the CLI printed a message directing users to open the IDE's Conflicts panel — a feature that was not yet wired up end-to-end, leaving users with no actionable recovery path.",
+			"response": "`SyncCommand.ts` was updated to print the actual conflicting file paths and instruct the user to edit them manually and re-run the sync command. The module-level comment was corrected to note that the conflicts store is not yet persisted. The corresponding test description and assertions were updated to match the new output.",
+			"decisions": "Printing the file list and a concrete re-run instruction was chosen over retaining the IDE panel reference because the panel integration does not exist yet. Showing a non-functional UI destination would leave users stuck with no recovery path, while the file list gives them something they can act on immediately in any editor.",
+			"todo": "- The conflicts store is not yet persisted across sessions. Once persistence is added, the CLI output and the IDE panel integration should be revisited together.",
+			"filesAffected": [
+				"cli/src/commands/SyncCommand.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Fix missing committer identity when continuing a rebase in CI",
+			"trigger": "Sync rounds that hit a merge conflict and needed to continue a rebase were failing in CI with an \"empty ident name\" error, because CI runners have no global git identity configured.",
+			"response": "- `GitClient.rebaseContinue()` now accepts an optional author parameter and injects per-invocation identity flags into the git call, mirroring the approach already used by `commit()`.\n- `ConflictResolver` was updated to accept and store an `author` field in its options, passing it through to `rebaseContinue()` when advancing the rebase after conflict resolution.\n- `SyncEngine.buildResolver` now threads `ctx.author` into the resolver at construction time via both the default and injected factory paths.\n- Two integration tests in `GitClient.test.ts` that called `rebaseContinue()` without arguments were updated to pass a synthetic identity.",
+			"decisions": "- **Per-invocation flags over environment variables or config files**: Injecting identity via per-invocation flags keeps the override scoped to a single git call with no side effects on the process environment, and matches the pattern already established by the `commit()` function. Consistency with the existing approach reduces the number of identity-sourcing paths that could diverge over time.\n- **Author threaded from round context rather than looked up independently**: Passing the author down from the round context through `ConflictResolver` keeps identity sourcing in one place. A second independent config-lookup path inside `rebaseContinue` could diverge from what `commit()` uses, producing inconsistent committer fields across different git operations in the same sync round.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/ConflictResolver.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Vault locking protocol with real-time status feedback for concurrent multi-device sync",
+			"trigger": "Two devices syncing simultaneously could corrupt the vault or create conflicting repository state. When the backend locked the vault and returned a busy signal, the client would silently spin in \"Syncing…\" for up to nine minutes with no feedback.",
+			"response": "- Added handling for HTTP 423 responses from the credentials endpoint, introducing a `VaultLockedError` type in `BackendClient`. When the backend signals that another device holds the sync lock, the client waits and retries using a fixed backoff schedule of one minute, three minutes, and five minutes (four total attempts).\n- Added `vault_locked` to the `SyncErrorCode` union type. After exhausting all retries, the engine reports this code to the status bar, which renders it as \"Personal Space busy\" with a warning background rather than the red \"Sync failed\" used for terminal errors.\n- Added a `VaultLockedWaitInfo` interface to `SyncTypes.ts` and an `onLockedWait` optional callback to `SyncEngineOpts`. The engine fires this callback before each backoff sleep, passing the current attempt number, total attempts, next retry delay, and a human-readable message. Errors thrown by the callback are caught and logged so a misbehaving UI handler cannot abort the retry loop.\n- Threaded the callback through `BootstrapOpts` and wired it in the VS Code orchestrator, where the closure captures the status bar reference and flips the status bar to \"Personal Space busy\" immediately on each lock response without waiting for the round to end.",
+			"decisions": "- **\"Personal Space busy\" distinct from \"Sync failed\"**: Vault locking is a recoverable, expected condition when multiple devices are active. Showing the same red error indicator as a terminal failure would cause unnecessary alarm and prompt users to investigate a problem that resolves itself. A yellow warning indicator communicates \"wait and retry\" rather than \"something is broken.\"\n- **Lock ownership entirely server-side, no token passed to client for release**: An earlier design included a `lockOwnerToken` field in the credentials response and required the client to send it back to release the lock. This was removed because the backend can identify the lock owner from the API key alone, making the client-visible token unnecessary complexity with no security benefit.\n- **Callback errors must not abort retries**: The retry loop is the load-bearing mechanism for vault lock recovery; a UI handler throwing (e.g. due to a disposed VS Code extension context) must never prevent the engine from completing its retry schedule. Wrapping the callback in try/catch with a warn log keeps the UI integration decoupled from the engine's correctness guarantees.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"vscode/src/sync/StatusOrchestrator.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Replace cached sync tokens with fresh credentials every round and add step-level retry logic",
+			"trigger": "After manually deleting a Personal Space repository and changing its backing type, triggering a new sync did not recreate the repository. The plugin was reusing a cached installation token from a previous session and never asked the backend to provision a new repo.",
+			"response": "- Removed the cross-round token cache entirely. `SyncEngine` now calls `mintGitCredentials` at the start of every sync round, passing credentials as a local variable rather than reading from a module-level cache. `TokenCache.ts` and its test file were deleted.\n- Added step-level retry logic inside `SyncEngine` for clone, fetch, and push operations, each capped at three attempts. A `tryRemint` guard allows at most one additional credential refresh per round (beyond the mandatory initial mint), preventing runaway backend calls while still recovering from the narrow window where a repo is deleted between mint and push.\n- Added `isRepoMissingMessage` to `GitClient` to classify GitHub 404 \"Repository not found\" errors as a distinct `repoMissing` failure code, separate from 401 unauthorized and non-fast-forward failures. This classification drives the recovery path in `SyncEngine` and surfaces accurate error codes to the status bar.",
+			"decisions": "- **Per-round mint over cache invalidation on 404**: The alternative was to keep the cache and add detection logic that clears it when a 404 is received. The per-round approach eliminates the entire category of stale-credential bugs with far less code, and the performance cost is negligible since the default poll interval is 90 minutes. The cache-invalidation approach would have required matching multiple GitHub error message variants and handling edge cases like concurrent failures within a single round.\n- **Step-level retries rather than whole-round retries**: Retrying the entire round on failure would re-run the vault mirror operation on every attempt, which is expensive for large workspaces even though mirroring is idempotent. Retrying only the failing step keeps the recovery cost proportional to the failure and avoids redundant work.\n- **Single recovery mint per round as a hard invariant**: Allowing multiple forced re-mints within one round would risk triggering the backend's repository-creation logic more than once, potentially creating duplicate repositories. The one-recovery-mint cap ensures the backend sees at most two credential requests per round regardless of how many steps fail.",
+			"todo": "- Coverage gap of ~0.34% in CLI branch threshold (96% floor) remains in sync files not touched by this refactor. Deferred to branch-wide coverage convergence pass.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"cli/src/sync/BackendClient.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent sync engine from corrupting unrelated git repositories",
+			"trigger": "The sync engine would treat any folder containing a git repository as a valid memory bank, with no verification that the folder was actually set up for syncing. A user who accidentally pointed the memory bank root at an existing source code repository would have that repository silently rewritten and pushed to its own remote.",
+			"response": "- Added `VaultMarker.ts`, a new module that writes a marker file inside the `.git/` directory (never committed or pushed) containing the vault's declared remote URL. Before any fetch or write operation, `SyncEngine` calls `guardVaultIdentity`, which reads the marker and cross-checks it against the live remote URL; a mismatch or missing marker on a pre-existing repository surfaces a terminal `vault_mismatch` error with no retry and no file writes.\n- Added `getOriginUrl()` to `GitClient` to retrieve the configured remote URL without throwing, returning `null` when no remote is present so the guard treats \"no remote\" and \"wrong remote\" identically.\n- Added `normalizeGitUrl` to strip authentication tokens, trailing `.git`, trailing slashes, and fold the host to lowercase before comparison, preventing superficial URL formatting differences from producing false mismatches.\n- Pre-existing vaults that predate the marker are silently upgraded on first match, so existing users are not broken on their first sync after the update.",
+			"decisions": "- **Marker inside the git metadata directory rather than the working tree**: Placing the marker inside the git metadata directory means it is never staged, committed, or pushed, and is invisible to the allow-list and symlink-sweep machinery. A working-tree marker file would need to be explicitly excluded from every sync path and could confuse users browsing their vault contents.\n- **Backfill on URL match rather than hard-fail on missing marker**: Vaults created before this change have no marker. Requiring one unconditionally would break every existing user on first sync. Silently writing the marker when the origin URL already matches is the safe upgrade path — it only trusts the URL check, which was the only guard available before.\n- **Terminal failure with no retry**: A vault mismatch is not a transient network condition. Retrying would repeatedly attempt to write to a repository the user did not intend to use as a vault. Surfacing a clear error and halting is the only safe response; the user must explicitly reconfigure their memory bank root to recover.",
+			"filesAffected": [
+				"cli/src/sync/VaultMarker.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/SyncTypes.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		}
+	],
+	"diffStats": {
+		"filesChanged": 109,
+		"insertions": 21655,
+		"deletions": 285
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "78590a2f48e7d417ed2dd0398cc8fe90e6bb9526",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-22T06:08:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T09:36:50.872Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 13533,
+				"outputTokens": 7561,
+				"apiLatencyMs": 178067,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 30,
+			"conversationTurns": 16,
+			"diffStats": {
+				"filesChanged": 34,
+				"insertions": 2095,
+				"deletions": 140
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "541d00e4ede7f6f137c7297a2e9d7172079b49d6",
+					"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-22T06:08:14.000Z",
+					"branch": "device-to-device-sync",
+					"generatedAt": "2026-05-22T07:47:44.146Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 12803,
+						"outputTokens": 6911,
+						"apiLatencyMs": 159565,
+						"stopReason": "end_turn",
+						"source": "anthropic-config"
+					},
+					"transcriptEntries": 2,
+					"conversationTurns": 1,
+					"diffStats": {
+						"filesChanged": 31,
+						"insertions": 1537,
+						"deletions": 125
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "7ab1615ed7f67336991a7af5bb0dfc0a330a1daf",
+							"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-22T06:08:14.000Z",
+							"branch": "device-to-device-sync",
+							"generatedAt": "2026-05-22T07:01:33.387Z",
+							"commitType": "amend",
+							"commitSource": "plugin",
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 9750,
+								"outputTokens": 4192,
+								"apiLatencyMs": 98662,
+								"stopReason": "end_turn",
+								"source": "anthropic-config"
+							},
+							"transcriptEntries": 6,
+							"conversationTurns": 3,
+							"diffStats": {
+								"filesChanged": 30,
+								"insertions": 1188,
+								"deletions": 59
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "75c9a6af730e36959ea79c561bff58253841e447",
+									"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-22T14:08:14+08:00",
+									"branch": "device-to-device-sync",
+									"generatedAt": "2026-05-22T06:48:49.799Z",
+									"commitType": "rebase",
+									"commitSource": "cli",
+									"diffStats": {
+										"filesChanged": 22,
+										"insertions": 1008,
+										"deletions": 30
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "67d0cb833adf6af09c83b359ec29b609460c99de",
+											"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-22T06:08:14.000Z",
+											"branch": "device-to-device-sync",
+											"generatedAt": "2026-05-22T06:31:44.225Z",
+											"commitType": "amend",
+											"commitSource": "plugin",
+											"llm": {
+												"model": "claude-sonnet-4-6",
+												"inputTokens": 7776,
+												"outputTokens": 2081,
+												"apiLatencyMs": 51605,
+												"stopReason": "end_turn",
+												"source": "anthropic-config"
+											},
+											"transcriptEntries": 4,
+											"conversationTurns": 2,
+											"diffStats": {
+												"filesChanged": 22,
+												"insertions": 1008,
+												"deletions": 30
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "a4aa3718755236271b9987bb9426218b38b7d91d",
+													"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-22T06:08:14.000Z",
+													"branch": "device-to-device-sync",
+													"generatedAt": "2026-05-22T06:09:17.454Z",
+													"commitType": "commit",
+													"commitSource": "plugin",
+													"transcriptEntries": 25,
+													"conversationTurns": 12,
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 35463,
+														"outputTokens": 1442,
+														"apiLatencyMs": 37302,
+														"stopReason": "end_turn",
+														"source": "anthropic-config"
+													},
+													"stats": {
+														"filesChanged": 20,
+														"insertions": 961,
+														"deletions": 14
+													},
+													"diffStats": {
+														"filesChanged": 20,
+														"insertions": 961,
+														"deletions": 14
+													}
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"version": 4,
+			"commitHash": "6670f007da825203e9aa61fb565c23f640376e36",
+			"commitMessage": "Overhaul sync engine with security hardening, conflict recovery, and CLI support",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-22T10:29:33+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T06:48:49.567Z",
+			"commitType": "rebase",
+			"commitSource": "cli",
+			"ticketId": "JOLLI-1563",
+			"diffStats": {
+				"filesChanged": 99,
+				"insertions": 18875,
+				"deletions": 274
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "b414dac3a5ff5a7f8265406ce985ede6987e461a",
+					"commitMessage": "Overhaul sync engine with security hardening, conflict recovery, and CLI support",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-22T02:29:33.000Z",
+					"branch": "device-to-device-sync",
+					"generatedAt": "2026-05-22T03:00:24.587Z",
+					"commitType": "amend",
+					"commitSource": "cli",
+					"ticketId": "JOLLI-1563",
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 14015,
+						"outputTokens": 8192,
+						"apiLatencyMs": 196294,
+						"stopReason": "max_tokens",
+						"source": "anthropic-config"
+					},
+					"transcriptEntries": 5,
+					"conversationTurns": 2,
+					"diffStats": {
+						"filesChanged": 99,
+						"insertions": 18875,
+						"deletions": 274
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "58b515b17bd8e2041c3d9b2c51ea636443a3b116",
+							"commitMessage": "Overhaul sync engine with security hardening, conflict recovery, and CLI support",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-22T02:29:33.000Z",
+							"branch": "device-to-device-sync",
+							"generatedAt": "2026-05-22T02:52:33.198Z",
+							"commitType": "amend",
+							"commitSource": "cli",
+							"ticketId": "JOLLI-1563",
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 14336,
+								"outputTokens": 8192,
+								"apiLatencyMs": 197900,
+								"stopReason": "max_tokens",
+								"source": "anthropic-config"
+							},
+							"transcriptEntries": 8,
+							"conversationTurns": 4,
+							"diffStats": {
+								"filesChanged": 98,
+								"insertions": 18869,
+								"deletions": 273
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "66e5261a503e55be1c9863dc0619ff9bc26b732a",
+									"commitMessage": "Closes JOLLI-1563: Overhaul sync engine with security hardening, conflict recovery, and CLI support",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-22T10:29:33+08:00",
+									"branch": "device-to-device-sync",
+									"generatedAt": "2026-05-22T02:32:49.522Z",
+									"commitType": "squash",
+									"commitSource": "plugin",
+									"ticketId": "JOLLI-1563",
+									"llm": {
+										"model": "claude-sonnet-4-6",
+										"inputTokens": 22592,
+										"outputTokens": 8192,
+										"apiLatencyMs": 196280,
+										"stopReason": "max_tokens",
+										"source": "anthropic-config"
+									},
+									"diffStats": {
+										"filesChanged": 98,
+										"insertions": 18869,
+										"deletions": 273
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "da40c7597fdec1d5cfa675fed0fb4accffd6d3ec",
+											"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-21T18:48:14+08:00",
+											"branch": "device-to-device-sync",
+											"generatedAt": "2026-05-22T02:29:08.414Z",
+											"commitType": "rebase",
+											"commitSource": "cli",
+											"diffStats": {
+												"filesChanged": 41,
+												"insertions": 1592,
+												"deletions": 309
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "7fb106688b58cbd899324845b3119bc7d21f2e12",
+													"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-21T10:48:14.000Z",
+													"branch": "device-to-device-sync",
+													"generatedAt": "2026-05-22T02:29:07.958Z",
+													"commitType": "amend",
+													"commitSource": "plugin",
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 15199,
+														"outputTokens": 8192,
+														"apiLatencyMs": 189457,
+														"stopReason": "max_tokens",
+														"source": "anthropic-config"
+													},
+													"transcriptEntries": 28,
+													"conversationTurns": 14,
+													"diffStats": {
+														"filesChanged": 41,
+														"insertions": 1592,
+														"deletions": 309
+													},
+													"children": [
+														{
+															"version": 4,
+															"commitHash": "a54ac4d38963e870691a202ba4fb0fb71f148e57",
+															"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-21T10:48:14.000Z",
+															"branch": "device-to-device-sync",
+															"generatedAt": "2026-05-22T01:03:37.411Z",
+															"commitType": "amend",
+															"commitSource": "plugin",
+															"llm": {
+																"model": "claude-sonnet-4-6",
+																"inputTokens": 13209,
+																"outputTokens": 7568,
+																"apiLatencyMs": 174270,
+																"stopReason": "end_turn",
+																"source": "anthropic-config"
+															},
+															"transcriptEntries": 6,
+															"conversationTurns": 3,
+															"diffStats": {
+																"filesChanged": 32,
+																"insertions": 1155,
+																"deletions": 217
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "06433e85097e026dcd7478c42714004c4c1798c0",
+																	"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-21T10:48:14.000Z",
+																	"branch": "device-to-device-sync",
+																	"generatedAt": "2026-05-21T16:18:06.017Z",
+																	"commitType": "amend",
+																	"commitSource": "plugin",
+																	"llm": {
+																		"model": "claude-sonnet-4-6",
+																		"inputTokens": 11706,
+																		"outputTokens": 6267,
+																		"apiLatencyMs": 144993,
+																		"stopReason": "end_turn",
+																		"source": "anthropic-config"
+																	},
+																	"transcriptEntries": 2,
+																	"conversationTurns": 1,
+																	"diffStats": {
+																		"filesChanged": 31,
+																		"insertions": 975,
+																		"deletions": 194
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "f056ef863ed4c2e5267ee596e406e2d58ee6b146",
+																			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-21T10:48:14.000Z",
+																			"branch": "device-to-device-sync",
+																			"generatedAt": "2026-05-21T16:09:01.589Z",
+																			"commitType": "amend",
+																			"commitSource": "plugin",
+																			"llm": {
+																				"model": "claude-sonnet-4-6",
+																				"inputTokens": 11249,
+																				"outputTokens": 5685,
+																				"apiLatencyMs": 132323,
+																				"stopReason": "end_turn",
+																				"source": "anthropic-config"
+																			},
+																			"transcriptEntries": 8,
+																			"conversationTurns": 4,
+																			"diffStats": {
+																				"filesChanged": 31,
+																				"insertions": 911,
+																				"deletions": 142
+																			},
+																			"children": [
+																				{
+																					"version": 4,
+																					"commitHash": "f112ad54a835c190234fc69354fcee9178230fd1",
+																					"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+																					"commitAuthor": "foster.han",
+																					"commitDate": "2026-05-21T10:48:14.000Z",
+																					"branch": "device-to-device-sync",
+																					"generatedAt": "2026-05-21T15:16:40.680Z",
+																					"commitType": "amend",
+																					"commitSource": "plugin",
+																					"llm": {
+																						"model": "claude-sonnet-4-6",
+																						"inputTokens": 9893,
+																						"outputTokens": 4091,
+																						"apiLatencyMs": 97379,
+																						"stopReason": "end_turn",
+																						"source": "anthropic-config"
+																					},
+																					"transcriptEntries": 12,
+																					"conversationTurns": 6,
+																					"diffStats": {
+																						"filesChanged": 29,
+																						"insertions": 659,
+																						"deletions": 91
+																					},
+																					"children": [
+																						{
+																							"version": 4,
+																							"commitHash": "b573d871739b8bccc8494e3eb866b4bfcc9af3b5",
+																							"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+																							"commitAuthor": "foster.han",
+																							"commitDate": "2026-05-21T10:48:14.000Z",
+																							"branch": "device-to-device-sync",
+																							"generatedAt": "2026-05-21T14:16:53.347Z",
+																							"commitType": "amend",
+																							"commitSource": "plugin",
+																							"llm": {
+																								"model": "claude-sonnet-4-6",
+																								"inputTokens": 9338,
+																								"outputTokens": 3830,
+																								"apiLatencyMs": 103917,
+																								"stopReason": "end_turn",
+																								"source": "anthropic-config"
+																							},
+																							"transcriptEntries": 8,
+																							"conversationTurns": 4,
+																							"diffStats": {
+																								"filesChanged": 19,
+																								"insertions": 620,
+																								"deletions": 31
+																							},
+																							"children": [
+																								{
+																									"version": 4,
+																									"commitHash": "1a266434a02dbcc3c75bda026cbae273638011b0",
+																									"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+																									"commitAuthor": "foster.han",
+																									"commitDate": "2026-05-21T10:48:14.000Z",
+																									"branch": "device-to-device-sync",
+																									"generatedAt": "2026-05-21T12:01:55.423Z",
+																									"commitType": "amend",
+																									"commitSource": "plugin",
+																									"llm": {
+																										"model": "claude-sonnet-4-6",
+																										"inputTokens": 8125,
+																										"outputTokens": 2471,
+																										"apiLatencyMs": 59845,
+																										"stopReason": "end_turn",
+																										"source": "anthropic-config"
+																									},
+																									"transcriptEntries": 8,
+																									"conversationTurns": 4,
+																									"diffStats": {
+																										"filesChanged": 14,
+																										"insertions": 518,
+																										"deletions": 18
+																									},
+																									"children": [
+																										{
+																											"version": 4,
+																											"commitHash": "64a71f58c970525619282bb45f0b7dad218b698a",
+																											"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+																											"commitAuthor": "foster.han",
+																											"commitDate": "2026-05-21T10:48:14.000Z",
+																											"branch": "device-to-device-sync",
+																											"generatedAt": "2026-05-21T10:48:49.005Z",
+																											"commitType": "commit",
+																											"commitSource": "plugin",
+																											"transcriptEntries": 16,
+																											"conversationTurns": 8,
+																											"llm": {
+																												"model": "claude-sonnet-4-6",
+																												"inputTokens": 16960,
+																												"outputTokens": 1394,
+																												"apiLatencyMs": 34067,
+																												"stopReason": "end_turn",
+																												"source": "anthropic-config"
+																											},
+																											"stats": {
+																												"filesChanged": 10,
+																												"insertions": 326,
+																												"deletions": 7
+																											},
+																											"diffStats": {
+																												"filesChanged": 10,
+																												"insertions": 326,
+																												"deletions": 7
+																											}
+																										}
+																									]
+																								}
+																							]
+																						}
+																					]
+																				}
+																			]
+																		}
+																	]
+																}
+															]
+														}
+													]
+												}
+											]
+										},
+										{
+											"version": 4,
+											"commitHash": "db622538a46333d01b01185ab910f8217773d4d4",
+											"commitMessage": "Fix phantom -N path spiral by making resolveKBPath claim identity atomically",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-21T18:22:38+08:00",
+											"branch": "device-to-device-sync",
+											"generatedAt": "2026-05-22T02:29:08.280Z",
+											"commitType": "rebase",
+											"commitSource": "cli",
+											"diffStats": {
+												"filesChanged": 10,
+												"insertions": 340,
+												"deletions": 54
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "f16b8f7b1c4c7ec7acde11dfd4d1620d8c33810d",
+													"commitMessage": "Fix phantom -N path spiral by making resolveKBPath claim identity atomically",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-21T10:22:38.000Z",
+													"branch": "device-to-device-sync",
+													"generatedAt": "2026-05-21T10:23:16.080Z",
+													"commitType": "commit",
+													"commitSource": "plugin",
+													"transcriptEntries": 50,
+													"conversationTurns": 25,
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 43766,
+														"outputTokens": 1368,
+														"apiLatencyMs": 36863,
+														"stopReason": "end_turn",
+														"source": "anthropic-config"
+													},
+													"stats": {
+														"filesChanged": 10,
+														"insertions": 340,
+														"deletions": 54
+													},
+													"diffStats": {
+														"filesChanged": 10,
+														"insertions": 340,
+														"deletions": 54
+													}
+												}
+											]
+										},
+										{
+											"version": 4,
+											"commitHash": "347946f7108137a1e665988855a61360acef93a3",
+											"commitMessage": "Closes JOLLI-1563: Overhaul sync engine with GitClient, conflict recovery, and security hardening",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-21T16:41:18+08:00",
+											"branch": "device-to-device-sync",
+											"generatedAt": "2026-05-22T02:29:08.128Z",
+											"commitType": "rebase",
+											"commitSource": "cli",
+											"ticketId": "JOLLI-1563",
+											"diffStats": {
+												"filesChanged": 89,
+												"insertions": 17276,
+												"deletions": 249
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "81ec2367f1fba735ad71a665a8c447827e3975a2",
+													"commitMessage": "Closes JOLLI-1563: Overhaul sync engine with GitClient, conflict recovery, and security hardening",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-21T16:41:18+08:00",
+													"branch": "device-to-device-sync",
+													"generatedAt": "2026-05-21T08:44:33.767Z",
+													"commitType": "squash",
+													"commitSource": "plugin",
+													"ticketId": "JOLLI-1563",
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 22327,
+														"outputTokens": 8192,
+														"apiLatencyMs": 195380,
+														"stopReason": "max_tokens",
+														"source": "anthropic-config"
+													},
+													"diffStats": {
+														"filesChanged": 89,
+														"insertions": 17276,
+														"deletions": 249
+													},
+													"children": [
+														{
+															"version": 4,
+															"commitHash": "f386683ff95ef13da5a476f7a8483e2a6297cf2b",
+															"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-21T14:27:22+08:00",
+															"branch": "device-to-device-sync",
+															"generatedAt": "2026-05-21T08:40:55.171Z",
+															"commitType": "rebase",
+															"commitSource": "cli",
+															"ticketId": "JOLLI-1563",
+															"diffStats": {
+																"filesChanged": 17,
+																"insertions": 481,
+																"deletions": 23
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "6fff428c9cb58e50e9cab27fd635790bcd756211",
+																	"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-21T06:27:22.000Z",
+																	"branch": "device-to-device-sync",
+																	"generatedAt": "2026-05-21T08:40:54.806Z",
+																	"commitType": "amend",
+																	"commitSource": "plugin",
+																	"ticketId": "JOLLI-1563",
+																	"llm": {
+																		"model": "claude-sonnet-4-6",
+																		"inputTokens": 9281,
+																		"outputTokens": 3772,
+																		"apiLatencyMs": 91115,
+																		"stopReason": "end_turn",
+																		"source": "anthropic-config"
+																	},
+																	"transcriptEntries": 22,
+																	"conversationTurns": 11,
+																	"diffStats": {
+																		"filesChanged": 17,
+																		"insertions": 481,
+																		"deletions": 23
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "ce2caba004cfcec46176f0d903d2aeb63d9195ef",
+																			"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-21T06:27:22.000Z",
+																			"branch": "device-to-device-sync",
+																			"generatedAt": "2026-05-21T07:36:47.727Z",
+																			"commitType": "amend",
+																			"commitSource": "plugin",
+																			"ticketId": "JOLLI-1563",
+																			"llm": {
+																				"model": "claude-sonnet-4-6",
+																				"inputTokens": 8096,
+																				"outputTokens": 2419,
+																				"apiLatencyMs": 58951,
+																				"stopReason": "end_turn",
+																				"source": "anthropic-config"
+																			},
+																			"transcriptEntries": 24,
+																			"conversationTurns": 12,
+																			"diffStats": {
+																				"filesChanged": 14,
+																				"insertions": 428,
+																				"deletions": 16
+																			},
+																			"children": [
+																				{
+																					"version": 4,
+																					"commitHash": "256c71df2a64295cf06fd5780172454dacd48279",
+																					"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+																					"commitAuthor": "foster.han",
+																					"commitDate": "2026-05-21T06:27:22.000Z",
+																					"branch": "device-to-device-sync",
+																					"generatedAt": "2026-05-21T06:28:00.045Z",
+																					"commitType": "commit",
+																					"commitSource": "plugin",
+																					"transcriptEntries": 11,
+																					"conversationTurns": 5,
+																					"llm": {
+																						"model": "claude-sonnet-4-6",
+																						"inputTokens": 16497,
+																						"outputTokens": 1417,
+																						"apiLatencyMs": 37439,
+																						"stopReason": "end_turn",
+																						"source": "anthropic-config"
+																					},
+																					"stats": {
+																						"filesChanged": 7,
+																						"insertions": 353,
+																						"deletions": 7
+																					},
+																					"ticketId": "JOLLI-1563",
+																					"diffStats": {
+																						"filesChanged": 7,
+																						"insertions": 353,
+																						"deletions": 7
+																					}
+																				}
+																			]
+																		}
+																	]
+																}
+															]
+														},
+														{
+															"version": 4,
+															"commitHash": "2d23304d221287b3cee16ae2468ac9bec2dce5f1",
+															"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-20T12:55:22+08:00",
+															"branch": "device-to-device-sync",
+															"generatedAt": "2026-05-21T08:40:55.081Z",
+															"commitType": "rebase",
+															"commitSource": "cli",
+															"diffStats": {
+																"filesChanged": 51,
+																"insertions": 6130,
+																"deletions": 2040
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "aee77943f2f1b22f75265d3e152f6eeaff9b3e6d",
+																	"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-20T04:55:22.000Z",
+																	"branch": "device-to-device-sync",
+																	"generatedAt": "2026-05-21T05:42:15.066Z",
+																	"commitType": "amend",
+																	"commitSource": "plugin",
+																	"llm": {
+																		"model": "claude-sonnet-4-6",
+																		"inputTokens": 14706,
+																		"outputTokens": 8192,
+																		"apiLatencyMs": 191859,
+																		"stopReason": "max_tokens",
+																		"source": "anthropic-config"
+																	},
+																	"transcriptEntries": 4,
+																	"conversationTurns": 2,
+																	"diffStats": {
+																		"filesChanged": 51,
+																		"insertions": 6130,
+																		"deletions": 2040
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "fd476e6d0158711948d54a8083986aa23a12aee2",
+																			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-20T04:55:22.000Z",
+																			"branch": "device-to-device-sync",
+																			"generatedAt": "2026-05-21T03:51:33.806Z",
+																			"commitType": "amend",
+																			"commitSource": "plugin",
+																			"llm": {
+																				"model": "claude-sonnet-4-6",
+																				"inputTokens": 14974,
+																				"outputTokens": 8192,
+																				"apiLatencyMs": 193123,
+																				"stopReason": "max_tokens",
+																				"source": "anthropic-config"
+																			},
+																			"transcriptEntries": 21,
+																			"conversationTurns": 11,
+																			"diffStats": {
+																				"filesChanged": 49,
+																				"insertions": 5989,
+																				"deletions": 2040
+																			},
+																			"children": [
+																				{
+																					"version": 4,
+																					"commitHash": "c82f6b9dc858e0663071a75b7c74bd4a4b1923ad",
+																					"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																					"commitAuthor": "foster.han",
+																					"commitDate": "2026-05-20T04:55:22.000Z",
+																					"branch": "device-to-device-sync",
+																					"generatedAt": "2026-05-21T01:16:15.160Z",
+																					"commitType": "amend",
+																					"commitSource": "plugin",
+																					"llm": {
+																						"model": "claude-sonnet-4-6",
+																						"inputTokens": 13904,
+																						"outputTokens": 8192,
+																						"apiLatencyMs": 191090,
+																						"stopReason": "max_tokens",
+																						"source": "anthropic-config"
+																					},
+																					"transcriptEntries": 8,
+																					"conversationTurns": 4,
+																					"diffStats": {
+																						"filesChanged": 44,
+																						"insertions": 5646,
+																						"deletions": 2021
+																					},
+																					"children": [
+																						{
+																							"version": 4,
+																							"commitHash": "023703d4fc25e9bc030d1a3fe74ad8e882f48a47",
+																							"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																							"commitAuthor": "foster.han",
+																							"commitDate": "2026-05-20T04:55:22.000Z",
+																							"branch": "device-to-device-sync",
+																							"generatedAt": "2026-05-20T12:44:05.344Z",
+																							"commitType": "amend",
+																							"commitSource": "plugin",
+																							"llm": {
+																								"model": "claude-sonnet-4-6",
+																								"inputTokens": 15886,
+																								"outputTokens": 8191,
+																								"apiLatencyMs": 191663,
+																								"stopReason": "max_tokens",
+																								"source": "anthropic-config"
+																							},
+																							"transcriptEntries": 14,
+																							"conversationTurns": 7,
+																							"diffStats": {
+																								"filesChanged": 44,
+																								"insertions": 5549,
+																								"deletions": 2015
+																							},
+																							"children": [
+																								{
+																									"version": 4,
+																									"commitHash": "0ebea0bcdaa0bc04c7a3af50907dc7c06b524eb1",
+																									"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																									"commitAuthor": "foster.han",
+																									"commitDate": "2026-05-20T04:55:22.000Z",
+																									"branch": "device-to-device-sync",
+																									"generatedAt": "2026-05-20T11:07:50.419Z",
+																									"commitType": "amend",
+																									"commitSource": "plugin",
+																									"llm": {
+																										"model": "claude-sonnet-4-6",
+																										"inputTokens": 16650,
+																										"outputTokens": 8192,
+																										"apiLatencyMs": 192738,
+																										"stopReason": "max_tokens",
+																										"source": "anthropic-config"
+																									},
+																									"transcriptEntries": 16,
+																									"conversationTurns": 8,
+																									"diffStats": {
+																										"filesChanged": 43,
+																										"insertions": 4739,
+																										"deletions": 1592
+																									},
+																									"children": [
+																										{
+																											"version": 4,
+																											"commitHash": "472460f2d01526adc4022d6832ab71216f9ce765",
+																											"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																											"commitAuthor": "foster.han",
+																											"commitDate": "2026-05-20T04:55:22.000Z",
+																											"branch": "device-to-device-sync",
+																											"generatedAt": "2026-05-20T09:59:16.748Z",
+																											"commitType": "amend",
+																											"commitSource": "plugin",
+																											"llm": {
+																												"model": "claude-sonnet-4-6",
+																												"inputTokens": 14639,
+																												"outputTokens": 8191,
+																												"apiLatencyMs": 190548,
+																												"stopReason": "max_tokens",
+																												"source": "anthropic-config"
+																											},
+																											"transcriptEntries": 4,
+																											"conversationTurns": 2,
+																											"diffStats": {
+																												"filesChanged": 38,
+																												"insertions": 3034,
+																												"deletions": 1573
+																											},
+																											"children": [
+																												{
+																													"version": 4,
+																													"commitHash": "1cc807b3f9e601ad3b1e6618f9dd0746a5f41283",
+																													"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																													"commitAuthor": "foster.han",
+																													"commitDate": "2026-05-20T04:55:22.000Z",
+																													"branch": "device-to-device-sync",
+																													"generatedAt": "2026-05-20T09:50:36.859Z",
+																													"commitType": "amend",
+																													"commitSource": "plugin",
+																													"llm": {
+																														"model": "claude-sonnet-4-6",
+																														"inputTokens": 15000,
+																														"outputTokens": 8192,
+																														"apiLatencyMs": 192136,
+																														"stopReason": "max_tokens",
+																														"source": "anthropic-config"
+																													},
+																													"transcriptEntries": 12,
+																													"conversationTurns": 6,
+																													"diffStats": {
+																														"filesChanged": 38,
+																														"insertions": 2981,
+																														"deletions": 1556
+																													},
+																													"children": [
+																														{
+																															"version": 4,
+																															"commitHash": "d9288d09c9e8aa77c0a1a7b5d55df2b8993c4f0e",
+																															"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																															"commitAuthor": "foster.han",
+																															"commitDate": "2026-05-20T04:55:22.000Z",
+																															"branch": "device-to-device-sync",
+																															"generatedAt": "2026-05-20T09:02:44.177Z",
+																															"commitType": "amend",
+																															"commitSource": "plugin",
+																															"llm": {
+																																"model": "claude-sonnet-4-6",
+																																"inputTokens": 15745,
+																																"outputTokens": 8192,
+																																"apiLatencyMs": 195803,
+																																"stopReason": "max_tokens",
+																																"source": "anthropic-config"
+																															},
+																															"transcriptEntries": 16,
+																															"conversationTurns": 8,
+																															"diffStats": {
+																																"filesChanged": 35,
+																																"insertions": 2839,
+																																"deletions": 1514
+																															},
+																															"children": [
+																																{
+																																	"version": 4,
+																																	"commitHash": "f15106724f896c8ddf65d58defd6fd298feb10b4",
+																																	"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																																	"commitAuthor": "foster.han",
+																																	"commitDate": "2026-05-20T12:55:22+08:00",
+																																	"branch": "device-to-device-sync",
+																																	"generatedAt": "2026-05-20T07:52:55.550Z",
+																																	"commitType": "rebase",
+																																	"commitSource": "cli",
+																																	"diffStats": {
+																																		"filesChanged": 32,
+																																		"insertions": 2133,
+																																		"deletions": 1470
+																																	},
+																																	"children": [
+																																		{
+																																			"version": 4,
+																																			"commitHash": "2d44a0a5eea67f93922823eb4270d74574b09185",
+																																			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																																			"commitAuthor": "foster.han",
+																																			"commitDate": "2026-05-20T04:55:22.000Z",
+																																			"branch": "device-to-device-sync",
+																																			"generatedAt": "2026-05-20T07:48:57.055Z",
+																																			"commitType": "amend",
+																																			"commitSource": "plugin",
+																																			"llm": {
+																																				"model": "claude-sonnet-4-6",
+																																				"inputTokens": 13449,
+																																				"outputTokens": 7811,
+																																				"apiLatencyMs": 182090,
+																																				"stopReason": "end_turn",
+																																				"source": "anthropic-config"
+																																			},
+																																			"transcriptEntries": 4,
+																																			"conversationTurns": 2,
+																																			"diffStats": {
+																																				"filesChanged": 32,
+																																				"insertions": 2133,
+																																				"deletions": 1470
+																																			},
+																																			"children": [
+																																				{
+																																					"version": 4,
+																																					"commitHash": "220758b95d5c296b3f4ed20b2be6cb804f969940",
+																																					"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																																					"commitAuthor": "foster.han",
+																																					"commitDate": "2026-05-20T04:55:22.000Z",
+																																					"branch": "device-to-device-sync",
+																																					"generatedAt": "2026-05-20T07:16:09.866Z",
+																																					"commitType": "amend",
+																																					"commitSource": "plugin",
+																																					"llm": {
+																																						"model": "claude-sonnet-4-6",
+																																						"inputTokens": 11400,
+																																						"outputTokens": 5721,
+																																						"apiLatencyMs": 131887,
+																																						"stopReason": "end_turn",
+																																						"source": "anthropic-config"
+																																					},
+																																					"transcriptEntries": 6,
+																																					"conversationTurns": 3,
+																																					"diffStats": {
+																																						"filesChanged": 29,
+																																						"insertions": 1930,
+																																						"deletions": 1455
+																																					},
+																																					"children": [
+																																						{
+																																							"version": 4,
+																																							"commitHash": "accc60dd4ef95b8868ca9315a5f2ed0a03de67c0",
+																																							"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																																							"commitAuthor": "foster.han",
+																																							"commitDate": "2026-05-20T04:55:22.000Z",
+																																							"branch": "device-to-device-sync",
+																																							"generatedAt": "2026-05-20T06:03:08.548Z",
+																																							"commitType": "amend",
+																																							"commitSource": "plugin",
+																																							"llm": {
+																																								"model": "claude-sonnet-4-6",
+																																								"inputTokens": 9056,
+																																								"outputTokens": 3609,
+																																								"apiLatencyMs": 85980,
+																																								"stopReason": "end_turn",
+																																								"source": "anthropic-config"
+																																							},
+																																							"transcriptEntries": 6,
+																																							"conversationTurns": 3,
+																																							"diffStats": {
+																																								"filesChanged": 27,
+																																								"insertions": 1381,
+																																								"deletions": 1403
+																																							},
+																																							"children": [
+																																								{
+																																									"version": 4,
+																																									"commitHash": "3a2cca6004a80386c2c37fa8709d82f39e85c138",
+																																									"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+																																									"commitAuthor": "foster.han",
+																																									"commitDate": "2026-05-20T04:55:22.000Z",
+																																									"branch": "device-to-device-sync",
+																																									"generatedAt": "2026-05-20T04:56:24.081Z",
+																																									"commitType": "commit",
+																																									"commitSource": "plugin",
+																																									"transcriptEntries": 14,
+																																									"conversationTurns": 7,
+																																									"llm": {
+																																										"model": "claude-sonnet-4-6",
+																																										"inputTokens": 24737,
+																																										"outputTokens": 1294,
+																																										"apiLatencyMs": 31444,
+																																										"stopReason": null,
+																																										"source": "jolli-proxy"
+																																									},
+																																									"stats": {
+																																										"filesChanged": 21,
+																																										"insertions": 1074,
+																																										"deletions": 1346
+																																									},
+																																									"diffStats": {
+																																										"filesChanged": 21,
+																																										"insertions": 1074,
+																																										"deletions": 1346
+																																									}
+																																								}
+																																							]
+																																						}
+																																					]
+																																				}
+																																			]
+																																		}
+																																	]
+																																}
+																															]
+																														}
+																													]
+																												}
+																											]
+																										}
+																									]
+																								}
+																							]
+																						}
+																					]
+																				}
+																			]
+																		}
+																	]
+																}
+															]
+														},
+														{
+															"version": 4,
+															"commitHash": "27daef80de607d111e8cfef34d7efe5b0b9b2247",
+															"commitMessage": "Add network error classification, auto-reconcile dirty vault, and onLockedWait UI feedback to sync engine",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-20T10:52:49+08:00",
+															"branch": "device-to-device-sync",
+															"generatedAt": "2026-05-21T08:40:55.006Z",
+															"commitType": "rebase",
+															"commitSource": "cli",
+															"diffStats": {
+																"filesChanged": 13,
+																"insertions": 454,
+																"deletions": 46
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "3efa1899eec8e9abd12a35092e57e8179da6cca0",
+																	"commitMessage": "Add network error classification, auto-reconcile dirty vault, and onLockedWait UI feedback to sync engine",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-20T10:52:49+08:00",
+																	"branch": "device-to-device-sync",
+																	"generatedAt": "2026-05-20T07:52:55.450Z",
+																	"commitType": "rebase",
+																	"commitSource": "cli",
+																	"diffStats": {
+																		"filesChanged": 13,
+																		"insertions": 454,
+																		"deletions": 46
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "3fc373e778ed2911a3efe10e64d38917fc307f2a",
+																			"commitMessage": "Add network error classification, auto-reconcile dirty vault, and onLockedWait UI feedback to sync engine",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-20T02:52:49.000Z",
+																			"branch": "device-to-device-sync",
+																			"generatedAt": "2026-05-20T02:54:59.286Z",
+																			"commitType": "commit",
+																			"commitSource": "plugin",
+																			"transcriptEntries": 24,
+																			"conversationTurns": 12,
+																			"llm": {
+																				"model": "claude-sonnet-4-6",
+																				"inputTokens": 25225,
+																				"outputTokens": 1898,
+																				"apiLatencyMs": 47486,
+																				"stopReason": null,
+																				"source": "jolli-proxy"
+																			},
+																			"stats": {
+																				"filesChanged": 13,
+																				"insertions": 454,
+																				"deletions": 46
+																			},
+																			"diffStats": {
+																				"filesChanged": 13,
+																				"insertions": 454,
+																				"deletions": 46
+																			}
+																		}
+																	]
+																}
+															]
+														},
+														{
+															"version": 4,
+															"commitHash": "42c104307e7fd56f79644168999ab27d12c1ee7c",
+															"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-19T18:38:18+08:00",
+															"branch": "device-to-device-sync",
+															"generatedAt": "2026-05-21T08:40:54.935Z",
+															"commitType": "rebase",
+															"commitSource": "cli",
+															"diffStats": {
+																"filesChanged": 65,
+																"insertions": 12299,
+																"deletions": 228
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "6e926986b5d051a4af4d89e1e8f12ca61f902d1d",
+																	"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-19T18:38:18+08:00",
+																	"branch": "device-to-device-sync",
+																	"generatedAt": "2026-05-20T07:52:55.305Z",
+																	"commitType": "rebase",
+																	"commitSource": "cli",
+																	"diffStats": {
+																		"filesChanged": 65,
+																		"insertions": 12299,
+																		"deletions": 228
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "d60fa9027320118e20f228f8501413c5fe5eff05",
+																			"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-19T10:38:18.000Z",
+																			"branch": "device-to-device-sync",
+																			"generatedAt": "2026-05-19T10:41:01.943Z",
+																			"commitType": "commit",
+																			"commitSource": "plugin",
+																			"transcriptEntries": 222,
+																			"conversationTurns": 111,
+																			"llm": {
+																				"model": "claude-sonnet-4-6",
+																				"inputTokens": 39392,
+																				"outputTokens": 3556,
+																				"apiLatencyMs": 87592,
+																				"stopReason": null,
+																				"source": "jolli-proxy"
+																			},
+																			"stats": {
+																				"filesChanged": 65,
+																				"insertions": 12299,
+																				"deletions": 228
+																			},
+																			"diffStats": {
+																				"filesChanged": 65,
+																				"insertions": 12299,
+																				"deletions": 228
+																			}
+																		}
+																	]
+																}
+															]
+														}
+													]
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"78590a2f48e7d417ed2dd0398cc8fe90e6bb9526",
+		"541d00e4ede7f6f137c7297a2e9d7172079b49d6",
+		"7ab1615ed7f67336991a7af5bb0dfc0a330a1daf",
+		"67d0cb833adf6af09c83b359ec29b609460c99de",
+		"a4aa3718755236271b9987bb9426218b38b7d91d",
+		"b414dac3a5ff5a7f8265406ce985ede6987e461a",
+		"58b515b17bd8e2041c3d9b2c51ea636443a3b116",
+		"7fb106688b58cbd899324845b3119bc7d21f2e12",
+		"a54ac4d38963e870691a202ba4fb0fb71f148e57",
+		"06433e85097e026dcd7478c42714004c4c1798c0",
+		"f056ef863ed4c2e5267ee596e406e2d58ee6b146",
+		"f112ad54a835c190234fc69354fcee9178230fd1",
+		"b573d871739b8bccc8494e3eb866b4bfcc9af3b5",
+		"1a266434a02dbcc3c75bda026cbae273638011b0",
+		"64a71f58c970525619282bb45f0b7dad218b698a",
+		"f16b8f7b1c4c7ec7acde11dfd4d1620d8c33810d",
+		"6fff428c9cb58e50e9cab27fd635790bcd756211",
+		"ce2caba004cfcec46176f0d903d2aeb63d9195ef",
+		"256c71df2a64295cf06fd5780172454dacd48279",
+		"aee77943f2f1b22f75265d3e152f6eeaff9b3e6d",
+		"fd476e6d0158711948d54a8083986aa23a12aee2",
+		"c82f6b9dc858e0663071a75b7c74bd4a4b1923ad",
+		"023703d4fc25e9bc030d1a3fe74ad8e882f48a47",
+		"0ebea0bcdaa0bc04c7a3af50907dc7c06b524eb1",
+		"472460f2d01526adc4022d6832ab71216f9ce765",
+		"1cc807b3f9e601ad3b1e6618f9dd0746a5f41283",
+		"d9288d09c9e8aa77c0a1a7b5d55df2b8993c4f0e",
+		"2d44a0a5eea67f93922823eb4270d74574b09185",
+		"220758b95d5c296b3f4ed20b2be6cb804f969940",
+		"accc60dd4ef95b8868ca9315a5f2ed0a03de67c0",
+		"3a2cca6004a80386c2c37fa8709d82f39e85c138",
+		"3fc373e778ed2911a3efe10e64d38917fc307f2a",
+		"d60fa9027320118e20f228f8501413c5fe5eff05"
+	]
+}

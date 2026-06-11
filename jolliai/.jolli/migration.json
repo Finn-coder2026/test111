@@ -1,0 +1,8 @@
+{
+	"status": "completed",
+	"totalEntries": 11,
+	"migratedEntries": 11,
+	"staleChildCleanup": {
+		"completedAt": "2026-06-02T05:29:49.366Z"
+	}
+}

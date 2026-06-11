@@ -1,0 +1,85 @@
+{
+	"version": 1,
+	"commitHash": "455dcbda6d063da5fa05a841626c4eda5394b493",
+	"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+	"commitDate": "2026-05-22T06:53:51.000Z",
+	"planSlug": "MemoryBankSyncSetup-455dcbda",
+	"originalSlug": "MemoryBankSyncSetup",
+	"summary": "Developer completed a code review follow-up session addressing GitHub API header deduplication, adding missing test coverage for vault mirror refresh and webhook error handling, and optimizing the Personal Space migration guard to skip Redis overhead when vault sync is disabled.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "涉及的环境变量",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "准备 GitHub Org",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "创建并配置 Memory Bank Sync GitHub App",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "组装 `JM_VAULT_GITHUB_APP_INFO`",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "预创建 mirror 目录",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "验证",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "凭证轮换",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "follow_up_1",
+			"description": "Add JM_VAULT_SYNC_ENABLED short-circuit to PersonalDbMigrationGuardedProvider",
+			"status": "completed",
+			"note": "Optimized factory to skip Redis guard overhead when vault sync is disabled. Review identified that guard is necessary to prevent data loss during plugin migration window, but can be gated by feature flag since /credentials returns 503 when disabled, making the lock permanently uncontended. Added test case verifying personal space uses DbSpaceContentProvider (not guarded) when flag is false."
+		},
+		{
+			"id": "follow_up_2",
+			"description": "Extract shared GitHub API headers into reusable vault utility (#3)",
+			"status": "completed",
+			"note": "Created JolliVaultGitHubApi.ts exporting GITHUB_API_BASE and githubHeaders(token). Grep confirmed only 2 actual duplications (VaultWriteFlusher had private copy, JolliVaultProvisioningService had 4 inline instances); JolliVaultTokenUtil uses different JWT-based headers so excluded per review decision to avoid misleading abstraction. Replaced both callers; note that JolliVaultTokenUtil was explicitly left out because it calls GitHub App JWT endpoint requiring different authorization scheme."
+		},
+		{
+			"id": "follow_up_3a",
+			"description": "Test coverage: refreshMirror token-scrub ordering (缺口 a)",
+			"status": "completed",
+			"note": "Added test asserting `remote set-url` runs BEFORE `fetch` to prevent stale token-embedded URLs in .git/config from being used. Uses call order inspection and validates new URL contains no `@` character (universal marker for URL-embedded credentials). Stronger than exact token matching—catches any future credential leak format regression."
+		},
+		{
+			"id": "follow_up_3b",
+			"description": "Test coverage: WebhookRouter background refreshMirror failure swallowing (缺口 b)",
+			"status": "completed",
+			"note": "Added two tests: (1) refreshMirror rejection returns 200 ACK and background .catch handler runs (using setImmediate to drain microtask queue before assertion), (2) non-push events (ping) skip refreshMirror entirely. Validates fire-and-forget webhook pattern—transient git/network failures must not cause GitHub redelivery since next sync recovers automatically."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 25987,
+		"outputTokens": 986,
+		"apiLatencyMs": 12031,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

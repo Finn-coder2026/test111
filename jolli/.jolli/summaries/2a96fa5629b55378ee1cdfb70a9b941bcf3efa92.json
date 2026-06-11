@@ -1,0 +1,103 @@
+{
+	"version": 4,
+	"commitHash": "2a96fa5629b55378ee1cdfb70a9b941bcf3efa92",
+	"commitMessage": "Part of JOLLI-1577: Add Mercure cross-replica fan-out for vault lock events",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-28T02:54:22.000Z",
+	"branch": "JOLLI-1577-release-personal-space-write-lock",
+	"generatedAt": "2026-05-28T02:55:58.454Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 16,
+	"conversationTurns": 8,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 31560,
+		"outputTokens": 1896,
+		"apiLatencyMs": 46394,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 11,
+		"insertions": 565,
+		"deletions": 86
+	},
+	"topics": [
+		{
+			"title": "Real-time lock status now syncs across multiple server instances",
+			"trigger": "The vault sync-lock event bus only delivered notifications to browsers connected to the same backend server. In a multi-server deployment, a lock change on one server would not reach browsers connected to a different server, leaving them showing a stale \"another device is syncing\" banner for up to 30 seconds.",
+			"response": "- Extended `MercureService` with `getVaultLockTopic(spaceSlug)` and `publishVaultLockEvent(spaceSlug, eventType, data)`. The topic is scoped under the tenant/org prefix (`<tenant-org>/vault-locks/<slug>`) and published as a private named SSE event, matching the shape already used for comment events. Changes in `backend/src/services/MercureService.ts`.\n- Updated `VaultLockEventBus.publishVaultLockEvent` in `backend/src/services/space-content/VaultLockEventBus.ts` to fire both paths on every publish: the existing in-process subscriber map (same-replica fast path) and the new Mercure publish (cross-replica fan-out). Mercure failures are caught, logged, and swallowed so a hub outage never breaks same-replica delivery. An empty `schemaName` skips Mercure entirely to prevent cross-tenant topic leakage.\n- Added `MercureRouter` handling for the new `\"vault-lock\"` subscription type in `backend/src/router/MercureRouter.ts`. The handler resolves the space via `SpaceDao.getSpace(id, userId)` before minting a subscriber token, enforcing ownership isolation: a request for another user's personal vault returns 404 and no token is issued.",
+			"decisions": "- **Dual delivery path over replacing the in-process bus**: The in-process subscriber map was kept as the primary fast path rather than routing everything through Mercure. A Mercure hub outage would otherwise silence all real-time lock updates; keeping the map means same-replica browsers still get instant updates even when the hub is unreachable, and the 30-second polling fallback covers the remaining gap.\n- **Mercure over Redis pub/sub for cross-replica delivery**: The codebase already uses Mercure for comment events, so adding vault-lock events to the same infrastructure avoids introducing a second transport layer. Using Redis pub/sub would have required each backend instance to proxy events into its own in-process map, duplicating logic and creating two divergent real-time delivery systems to maintain.\n- **Ownership check at token-mint time, not at subscribe time**: The subscriber token is refused at the moment the browser requests it if the space cannot be found for the authenticated user. A Mercure topic persists for the token's full lifetime, so issuing a token for the wrong space would grant background access well beyond the originating request — refusing early is the only safe boundary.",
+			"todo": "Frontend subscription to the Mercure vault-lock topic was noted as a separate follow-up step at the end of the first implementation pass (before it was subsequently completed in the same session).",
+			"filesAffected": [
+				"backend/src/services/MercureService.ts",
+				"backend/src/services/space-content/VaultLockEventBus.ts",
+				"backend/src/router/MercureRouter.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Browser subscribes to cross-replica lock events via Mercure when available",
+			"trigger": "After the backend gained the ability to publish lock events through Mercure, the browser-side hook still only opened a direct connection to the server it happened to be talking to. A lock change published on a different server would not reach the browser in real time even with the new backend wiring in place.",
+			"response": "- Rewrote the subscription setup in `frontend/src/hooks/UseVaultLockState.ts` to attempt a Mercure subscription first. If Mercure is enabled and the token mint succeeds, no direct server-sent event connection is opened. If Mercure is unavailable, disabled, or the token request fails, the hook falls back to the existing direct connection endpoint. Both paths share the same event-dispatch logic.\n- Extended the `MercureSubscribeOptions` type union in `common/src/core/MercureClient.ts` and the corresponding frontend hook type to include `\"vault-lock\"`, allowing the shared client to request and hold a vault-lock subscription token.",
+			"decisions": "- **Mercure-first with silent fallback over always-open dual connections**: The hook opens only one connection at a time rather than running Mercure and the direct endpoint in parallel. Running both would deliver every event twice and, more critically, a Mercure stream closing on hub outage would leave a stale direct connection still reporting healthy — masking the degraded state rather than recovering from it.\n- **Shared event-dispatch function for both paths**: Mercure delivers events as JSON payloads with a `type` field in the data, while the direct endpoint uses named SSE event types. Both paths were wired to the same internal dispatcher so the state-update logic only exists once and both delivery channels produce identical UI behavior.",
+			"filesAffected": [
+				"frontend/src/hooks/UseVaultLockState.ts",
+				"common/src/core/MercureClient.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Space navigation bug: refreshing a shared article URL landed on wrong space",
+			"trigger": "Opening a link to an article in a company space and then refreshing the page caused the app to stay on the user's personal space instead of switching back to the company space. The article could not be found there, so the page showed no content.",
+			"response": "Added `isLikelySyntheticVaultDocId(id)` helper in `frontend/src/ui/Spaces.tsx`. The existing early-return guard that skipped cross-space lookup when the current space was a personal vault now also checks whether the document ID in the URL looks like a real database ID (below a threshold of 16,777,216). IDs below the threshold proceed to a normal lookup; only large IDs — which match the statistical distribution of the synthetic identifiers used inside personal vaults — trigger the early return.",
+			"decisions": "A threshold-based heuristic was chosen over simply removing the early return entirely. Removing it would cause every page refresh inside a personal vault to fire an unnecessary failed lookup request. The synthetic identifiers are derived from a hash truncated to 31 bits, so roughly 99% of them fall above the chosen threshold, while real database auto-increment IDs stay well below it for the foreseeable future. The small fraction of synthetic IDs that fall below the threshold produce one harmless failed request, which the existing error handler already absorbs.",
+			"filesAffected": [
+				"frontend/src/ui/Spaces.tsx"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"diffStats": {
+		"filesChanged": 11,
+		"insertions": 565,
+		"deletions": 86
+	},
+	"recap": "The developer completed cross-replica delivery of vault sync-lock notifications. Previously, when one browser triggered a lock change on a backend server, other browsers connected to different servers had to wait up to 30 seconds for their \"another device is syncing\" banner to update. Lock events now travel through a shared real-time messaging channel, reaching all connected browsers within a single network round-trip regardless of which server handled the original lock operation. The backend publishes each lock change through two paths simultaneously: directly to browsers on the same server, and through the shared channel for everyone else. The browser-side hook was updated to prefer the shared channel when it is available, falling back automatically to the direct server connection when the channel is unreachable or not configured.\n\nA page-refresh navigation bug was also fixed. Visiting a link to an article in a company space and then refreshing the page previously left the user stranded on their personal space, with no article content visible. The fix identifies whether a document identifier in the URL belongs to the personal vault or to a real database record, and only skips the cross-space lookup when the identifier matches the vault's synthetic format. Real article links now correctly navigate back to the company space after a refresh.",
+	"e2eTestGuide": [
+		{
+			"title": "Lock banner clears on a second browser tab when syncing finishes (cross-server real-time update)",
+			"preconditions": "Have two browser windows (or tabs) open and logged in to the same account. Both should be viewing the same Personal Memory Bank space. A way to trigger a vault sync (e.g. a connected plugin or a second device that can start a sync) should be available.",
+			"steps": [
+				"Open the Personal Memory Bank space in Window A and Window B at the same time.",
+				"From a plugin or second device, start a vault sync so that the \"another device is syncing\" banner appears in both windows.",
+				"Wait for the sync to finish (or manually release the lock from the syncing device).",
+				"Watch Window B — do not click or refresh it.",
+				"Check how long it takes for the \"another device is syncing\" banner to disappear in Window B."
+			],
+			"expectedResults": [
+				"The \"another device is syncing\" banner in Window B should disappear within a few seconds of the sync finishing — not after a 30-second wait.",
+				"No page refresh should be needed for the banner to clear."
+			]
+		},
+		{
+			"title": "Refreshing a shared company-space article URL lands on the correct space",
+			"preconditions": "Have access to at least one company (shared) space that contains an article, and also have a personal space. Copy the direct URL of an article inside the company space.",
+			"steps": [
+				"Paste the copied company-space article URL into the browser address bar and press Enter.",
+				"Confirm the article loads correctly inside the company space.",
+				"Press the browser's Refresh button (or press F5).",
+				"Wait for the page to finish loading.",
+				"Check which space is active and whether the article content is visible."
+			],
+			"expectedResults": [
+				"After refreshing, the app should stay on the company space — not switch to the personal space.",
+				"The article content should be fully visible, not blank or showing a \"not found\" message."
+			]
+		}
+	]
+}

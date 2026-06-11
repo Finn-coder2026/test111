@@ -1,0 +1,127 @@
+{
+	"version": 1,
+	"commitHash": "a4aa3718755236271b9987bb9426218b38b7d91d",
+	"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+	"commitDate": "2026-05-22T06:08:14.000Z",
+	"planSlug": "vscode-plugin-memory-bank-final-plan-a4aa3718",
+	"originalSlug": "vscode-plugin-memory-bank-final-plan",
+	"summary": "Developer expanded test coverage for newly added sync and core code to meet branch coverage thresholds, while simultaneously debugging and designing a fix for a self-locked sync scenario where failed sync attempts leave dangling backend locks that block subsequent retries.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "阶段 0 —— 一次性团队准备",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "阶段 1 —— 用户首次登录 + Repo Provisioning",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "阶段 2 —— 日常 Sync Round",
+			"status": "in_progress",
+			"note": "Conversation revealed a critical gap in the sync round design: when mint succeeds but subsequent operations fail (vault_mismatch, pull/push errors), the backend lock is never released, causing subsequent retries to hit 423 vault_locked for up to 9 minutes even on the same device. The diff adds test coverage for error paths (GitClient.test.ts run() catch branches, SymlinkSweep FIFO fallback) but does not yet implement the lock-release mechanism. Decision deferred: backend needs to add `/api/mb-sync/release-lock` endpoint with per-token validation (path A), or client can attempt release within token TTL window (path B, higher risk). Currently implemented: UI messaging improvement (path C) to distinguish self-locked from other-device-locked, plus 6-minute backoff reduction."
+		},
+		{
+			"id": "4",
+			"description": "阶段 3 —— 多设备登录",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "阶段 4 —— 撤销设备",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "阶段 5 —— Token 续期",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "阶段 6 —— S3 冷备",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8",
+			"description": "阶段 7 —— 灾难恢复 / Gitea 切换",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4_migrate",
+			"description": "4. `migrate` 操作",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5_conflict",
+			"description": "5. 冲突金字塔",
+			"status": "in_progress",
+			"note": "Diff adds comprehensive test coverage for Tier 1.5 aggregate auto-merge (ConflictResolver.test.ts: repos.json merge, emptyAggregateEnvelope for all file types, tryAggregateMerge dispatch). However, conversation revealed a critical bug in the dispatch-table refactor: using object lookup `AGGREGATE_MERGERS[basename]` introduces prototype-chain vulnerability where `Object.prototype` methods leak through (e.g., `AGGREGATE_MERGERS['toString']` returns inherited function). This was reverted to explicit `if (basename === ...)` chains. Also reverted: localeCompare sorting (violated byte-stable JSON requirement causing permanent merge conflicts) and `as string` assertions (removed runtime fallbacks). Current state: tests added but source code kept conservative with `/* v8 ignore */` annotations on genuinely untestable branches rather than refactoring to chase coverage metrics."
+		},
+		{
+			"id": "6_ui",
+			"description": "6. UI / Plugin 状态",
+			"status": "in_progress",
+			"note": "Diff adds test coverage for ConfigureCommand (sync-enable/disable shortcuts, maxTokens/syncPollIntervalSec validation, boolean coercion). Conversation identified that UI messaging for vault_locked state was misleading when the lock was self-owned (previous failed sync on same device). Implemented path C: persist lastError to sync-state.json and update StatusBarManager to distinguish 'Personal Space is being synced by another device' from 'your last sync failed, waiting for backend lock TTL'. Backoff window reduced from 9 minutes to 6 minutes. Flagged for future work: backend should add token-scoped release endpoint to enable safe self-release without cross-device interference."
+		},
+		{
+			"id": "7_plugin_cli",
+			"description": "7. Plugin / CLI 角色分工",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8_backend",
+			"description": "8. Backend modules / changes",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "9_client",
+			"description": "9. 客户端文件",
+			"status": "in_progress",
+			"note": "Diff adds extensive test coverage for CLI sync core (GitClient.test.ts: 12 new tests covering run() error classification, hasUnmergedPaths edge cases, refExists/isAncestor/recreateBranchAt predicates; CliConflictUi.test.ts: rejection without stdout fallback; LockPrimitives.test.ts: new file covering isPidAlive ESRCH/EPERM/EINVAL branches). Also adds ConfigureCommand tests for new sync settings (syncEnabled, syncTranscripts, syncPollIntervalSec). Conversation revealed that test coverage improvements must not sacrifice correctness: reverted several 'clever' refactors (localeCompare, dispatch tables, non-null assertions) that would have introduced bugs. Current approach: honest coverage reporting with `/* v8 ignore */` annotations on defensive branches rather than deleting them to inflate metrics."
+		},
+		{
+			"id": "10_security",
+			"description": "10. 安全 / 不变量",
+			"status": "in_progress",
+			"note": "Diff adds test coverage for lock primitives (LockPrimitives.test.ts: isPidAlive branches for ESRCH/EPERM/EINVAL/self-PID detection). Conversation identified a critical security gap: when sync fails after mint but before push, the backend lock is never released, creating a window where another device on the same account could be blocked. Current mitigation (path C): UI messaging + 6-minute backoff. Proper fix (path A, deferred): backend needs to add `/api/mb-sync/release-lock` endpoint that accepts a per-mint lock token, preventing accidental release of another device's lock. Path B (client-side release within token TTL window) was rejected as too risky without backend token-epoch validation."
+		},
+		{
+			"id": "11_decisions",
+			"description": "11. 待 align 决策点",
+			"status": "in_progress",
+			"note": "Conversation surfaced a critical decision point not in original plan: D17 (new) — should client attempt to release its own dangling lock when it detects previousTerminalFailure + token not yet expired, or wait for backend to add token-scoped release endpoint? Current decision: wait for backend (safer, avoids cross-device race). Also clarified D15 (provisionedBy column): conversation did not reach this, remains open. D16 (flags in commit message vs table): not addressed in this session."
+		},
+		{
+			"id": "12_phasing",
+			"description": "13. Phasing",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "13_risk",
+			"description": "12. 风险与 mitigation",
+			"status": "in_progress",
+			"note": "Conversation identified a new risk not in original plan: self-locked dangling lock causing false 'another device' messaging and 9-minute backoff. Mitigation implemented: UI messaging improvement + 6-minute backoff reduction (path C). Root-cause fix deferred to backend: add `/api/mb-sync/release-lock` with token validation (path A). Conversation also revealed that test-coverage-driven refactoring can introduce subtle bugs (localeCompare breaking byte-stable JSON, dispatch tables leaking prototype methods, non-null assertions removing runtime safety). Lesson learned: metrics should serve code quality, not vice versa; genuinely untestable branches should be annotated and accepted, not refactored away."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 49010,
+		"outputTokens": 2171,
+		"apiLatencyMs": 24593,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

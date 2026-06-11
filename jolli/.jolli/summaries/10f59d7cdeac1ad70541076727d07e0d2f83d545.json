@@ -1,0 +1,524 @@
+{
+	"version": 4,
+	"commitHash": "10f59d7cdeac1ad70541076727d07e0d2f83d545",
+	"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-20T07:58:38.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-21T06:20:09.071Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1316",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 14106,
+		"outputTokens": 8192,
+		"apiLatencyMs": 189456,
+		"stopReason": "max_tokens",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 22,
+	"conversationTurns": 11,
+	"topics": [
+		{
+			"title": "Block web edits to personal spaces during vault migration window",
+			"trigger": "Users could continue editing their personal space through the web interface after a plugin had taken a migration snapshot but before the migration completed, causing those edits to be silently lost once the space switched to reading from the vault.",
+			"response": "- Added a new `PersonalDbMigrationGuardedProvider` class that wraps the existing database content provider for personal spaces not yet migrated. Every write operation acquires the vault sync lock as the web owner before touching the database; if a plugin sync session currently holds the lock, the write is rejected with a 423 error.\n- `SpaceContentProviderFactory` now routes personal database-backed spaces through the guarded provider automatically, so the protection applies without changes to any individual write call site.\n- Updated `MemoryBankSyncRouter` so the plugin lock is kept held after the push notification step when the space is still database-backed, and the `/complete-migration` endpoint now requires the original session token to perform an owner-checked lock release after flipping the backing type.",
+			"decisions": "- **Lock held across the full migration window rather than released at push time**: The plugin lock is kept alive from the initial credentials step all the way through the backing-type flip. A watermark or version-check approach was considered but rejected because it provides only a probabilistic guarantee and would require retry logic on the plugin side when concurrent edits are detected. Holding the lock provides a hard guarantee that no web edit can slip through during the window.\n- **Reject writes with a 423 rather than queuing them for replay**: Web edits that arrive while the plugin holds the lock are immediately rejected rather than buffered. The team confirmed there are no legacy plugin versions to accommodate, so a strict contract was preferred over a buffering scheme that would have introduced ordering and consistency risks.\n- **Owner-checked release at migration completion**: The `/complete-migration` endpoint requires the caller to supply the original session token and verifies lock ownership before releasing. This prevents a stale or replayed call from a different session accidentally releasing a lock that belongs to an active migration.",
+			"filesAffected": [
+				"backend/src/services/space-content/PersonalDbMigrationGuardedProvider.ts",
+				"backend/src/services/space-content/SpaceContentProviderFactory.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix personal space deletion bypassing trash on unmigrated accounts",
+			"trigger": "Users with personal spaces not yet migrated to the new vault storage were having their articles permanently deleted instead of moved to Trash, because the condition used to detect vault spaces was too broad and incorrectly matched older-style personal spaces.",
+			"response": "- Added `isPersonalVaultSpace` helper to `common/src/types/Space.ts` that explicitly checks both the personal flag and the storage type, replacing the previous negation-based check that accidentally matched database-backed personal spaces. The helper is documented with the exact migration scenario it guards against.\n- Updated `frontend/src/hooks/useSpaceTree.ts`, `frontend/src/ui/ArticleDraft.tsx`, and `frontend/src/hooks/UseVaultLockState.ts` to use the new helper at every vault gate, ensuring all three call sites share a single definition of \"vault space.\"\n- Added a rejection at the provider layer in `VaultWriteAwareContentProvider.ts` for vault folder deletes, surfacing a clear error immediately rather than silently appearing to succeed while leaving all child files intact on the remote.",
+			"decisions": "- **Explicit storage-type check over negation logic**: The old condition was logically equivalent to \"personal and not a shared git space,\" which accidentally included database-backed personal spaces. Requiring the storage type to be explicitly git-backed makes the intent unambiguous and safe for the migration window where both storage types coexist. Centralizing this into a named helper means a future change to the definition only needs to happen in one place.\n- **Reject folder deletes at the provider layer rather than silently no-op**: Vault folders are synthetic constructs derived from file paths, not real git objects. Attempting to delete one would appear to succeed in the UI but leave all child files intact on the remote, with the folder reappearing after the next mirror refresh. Surfacing a clear error immediately gives users actionable feedback and keeps the system's stated behavior consistent with what actually happens on disk.",
+			"todo": "Fan-out folder delete into individual descendant-file delete mutations with a prefix-aware overlay strip was explicitly deferred as a follow-up.",
+			"filesAffected": [
+				"common/src/types/Space.ts",
+				"frontend/src/hooks/useSpaceTree.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Hide internal plugin sync folder from personal vault file tree",
+			"trigger": "The personal vault space was showing an internal plugin directory used for sync state and metadata in the user-facing file tree, even though it should never be visible to users. The folder appeared nested under a device-level subdirectory rather than at the root, which caused an initial fix to miss it.",
+			"response": "- Updated `isHiddenVaultPath` in `VaultMirrorContentSource.ts` to use `path.split(\"/\").includes(\".jolli\")` instead of checking only for a root-level prefix. The previous check failed to catch the nested layout where the internal folder sits inside a per-device directory (e.g. `jolliai/.jolli/manifest.json`); the new check matches any path segment named `.jolli` regardless of depth.\n- Increased the vault tree cache TTL in the same file from 600 seconds to 1800 seconds (30 minutes), reducing how often the backend re-reads the mirror for unchanged commits.\n- The filter is applied inside `readMirrorMarkdownFiles` before any further processing, so entries under that folder are dropped at the read source and never reach the tree, search, or cache layers.",
+			"decisions": "- **Segment-based matching over prefix matching**: Matching any path segment named `.jolli` rather than checking the string prefix handles the multi-level vault layout where the internal folder is nested under per-device directories. A prefix check is fragile against layout changes; segment matching is layout-agnostic and will continue to work if the nesting depth changes in future vault versions.\n- **Scope limited to personal vault only**: The filtering was deliberately kept inside the personal vault read path rather than applied globally to all git-backed spaces. Company and shared spaces may legitimately surface files in the same directory name, and a global filter would silently hide content in those spaces without any warning.\n- **Filter placed at the read source rather than the UI layer**: Keeping the rule in the backend read path means the folder is consistently invisible regardless of which frontend view or API consumer requests the content, and the rule cannot be accidentally misconfigured away by a space admin.\n- **Cache invalidation via manual Redis flush rather than a version bump**: When the stale cached tree was still showing after the code fix, the team flushed the relevant Redis keys manually rather than bumping a cache version constant. A version bump would have required a code change and redeployment just to bust cache, while a targeted Redis delete achieves the same result instantly.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultMirrorContentSource.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix data loss risk when vault write retry fails mid-flush",
+			"trigger": "When a batch of file writes to the remote vault partially succeeded, the vault could enter a state where already-written files would collide with their remote copies on every subsequent retry, leaving the sync endpoint returning errors indefinitely. A separate review also found that if the re-queue step itself failed, pending mutations could be silently discarded.",
+			"response": "- Reversed the order of operations in `VaultWriteFlusher.ts` so failed mutations are re-queued before successful ones are trimmed from the queue. If the re-queue step fails, the original queue remains intact and the full batch retries on the next flush cycle.\n- Refactored the flush loop to always consume the full snapshot from the queue after each flush attempt, then re-enqueue only the mutations that actually failed, replacing the previous all-or-nothing consume that left successful writes in the queue on any failure.\n- Added content-aware collision detection in the apply-mutation logic: when a \"create\" operation finds the file already exists at the remote, a local git blob SHA-1 is computed and compared to the remote SHA. A match means the previous attempt succeeded but the trim step failed, so the operation is treated as a no-op; a mismatch still raises a real collision error.\n- Replaced the failed integer counter with a `failedMutations` array to track which specific operations need to be retried, and added a `gitBlobSha1` helper using `node:crypto` to support the SHA comparison without additional network round-trips.",
+			"decisions": "- **Re-queue before trim, not after**: The previous order trimmed first and then re-queued, meaning a storage failure during re-queue would permanently discard mutations. Reversing the order means the worst case is a duplicate retry rather than data loss. The duplicate-retry risk is neutralized by the content-aware collision check, making the combined approach safe in both the success and failure paths.\n- **Always drain the snapshot, re-queue only failures**: Leaving the full queue intact on any failure was simpler but caused a collision loop where already-written files would conflict with their remote copies on every subsequent retry. Consuming the snapshot unconditionally and re-queuing only the failed entries means retries are always safe to apply; any concurrent writes that arrived after the snapshot was taken survive the trim untouched.\n- **Local SHA comparison over a separate API call**: Detecting whether a create already landed on a previous attempt could have been done by fetching the remote file's content and comparing it. Using a local SHA-1 computation against the already-known content avoids an extra network round-trip per mutation and keeps the retry path fast even under degraded network conditions.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteFlusher.ts",
+				"backend/src/services/space-content/VaultPendingWritesStore.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix flush retry ordering so newer edits are never overwritten by failed retries",
+			"trigger": "When the vault flush process failed to write some mutations and re-queued them for retry, concurrent web edits that arrived during the flush could end up ordered after the failed items in the queue, causing the older failed content to overwrite the newer edit on the next flush cycle.",
+			"response": "- Added a `consumeHeadAndPrepend` primitive to the cache layer that performs a trim-then-prepend as a single atomic operation. The Redis implementation uses a Lua script to guarantee no concurrent write can interleave between removing the processed snapshot and inserting the failed items back at the front of the queue.\n- `VaultPendingWritesStore` gained a `consumeAndRequeue` function wrapping this primitive, and `VaultWriteFlusher` was updated to call it instead of the previous separate trim and append steps. Failed mutations now always land at the head of the queue, ahead of any concurrent web writes that arrived during the flush, so the collapse logic correctly keeps the newer edit.",
+			"decisions": "- **Single atomic cache operation over separate trim and prepend calls**: The previous approach used two separate cache operations, leaving a window where a concurrent web write could land between them and end up in the wrong position. Combining them into one Lua script on the Redis side eliminates that window entirely. The in-memory store used in tests mirrors the same semantics so behavior is consistent across environments.\n- **Failed items go to the head, not the tail**: Placing retried mutations before concurrent writes means the collapse logic's last-writer-wins rule naturally favors the newer edit. Appending to the tail had the opposite effect, making the older failed mutation appear to be the most recent change.",
+			"filesAffected": [
+				"backend/src/services/CacheService.ts",
+				"backend/src/services/space-content/VaultPendingWritesStore.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent vault lock expiry during long multi-file flush operations",
+			"trigger": "A vault flush involving many files could take longer than the lock's timeout, allowing a plugin or web session to acquire the lock and write concurrently while the flush was still running.",
+			"response": "- Added periodic lock renewal inside the flush loop in `VaultWriteFlusher.ts`, refreshing the lock every ten mutations. The `flushPendingWrites` function now requires a `lockOwner` parameter so renewal is always tied to the correct owner identity.\n- If the renewal attempt fails — meaning the lock has already been taken by another writer — the flush loop aborts immediately, marks all remaining mutations as failed, and re-queues them for the next cycle.\n- Updated the call site in `MemoryBankSyncRouter.ts` to pass the plugin's session-scoped lock owner, ensuring plugin-initiated flushes also benefit from renewal.",
+			"decisions": "- **Abort on lost lock rather than continue writing**: When the renewal check reveals the lock is gone, the flush could theoretically continue writing since the remote repository accepts the commits regardless. Aborting prevents the flush from writing on top of whatever the new lock owner is doing, keeping the repository's write ordering consistent with the locking contract.\n- **Renew every ten mutations rather than on a fixed time interval**: A time-based interval requires tracking wall-clock time inside the loop and adds complexity. A count-based interval is simpler and predictable; at typical API latency, ten mutations comfortably fits within the lock's timeout window.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteFlusher.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault spaces incorrectly shown as read-only in source settings panel",
+			"trigger": "The space source settings page was using a broad check for any git-backed space to decide whether to show a \"read-only\" label and disable the remove-source button, causing personal vault spaces — which are git-backed but writable — to be incorrectly presented as read-only.",
+			"response": "- Updated two conditions in `SpaceSourcesSettings.tsx`: the remove-source protection now uses the dedicated vault-space helper instead of the raw backing-type field, and the read-only description text now uses the read-only git space helper so vault spaces receive the correct writable description.\n- Removed a redundant null-check on the current space object inside the source removal protection logic — the component already exits early if no space is loaded, making the guard unreachable. Added a comment explaining the invariant.",
+			"decisions": "- **Purpose-built helpers over raw backing-type inspection**: Using the dedicated helper functions rather than inspecting the raw backing type directly aligns this file with the broader cleanup that migrated all other callers away from the same pattern. Keeping the raw field check here would have left a latent inconsistency that could resurface whenever the vault backing type changes.\n- **Remove the dead null-guard rather than keep it for safety**: Keeping a dead conditional would mislead future readers into thinking the space could be absent at that render point, potentially causing incorrect changes later. Removing it and adding an explanatory comment makes the invariant explicit and the code easier to reason about.",
+			"filesAffected": [
+				"frontend/src/ui/spaces/settings/SpaceSourcesSettings.tsx"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Block path traversal attacks in memory bank manifest validation",
+			"trigger": "File paths submitted by plugins in the memory bank manifest were only checked for being non-empty, meaning a malicious or compromised plugin could submit paths designed to write files outside the intended vault directory.",
+			"response": "Added a `SafeRelativePathSchema` Zod validator in `JolliMemoryAggregateValidator.ts` that rejects null bytes, absolute paths (Unix and Windows styles), parent-directory traversal segments, and backslashes. Applied it to all three path-bearing fields in the manifest schema: entry paths, folder paths, and the files-affected list.",
+			"decisions": "Defining one shared schema and applying it to all three fields ensures the validation logic stays consistent as the manifest schema evolves. An alternative would have been to call the existing path-assertion function from the git mirror utility at each consumption point, but that approach would scatter the validation across multiple call sites and rely on callers remembering to invoke it.",
+			"filesAffected": [
+				"backend/src/util/JolliMemoryAggregateValidator.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Clean up auto-generated placeholder file after vault repository creation",
+			"trigger": "When a new personal vault repository is created, the hosting service automatically adds a placeholder readme file. This file was appearing in the user's Memory Bank tree even though it has no meaningful content and was never intended to be there.",
+			"response": "- Added `deleteAutoInitReadme()` in `JolliVaultProvisioningService.ts` that fetches the placeholder file's identifier via the GitHub Contents API and then issues a delete request. The function handles concurrent provisioning races and already-missing files gracefully, treating both as a clean state.\n- The cleanup call is wired into `ensurePersonalRepoForUser` immediately after a fresh repository creation, guarded by the `githubRepoCreated` flag so it only runs once and never touches repositories that already exist.",
+			"decisions": "- **Clean up server-side during provisioning, not on the client's first sync**: Doing the cleanup in the backend provisioning step means every client device connecting to a new vault sees a clean repository from the start. Pushing the responsibility to the plugin's first sync would require every client to know about and handle this edge case, and a race between two devices doing a first sync simultaneously could produce conflicts.\n- **Treat 404 and conflict responses as success**: A missing file or a version mismatch on delete both mean the repository is already in the desired clean state — either a concurrent provisioning call finished first, or someone replaced the file. Treating these as errors would cause provisioning to fail for no user-visible reason.",
+			"filesAffected": [
+				"backend/src/services/JolliVaultProvisioningService.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault provider to reject with promises instead of throwing synchronously",
+			"trigger": "Two methods on the vault write provider were declared to return promises but actually threw errors synchronously, violating their own type contract. Tests written to catch these as rejected promises were failing, and a code review flagged the mismatch as a show-stopper.",
+			"response": "In `VaultWriteAwareContentProvider.ts`, `softDelete` and `deleteAllDocs` were changed from synchronous `throw` statements to `return Promise.reject(...)`. Both methods carry a `Promise<void>` return type, so the synchronous throw was silently violating the declared contract — callers using `await` or `.catch()` would not catch the error as expected.",
+			"decisions": "Returning a rejected promise rather than throwing synchronously keeps the entire override surface consistent: every method on this class that signals an error does so through the promise chain. A synchronous throw inside an async-declared method is technically caught by the runtime in most call sites, but the inconsistency creates subtle traps for callers who invoke the method without `await` or who compose it with `Promise.all`. Aligning on rejected promises removes that ambiguity at negligible cost.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix crash when deleting documents with no request body",
+			"trigger": "Document deletion requests were returning server errors instead of completing successfully. The route handler was reading a field from the request body unconditionally, but deletion requests carry no body, causing a crash before any deletion logic could run.",
+			"response": "- In `backend/src/router/DocRouter.ts`, changed `req.body.spaceId` to `req.body?.spaceId` in the `resolveWriteTargetSpaceId` function so bodyless DELETE requests safely return undefined and fall through to the next resolution strategy instead of throwing a TypeError.\n- In `backend/src/router/DocRouter.test.ts`, changed the `setTenantDatabase` helper to merge new DAO overrides with the existing mock state rather than replacing it entirely, so tests that only configure one DAO no longer silently drop the space and git-space DAOs that the vault routing layer requires.",
+			"decisions": "- **Merge rather than replace in the test helper**: Updating every individual test to supply all required DAOs was the alternative, but merging in the helper is safer long-term. New DAOs added to the routing layer will not silently break existing tests that only care about one DAO, and the fix lives in one place rather than being scattered across dozens of test cases.\n- **Optional chain over an explicit undefined guard**: A full conditional block would have been equally correct but more verbose. The optional chain communicates at the call site that the field may not exist on all HTTP methods, and keeps the resolver's logic on one line without changing its behavior on request types where a body is always present.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Standardize error response shape across the memory bank sync API",
+			"trigger": "The memory bank sync API was returning error responses in inconsistent shapes across endpoints — some included a retry hint, some included a lock timeout, some included upstream status codes — with no shared contract, forcing clients to handle each endpoint's errors differently.",
+			"response": "Introduced a `sendVaultError` helper function and `VaultErrorOptions` type in `MemoryBankSyncRouter.ts`. All fifteen error response sites in the file were migrated to use this helper, which enforces a stable field order (`error`, `message`, `retryAfterSeconds`, `details`, then any endpoint-specific extras). Added a doc comment defining the contract for future contributors.",
+			"decisions": "Placing endpoint-specific fields (such as the lock TTL value) in an `extras` bag rather than as top-level fields keeps the four core fields stable and predictable for all clients, while still allowing individual endpoints to surface additional context. Defining a separate response type per endpoint would have been more type-safe but would not have enforced the shared field ordering that makes client error handling uniform.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "refactor",
+			"importance": "minor"
+		},
+		{
+			"title": "Extract validation helper to reduce complexity in article reorder endpoint",
+			"trigger": "The static analysis tool flagged the article reorder endpoint as exceeding the maximum allowed complexity score, blocking the lint check and preventing the build from passing.",
+			"response": "Extracted the four input validation guards from the `/by-id/:id/reorder-at` route handler in `backend/src/router/DocRouter.ts` into a new sibling function `parseReorderAtBody`. The function returns either a validated parameter object or an error message string, mirroring the existing `parseMoveRequestBody` pattern already present in the same file. The handler now calls this function and returns a 400 response if a string is returned.",
+			"decisions": "The extract-to-helper pattern was chosen over alternatives like reducing guard conditions or restructuring the route. Extracting validation into a named function preserves all existing error messages and validation logic exactly, carries zero behavioral risk, and directly reduces the complexity score by moving branching out of the handler. It also aligns with the existing convention already established in the same file, keeping the codebase internally consistent.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "refactor",
+			"importance": "minor"
+		},
+		{
+			"title": "Align failing backend tests with current vault implementation",
+			"trigger": "Three backend test files were asserting behavior from an earlier version of the vault sync code and were failing in CI, referencing old token-minting function names, an old cache key format, and a contradictory lock-token assertion.",
+			"response": "- Updated `JolliVaultGitMirror.test.ts` to mock the current repo-scoped token helper alongside the older installation token helper, so both code paths resolve to the same mock and existing call-count assertions remain valid.\n- Updated `VaultMirrorContentSource.test.ts` to expect cache keys keyed by space slug rather than numeric space ID, matching the implementation change made to support multi-tenant Redis sharing.\n- Updated `MemoryBankSyncRouter.test.ts` to remove the now-incorrect assertion that the lock owner token is absent from the credentials response, keeping only the assertion that it matches the expected format.",
+			"decisions": "**Slug-keyed cache over numeric-ID-keyed cache**: Numeric space IDs are only unique within a single tenant's database schema, but the Redis cache is shared across all tenants. Using the space slug — which carries a random suffix by design — provides global uniqueness without requiring a tenant prefix. The test update reflects this already-shipped implementation choice.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.test.ts",
+				"backend/src/services/space-content/VaultMirrorContentSource.test.ts",
+				"backend/src/router/MemoryBankSyncRouter.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		},
+		{
+			"title": "Fix source deletion tests broken by new vault protection guard",
+			"trigger": "Two source deletion tests were returning server errors after a new guard was added to the deletion handler that checks whether a source backs any vault spaces before proceeding. The tests had no mock for that lookup, so the unmocked call threw an error — one test was passing for the wrong reason and the other was testing the wrong failure path.",
+			"response": "Added a `listSpacesForSource` mock returning an empty array to both DELETE tests in `backend/src/router/SourceRouter.test.ts`. The empty list signals no vault binding exists, allowing deletion to proceed. A comment was added to the \"DAO throws\" test clarifying that the 500 response must now come from the actual delete rejection, not from the unmocked binding lookup.",
+			"decisions": "Mocking the binding lookup to return an empty list rather than removing the guard or restructuring the tests keeps the tests honest about the real execution path. The guard is load-bearing production logic; tests that bypass it entirely would stop verifying that the guard runs at all. An empty binding list is the correct signal the guard expects for the \"no vault attached\" case.",
+			"filesAffected": [
+				"backend/src/router/SourceRouter.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		},
+		{
+			"title": "Add missing cache method mock to fix TypeScript compilation errors",
+			"trigger": "After a new atomic cache operation was added to the cache client interface, four existing test files that constructed manual mock objects for that interface failed to compile because the new method was absent from each mock.",
+			"response": "Added `consumeHeadAndPrepend: vi.fn()` to four `mockCacheClient` object literals in `backend/src/dao/UserPreferenceDao.test.ts`. The mocks do not exercise the new method in these tests; the addition is purely structural to satisfy the interface contract.",
+			"decisions": "Adding a no-op stub rather than casting to `unknown` or using a partial type keeps the mock structurally honest. If a future refactor makes these tests exercise the cache path, the stub is already in place and can be given behavior without changing the mock's shape. A type cast would hide the gap and make future interface additions harder to catch.",
+			"filesAffected": [
+				"backend/src/dao/UserPreferenceDao.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		},
+		{
+			"title": "Add unit tests for vault concurrency primitives",
+			"trigger": "The lock store, pending-writes queue, and flush scheduler — the three components most critical to preventing data loss and write conflicts — had no automated tests at all, leaving the correctness of the entire sync feature unverified.",
+			"response": "- Created `VaultSyncLockStore.test.ts` covering mutual exclusion between two plugin tokens, web-extend versus plugin-acquire ordering, cross-owner release protection, and the lock-guarded execution helper's busy-skip behavior.\n- Created `VaultPendingWritesStore.test.ts` covering append ordering, partial trim correctness, the get-then-trim race condition (a concurrent write arriving between snapshot and consume must survive), and all three collapse rules (delete wins, create-then-update merges to create, repeated updates merge to final).\n- Created `VaultFlushScheduler.test.ts` covering debounce coalescing, cancel effectiveness, force-flush bypassing the timer, missing-backing-row handling, slug-keyed isolation between tenants sharing the same numeric space identifier, and the scheduler's error-catching behavior verified via active unhandled-rejection detection with microtask draining.",
+			"decisions": "- **Real in-process cache store over mocked storage**: The correctness of the lock and queue logic depends entirely on the atomicity guarantees of the underlying cache operations. Mocking those operations would test the application logic in isolation from the very property it relies on. Running against the real in-memory store implementation exercises the full stack and catches bugs that a mock would hide.\n- **Fake timers for scheduler tests**: The debounce window is long enough that real-time tests would be impractically slow. Vitest's fake timer API lets the tests advance time programmatically and verify timer behavior deterministically without any sleep calls.\n- **Active rejection detection over passive assertion for error-catching test**: Rather than asserting that a promise resolves cleanly (which only checks the timer-advance promise, not the inner flush promise), the test listens directly for unhandled rejections on the process. This makes the test a genuine safety net: if the scheduler's error-catching logic were ever removed, the escaped rejection would be caught and the test would fail rather than passing silently. A microtask drain after the timer fires ensures the scheduler's catch callback has fully executed before the assertion runs.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultSyncLockStore.test.ts",
+				"backend/src/services/space-content/VaultPendingWritesStore.test.ts",
+				"backend/src/services/space-content/VaultFlushScheduler.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Add Redis implementation tests for new atomic list operation",
+			"trigger": "A new atomic cache operation had been added to the cache service but its Redis implementation had no test coverage, contributing to the coverage shortfall.",
+			"response": "Added five new tests to `backend/src/services/CacheService.test.ts` covering: `rpushWithTtl` pipelines RPUSH and EXPIRE in a single MULTI block; `lrangeAll` reads the full list with the correct index arguments; `ltrimHead` calls LTRIM with the right arguments and skips the call on non-positive counts; `consumeHeadAndPrepend` invokes the Lua script with the correct key, consumed count, TTL, and head values; and `consumeHeadAndPrepend` short-circuits when both the consumed count and the head values list are empty.",
+			"decisions": "Testing the Lua script invocation by asserting on the arguments passed to the eval call rather than executing real Redis keeps the tests fast and deterministic while still verifying that the correct consumed count, TTL, and prepend values are forwarded. The short-circuit test is particularly important: if the no-op guard were accidentally removed, the next flush cycle could issue a spurious write against an empty queue.",
+			"filesAffected": [
+				"backend/src/services/CacheService.test.ts"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Add test coverage for vault lock banner and save-failure behavior in article editor",
+			"trigger": "The article editor had no test coverage for the vault-locked state: neither the banner that appears when a plugin holds the lock, nor the transition to read-only that should happen when a save attempt is rejected because the vault is locked.",
+			"response": "Added two test cases to `ArticleDraft.test.tsx`. The first verifies that the locked banner renders and the editor becomes non-editable when the lock status poll returns a plugin-held lock. The second verifies that a save attempt rejected with a vault-locked error causes the locked state to be recorded and the banner to appear.",
+			"decisions": "Covering both the polling path and the save-rejection path as separate cases ensures that either mechanism independently triggers the correct UI state. A single combined test would not distinguish which path was broken if a regression occurred.",
+			"filesAffected": [
+				"frontend/src/ui/ArticleDraft.test.tsx"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Add test coverage for vault space lock state hook",
+			"trigger": "Frontend test coverage for branches fell below the required threshold after new vault-related logic was added, and the hook responsible for tracking whether a vault space is locked by an external plugin had no tests at all.",
+			"response": "Created `frontend/src/hooks/UseVaultLockState.test.ts` with test cases covering: null/undefined/non-vault space inputs (probe skipped, flag stays false), initial probe reflecting a locked response, probe rejection treated as unlocked, the synchronous `markLocked` path, 30-second polling interval firing correctly, interval cleanup on unmount, stale probe responses being ignored after navigating to a different space, and a late-arriving rejection after space navigation being correctly discarded by the catch-block's stale-space guard.",
+			"decisions": "- **Stable mock references over per-render factory functions**: The mock client and spaces objects are created once and reused across renders. Returning a fresh object literal from the mock on each call would cause the hook's effect to re-run on every render, making interval and stale-response tests unreliable. Stability here is a correctness requirement, not a style preference.\n- **Stale-response test via manual promise control**: The late-response test uses a manually resolved promise rather than fake timers to"
+		}
+	],
+	"diffStats": {
+		"filesChanged": 45,
+		"insertions": 87421,
+		"deletions": 491
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "ab89afff278a5e3db3ca0a1d23556180018fa333",
+			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-20T07:58:38.000Z",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-21T03:28:28.860Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"ticketId": "JOLLI-1316",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 13976,
+				"outputTokens": 8192,
+				"apiLatencyMs": 188667,
+				"stopReason": "max_tokens",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 10,
+			"conversationTurns": 5,
+			"diffStats": {
+				"filesChanged": 45,
+				"insertions": 87416,
+				"deletions": 490
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "92f3aa240460eb719e406efdb9ab113ff763810b",
+					"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-20T07:58:38.000Z",
+					"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+					"generatedAt": "2026-05-20T14:57:05.266Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"ticketId": "JOLLI-1316",
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 15805,
+						"outputTokens": 8192,
+						"apiLatencyMs": 188762,
+						"stopReason": "max_tokens",
+						"source": "anthropic-config"
+					},
+					"transcriptEntries": 8,
+					"conversationTurns": 4,
+					"diffStats": {
+						"filesChanged": 43,
+						"insertions": 87360,
+						"deletions": 490
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "80b1ed411c8c9f6b4f6b2a7c71255d8b3ba9267b",
+							"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-20T07:58:38.000Z",
+							"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+							"generatedAt": "2026-05-20T12:37:46.348Z",
+							"commitType": "amend",
+							"commitSource": "plugin",
+							"ticketId": "JOLLI-1316",
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 13805,
+								"outputTokens": 8192,
+								"apiLatencyMs": 189772,
+								"stopReason": "max_tokens",
+								"source": "anthropic-config"
+							},
+							"transcriptEntries": 6,
+							"conversationTurns": 3,
+							"diffStats": {
+								"filesChanged": 42,
+								"insertions": 86850,
+								"deletions": 485
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "8da53dd59d3c53fd99e5de19373f3d8b65f0ee52",
+									"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-20T07:58:38.000Z",
+									"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+									"generatedAt": "2026-05-20T12:32:30.196Z",
+									"commitType": "amend",
+									"commitSource": "plugin",
+									"ticketId": "JOLLI-1316",
+									"llm": {
+										"model": "claude-sonnet-4-6",
+										"inputTokens": 15080,
+										"outputTokens": 8192,
+										"apiLatencyMs": 187974,
+										"stopReason": "max_tokens",
+										"source": "anthropic-config"
+									},
+									"transcriptEntries": 19,
+									"conversationTurns": 10,
+									"diffStats": {
+										"filesChanged": 42,
+										"insertions": 86837,
+										"deletions": 485
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "f14a4c41baf97f19a70341c1daa3313289f4fff1",
+											"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-20T07:58:38.000Z",
+											"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+											"generatedAt": "2026-05-20T10:56:12.505Z",
+											"commitType": "amend",
+											"commitSource": "plugin",
+											"ticketId": "JOLLI-1316",
+											"llm": {
+												"model": "claude-sonnet-4-6",
+												"inputTokens": 13242,
+												"outputTokens": 7534,
+												"apiLatencyMs": 174519,
+												"stopReason": "end_turn",
+												"source": "anthropic-config"
+											},
+											"transcriptEntries": 21,
+											"conversationTurns": 11,
+											"diffStats": {
+												"filesChanged": 36,
+												"insertions": 85844,
+												"deletions": 474
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "9a72e197227adb65b3ac4088d9fc9f0c3351edfa",
+													"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-20T07:58:38.000Z",
+													"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+													"generatedAt": "2026-05-20T09:56:28.366Z",
+													"commitType": "amend",
+													"commitSource": "plugin",
+													"ticketId": "JOLLI-1316",
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 12146,
+														"outputTokens": 6147,
+														"apiLatencyMs": 142919,
+														"stopReason": "end_turn",
+														"source": "anthropic-config"
+													},
+													"transcriptEntries": 3,
+													"conversationTurns": 1,
+													"diffStats": {
+														"filesChanged": 29,
+														"insertions": 1250,
+														"deletions": 157
+													},
+													"children": [
+														{
+															"version": 4,
+															"commitHash": "1c70b35496594454c7c5e3c1842980c9ef51064a",
+															"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-20T07:58:38.000Z",
+															"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+															"generatedAt": "2026-05-20T09:49:26.655Z",
+															"commitType": "amend",
+															"commitSource": "plugin",
+															"ticketId": "JOLLI-1316",
+															"llm": {
+																"model": "claude-sonnet-4-6",
+																"inputTokens": 10923,
+																"outputTokens": 5577,
+																"apiLatencyMs": 127786,
+																"stopReason": "end_turn",
+																"source": "anthropic-config"
+															},
+															"transcriptEntries": 19,
+															"conversationTurns": 10,
+															"diffStats": {
+																"filesChanged": 29,
+																"insertions": 1190,
+																"deletions": 156
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "6ce088c637fefbb461992a70f2b24801cc0cd4f7",
+																	"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-20T07:58:38.000Z",
+																	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																	"generatedAt": "2026-05-20T09:14:02.983Z",
+																	"commitType": "amend",
+																	"commitSource": "plugin",
+																	"ticketId": "JOLLI-1316",
+																	"llm": {
+																		"model": "claude-sonnet-4-6",
+																		"inputTokens": 10038,
+																		"outputTokens": 4368,
+																		"apiLatencyMs": 100857,
+																		"stopReason": "end_turn",
+																		"source": "anthropic-config"
+																	},
+																	"transcriptEntries": 26,
+																	"conversationTurns": 13,
+																	"diffStats": {
+																		"filesChanged": 26,
+																		"insertions": 847,
+																		"deletions": 136
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "8bfd147f68db4e1e560f3a6c244fc0367005177e",
+																			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-20T07:58:38.000Z",
+																			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																			"generatedAt": "2026-05-20T07:59:26.786Z",
+																			"commitType": "commit",
+																			"commitSource": "plugin",
+																			"transcriptEntries": 12,
+																			"conversationTurns": 6,
+																			"llm": {
+																				"model": "claude-sonnet-4-6",
+																				"inputTokens": 28585,
+																				"outputTokens": 1610,
+																				"apiLatencyMs": 47849,
+																				"stopReason": "end_turn",
+																				"source": "anthropic-config"
+																			},
+																			"stats": {
+																				"filesChanged": 9,
+																				"insertions": 110,
+																				"deletions": 23
+																			},
+																			"ticketId": "JOLLI-1316",
+																			"diffStats": {
+																				"filesChanged": 9,
+																				"insertions": 110,
+																				"deletions": 23
+																			}
+																		}
+																	]
+																}
+															]
+														}
+													]
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

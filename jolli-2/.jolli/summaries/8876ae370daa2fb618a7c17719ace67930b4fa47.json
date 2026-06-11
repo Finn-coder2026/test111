@@ -1,0 +1,212 @@
+{
+	"version": 5,
+	"commitHash": "8876ae370daa2fb618a7c17719ace67930b4fa47",
+	"commitMessage": "Part of JOLLI-1450: Fix CLI re-login via server-side localhost routing only",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-11T11:19:17+08:00",
+	"branch": "fix-cli-oauth-state",
+	"generatedAt": "2026-05-11T03:19:17.883Z",
+	"commitType": "squash",
+	"commitSource": "plugin",
+	"diffStats": {
+		"filesChanged": 6,
+		"insertions": 189,
+		"deletions": 59
+	},
+	"children": [
+		{
+			"version": 3,
+			"commitHash": "8bfdd01cc6d0486d353e0c59f8f2bf8a318db6f1",
+			"commitMessage": "Part of JOLLI-1450: Revert tools/jollimemory edits — server fix is sufficient",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-11T03:18:50.000Z",
+			"branch": "fix-cli-oauth-state",
+			"generatedAt": "2026-05-11T03:19:00.134Z",
+			"commitType": "commit",
+			"commitSource": "cli",
+			"transcriptEntries": 15,
+			"conversationTurns": 7,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 9844,
+				"outputTokens": 363,
+				"apiLatencyMs": 9781,
+				"stopReason": "end_turn"
+			},
+			"stats": {
+				"filesChanged": 2,
+				"insertions": 3,
+				"deletions": 14
+			},
+			"ticketId": "JOLLI-1450",
+			"diffStats": {
+				"filesChanged": 2,
+				"insertions": 3,
+				"deletions": 14
+			}
+		},
+		{
+			"version": 3,
+			"commitHash": "30935ed93348e74a0fb24c3b315c4af8049fad49",
+			"commitMessage": "Fix CLI re-login by routing http://localhost legacy without state or generate_api_key",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-11T02:27:55.000Z",
+			"branch": "fix-cli-oauth-state",
+			"generatedAt": "2026-05-11T02:36:27.040Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"transcriptEntries": 7,
+			"conversationTurns": 4,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 5799,
+				"outputTokens": 520,
+				"apiLatencyMs": 14630,
+				"stopReason": "end_turn"
+			},
+			"stats": {
+				"filesChanged": 2,
+				"insertions": 21,
+				"deletions": 13
+			},
+			"ticketId": "JOLLI-1450",
+			"diffStats": {
+				"filesChanged": 8,
+				"insertions": 203,
+				"deletions": 62
+			},
+			"children": [
+				{
+					"version": 3,
+					"commitHash": "cd952971d5c7aaa6809e844156e6e231f5556b44",
+					"commitMessage": "Fix CLI re-login by routing http://localhost legacy without state or generate_api_key",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-11T02:27:55.000Z",
+					"branch": "fix-cli-oauth-state",
+					"generatedAt": "2026-05-11T02:32:12.246Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"transcriptEntries": 4,
+					"conversationTurns": 2,
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 8146,
+						"outputTokens": 504,
+						"apiLatencyMs": 12341,
+						"stopReason": "end_turn"
+					},
+					"stats": {
+						"filesChanged": 2,
+						"insertions": 34,
+						"deletions": 2
+					},
+					"ticketId": "JOLLI-1450",
+					"diffStats": {
+						"filesChanged": 8,
+						"insertions": 194,
+						"deletions": 61
+					},
+					"children": [
+						{
+							"version": 3,
+							"commitHash": "a060c2167ce6827ef5baff629aa0cddd8584c903",
+							"commitMessage": "Fix CLI re-login by routing http://localhost legacy without state or generate_api_key",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-11T02:27:55.000Z",
+							"branch": "fix-cli-oauth-state",
+							"generatedAt": "2026-05-11T02:28:23.998Z",
+							"commitType": "commit",
+							"commitSource": "plugin",
+							"transcriptEntries": 12,
+							"conversationTurns": 6,
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 14397,
+								"outputTokens": 1170,
+								"apiLatencyMs": 27462,
+								"stopReason": "end_turn"
+							},
+							"stats": {
+								"filesChanged": 6,
+								"insertions": 160,
+								"deletions": 59
+							},
+							"ticketId": "JOLLI-1450",
+							"diffStats": {
+								"filesChanged": 6,
+								"insertions": 160,
+								"deletions": 59
+							}
+						}
+					]
+				}
+			]
+		}
+	],
+	"topics": [
+		{
+			"title": "Fix re-login failure for CLI users who already have a saved API key",
+			"trigger": "Users of the shipped CLI who had already logged in once (and had a saved API key) could no longer re-authenticate after their token expired. The CLI only attached its identity tag and key-generation flag during first login, so re-login requests arrived at the server looking like anonymous traffic and were routed to a newer auth flow the old CLI couldn't handle.",
+			"response": "- `frontend/src/ui/auth/CliAuthorizePage.tsx`: extended `shouldUseLegacyTokenPath` to accept a callback URL argument; added a rule that any plain-HTTP localhost callback without a CSRF state is unconditionally routed to the legacy token path. Also synthesises `client: \"cli\"` for localhost legacy requests where the original request had no client identifier.\n- `backend/src/router/AuthRouter.ts`: relaxed `isCliLegacyEscape` to require only `client=cli`, dropping the previous additional requirement for a key-generation flag. Updated inline comments to document the JOLLI-1450 rationale.\n- `common/src/core/AuthClient.ts`: decoupled the `client` parameter from the key-generation flag so client identity is always forwarded independently.\n- `tools/jollimemory/src/auth/Login.ts`: CLI now always appends `client=cli` to the login URL; the key-generation flag remains gated on first login only.",
+			"decisions": "- **Localhost as legacy signal**: Any plain-HTTP localhost callback without a CSRF state is treated as an old CLI build, because the shared allowlist already restricts plain-HTTP callbacks to localhost paths reserved for the old CLI. This avoids needing to know the CLI version and is safe because future CLI versions that support the newer flow are required to send a CSRF state.\n- **Synthesise client identity on the frontend, not the backend**: Rather than making the backend guess the client type from URL shape alone, the frontend tags localhost legacy requests with the CLI identifier before forwarding. This keeps the backend's defence-in-depth check meaningful while fixing the gap for users who omit the tag.\n- **Drop key-generation flag requirement on the backend**: The original backend guard required both the CLI identity tag and the key-generation flag together. Removing the flag requirement was safe because the flag was only an implicit side-effect of a frontend coupling that was simultaneously removed — keeping both requirements would re-trap the same users the fix was meant to help.\n- **Always send client identity from the CLI**: Making the CLI unconditionally attach its identity tag costs nothing and ensures future re-login flows are correctly identified, reducing reliance on the frontend synthesising the tag as a fallback.",
+			"todo": "Trim the localhost legacy escape hatch in the backend once the CLI ships a code-exchange callback handler and its userbase has migrated.",
+			"filesAffected": [
+				"frontend/src/ui/auth/CliAuthorizePage.tsx",
+				"backend/src/router/AuthRouter.ts",
+				"common/src/core/AuthClient.ts",
+				"tools/jollimemory/src/auth/Login.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Verify malformed CSRF state still excluded from callback URL after routing change",
+			"trigger": "The existing test for malformed state injection assumed the request would be routed to the newer code-exchange path. After the routing fix, a localhost request with a malformed state (and no valid state) now falls to the legacy path instead — the test needed updating to confirm the malformed value still never appears in the callback URL regardless of which path is taken.",
+			"response": "- `frontend/src/ui/auth/CliAuthorizePage.test.tsx`: updated the malformed-state test to expect a legacy token callback (`?token=`) instead of a code-exchange callback (`?code=`). Added a comment clarifying that the invariant being tested — malformed state must not surface in the callback URL or browser history — holds on both protocol branches.\n- Several other localhost code-exchange tests were updated to opt in explicitly with a valid CSRF state, since without it they would now fall to the legacy branch and fail to exercise the code-exchange logic they were written for.",
+			"decisions": "- **Preserve the security invariant, not the protocol branch**: The test's purpose was always to prove that a malicious state value cannot leak into the callback URL. After the routing change the branch taken is different, but the invariant is identical — so the assertion was updated to match the new branch while keeping the same security check.\n- **Explicit state opt-in for code-exchange tests**: Rather than special-casing the routing logic in tests, any test that needs to exercise the code-exchange path now supplies a valid CSRF state, mirroring exactly what a real capable client would send. This keeps tests honest about the protocol contract.",
+			"filesAffected": [
+				"frontend/src/ui/auth/CliAuthorizePage.test.tsx"
+			],
+			"category": "test",
+			"importance": "minor"
+		},
+		{
+			"title": "Fix older CLI re-login broken by missing client identifier on re-auth",
+			"trigger": "Users of an older CLI version who already had a saved API key were failing to re-authenticate. When their token expired and they re-logged in, the system routed them to the wrong auth path — one their CLI listener couldn't parse — resulting in \"No token received\" errors.",
+			"response": "- `tools/jollimemory/src/auth/Login.ts`: CLI now unconditionally sends `client=cli` in the browser launch URL, regardless of whether a new API key is being requested.\n- `common/src/core/AuthClient.test.ts`: Updated fixture to reflect that an unspecified client no longer stamps `client=unknown` on the wire (backend defaults handle it); added a new test pinning that `client=` is forwarded even when `generateApiKey` is false.\n- `tools/jollimemory/src/auth/Login.test.ts`: Added assertion that the browser-opened URL always contains `client=cli` on the existing-key re-login path.",
+			"decisions": "- **Decouple client tag from API key flag**: Previously, the client identifier was only forwarded when a new API key was being generated. Decoupling them means re-login flows (no new key needed) still carry the tag required for the backend's localhost legacy escape hatch, fixing the routing failure without changing the backend's security boundary.\n- **Omit implicit client default at the call site**: Rather than stamping `client=unknown` in the URL when no client is specified, the call site now omits the param entirely and lets the backend default it. This keeps URLs cleaner and avoids a misleading explicit value that could confuse future routing logic.\n- **Pin the decoupling with regression tests**: The review identified that these test files were modified but not yet committed alongside the fix. Landing them in the same commit ensures the build stays green and the behavioral contract is permanently enforced.",
+			"filesAffected": [
+				"tools/jollimemory/src/auth/Login.ts",
+				"common/src/core/AuthClient.ts"
+			]
+		},
+		{
+			"title": "Clarify auth guard is a regression sentinel, not a security boundary",
+			"trigger": "A security review flagged that the comment on the localhost CLI auth check overstated its security role: the guard is effectively a tautology for the legitimate flow, and the real security work is done by session cookies, the callback allowlist, and cross-origin response unreadability. The misleading comment needed to be corrected before the commits could be merged.",
+			"response": "- `backend/src/router/AuthRouter.ts`: Rewrote the comment above the `isCliLegacyEscape` check to explicitly state it is a **regression sentinel, not authentication**, enumerate the three actual security layers (session cookie, `isAllowedCliCallback` allowlist, cross-origin unreadability), and describe the only remaining job of the guard — catching a future frontend code path that reaches the endpoint with `legacy=true` but forgets to set `client=cli`.\n- `backend/src/router/AuthRouter.test.ts`: Corrected a misleading test name and comment that claimed to cover the \"literally omitted `client=`\" case; the test actually sends `client=intellij`, so the description was updated to match, with a pointer to the separate tests that cover the omitted-parameter path.",
+			"decisions": "- **Accuracy over brevity**: The original comment implied the guard provided meaningful authentication, which the security review proved false. Correcting this prevents future engineers from relying on it as a security control and potentially removing one of the real layers by mistake.\n- **Sentinel framing retained**: Rather than removing the guard entirely (it is a tautology for the happy path), it was kept and reframed as a loud failure mode for future regressions — a low-cost safety net with no false sense of security.\n- **Test rename over new test**: The coverage gap turned out to be a documentation gap, not a code gap — a separate existing test already covered the omitted-parameter path. Renaming and redirecting the comment was cheaper and more accurate than adding a redundant test case.",
+			"filesAffected": [
+				"backend/src/router/AuthRouter.ts"
+			],
+			"category": "security",
+			"importance": "minor"
+		},
+		{
+			"title": "Revert CLI tool changes after server-side fix proved sufficient",
+			"trigger": "After the end-to-end login test passed, the user clarified that the CLI tool files must not be modified — the server-side fix alone should be the complete solution.",
+			"response": "- Reverted `tools/jollimemory/src/auth/Login.ts` to its original form: removed the unconditional `client=cli` parameter and the explanatory comment block; `client=cli` reverts to being sent only on first-login (when generating a new API key)\n- Reverted `tools/jollimemory/src/auth/Login.test.ts`: removed the assertion that `client=cli` is always present in the login URL for the existing-key re-login case",
+			"decisions": "- **Server-only fix is the constraint**: The user explicitly ruled out modifying the CLI tool files, so the fix had to live entirely in the server-side routing logic — the CLI changes were unnecessary once the server correctly handled legacy re-login requests without requiring `client=cli`.\n- **Keeping CLI unchanged protects already-shipped versions**: Because the server fix covers all published CLI versions (including 0.99.0 which still carries the original bug), there is no need to ship a new CLI release or ask users to upgrade.",
+			"filesAffected": [
+				"tools/jollimemory/src/auth/Login.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"transcripts": [
+		"8bfdd01cc6d0486d353e0c59f8f2bf8a318db6f1",
+		"30935ed93348e74a0fb24c3b315c4af8049fad49",
+		"cd952971d5c7aaa6809e844156e6e231f5556b44",
+		"a060c2167ce6827ef5baff629aa0cddd8584c903"
+	]
+}

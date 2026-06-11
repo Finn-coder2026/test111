@@ -1,0 +1,66 @@
+{
+	"version": 4,
+	"commitHash": "52df7f5f1bdd795fa0380d213e98b460b994a36b",
+	"commitMessage": "Part of JOLLI-1520: Add `app` to reserved subdomains in resolveSubdomain",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-13T09:20:22.000Z",
+	"branch": "JOLLI-1520-login-on-appjolliai-get-cascading-429s",
+	"generatedAt": "2026-05-13T09:21:23.611Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 40,
+	"conversationTurns": 20,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 28292,
+		"outputTokens": 719,
+		"apiLatencyMs": 59554,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 2,
+		"insertions": 9,
+		"deletions": 3
+	},
+	"topics": [
+		{
+			"title": "Free-tier users getting blocked from the app after signing in",
+			"trigger": "A free-tier user reported receiving \"too many requests\" errors on the Mercure config endpoint immediately after a successful VSCode plugin login. The login itself worked, but every subsequent call to the backend was being rejected.",
+			"response": "- Added `\"app\"` to the reserved subdomain list in `backend/src/tenant/DomainUtils.ts`. The previous list contained only three entries and omitted `\"app\"`, causing the backend to treat the free-tier frontend host as a tenant slug lookup on every request, which accumulated failures in the per-IP rate-limit bucket until all API traffic was blocked.\n- Extended the corresponding test in `backend/src/tenant/DomainUtils.test.ts` to cover `\"app\"` explicitly, with a comment referencing the ticket so the regression guard is self-documenting.",
+			"decisions": "- **Minimal change over structural refactor**: An earlier attempt moved the reserved subdomain list into a shared package so both the registration layer and the runtime resolution layer would draw from a single source. The user rejected this as too broad for a bug fix. The final change touches only the two backend files directly responsible for the broken behavior, leaving the structural debt as a known follow-up item.\n- **Hardcoded entry over dynamic lookup**: Rather than wiring the backend to consult the registration layer's comprehensive list at runtime, a single string entry was added to the existing local array. This keeps the fix self-contained and avoids introducing a cross-package dependency on a hot path, at the cost of the two lists remaining out of sync until a future cleanup ticket addresses it.",
+			"todo": "- The registration layer and the runtime tenant resolver still maintain two separate reserved-subdomain lists. Any new system subdomain added to the registration blocklist will silently fail open at runtime until someone manually mirrors the change. A follow-up ticket should consolidate these into a single shared source.\n- The per-IP failure bucket counts tenant-mismatch failures even when the request carries a fully valid session token. A logged-in user whose URL host doesn't match their tenant slug should not be treated the same as an enumeration attacker. This was discussed as a separate hardening improvement worth its own ticket.",
+			"filesAffected": [
+				"backend/src/tenant/DomainUtils.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1520",
+	"recap": "Free-tier users were being locked out of the product shortly after a successful login. Every API call made from the free-tier frontend host was silently failing inside the backend's tenant resolution layer, and after ten such failures within a minute the backend began rejecting all further requests from that IP address with a rate-limit error. The fix adds the free-tier host identifier to the backend's list of reserved names that should never be treated as tenant lookups, stopping the failure accumulation entirely. The VSCode plugin login flow, which opens a browser tab on the free-tier host during OAuth, was particularly affected: login completed successfully but the plugin could not make any subsequent calls until the rate-limit window expired.",
+	"diffStats": {
+		"filesChanged": 2,
+		"insertions": 9,
+		"deletions": 3
+	},
+	"e2eTestGuide": [
+		{
+			"title": "Free-tier user can use the app normally after signing in via the VSCode plugin",
+			"preconditions": "Have a free-tier account ready. Have the VSCode plugin installed and signed out.",
+			"steps": [
+				"Open VSCode and sign in to the plugin using your free-tier account credentials.",
+				"Wait for the sign-in to complete and confirm the plugin shows you as logged in.",
+				"Open the app in your browser at the main app address (for example, app.jolli.app).",
+				"Perform a few normal actions in the app, such as opening a project or navigating between sections.",
+				"Wait about 30 seconds and continue clicking around the app normally.",
+				"Check whether any error messages appear, particularly anything mentioning \"too many requests\" or a blocked connection."
+			],
+			"expectedResults": [
+				"The app should load and respond normally after sign-in with no error banners or messages.",
+				"Navigating between sections should work without interruption.",
+				"No \"too many requests\" or similar error messages should appear at any point during normal use."
+			]
+		}
+	]
+}

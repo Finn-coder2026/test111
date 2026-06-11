@@ -1,0 +1,51 @@
+{
+	"version": 5,
+	"commitHash": "f16b8f7b1c4c7ec7acde11dfd4d1620d8c33810d",
+	"commitMessage": "Fix phantom -N path spiral by making resolveKBPath claim identity atomically",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-21T10:22:38.000Z",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-21T10:23:16.080Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 50,
+	"conversationTurns": 25,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 43766,
+		"outputTokens": 1368,
+		"apiLatencyMs": 36863,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 10,
+		"insertions": 340,
+		"deletions": 54
+	},
+	"topics": [
+		{
+			"title": "Fix phantom duplicate knowledge base folders spawning on every launch",
+			"trigger": "Users were seeing unexpected duplicate folders appear in their Memory Bank directory (named with a numbered suffix like \"-2\", \"-3\") every time a new editor window opened or a sync ran. The problem compounded on each launch, threatening to spiral all the way to \"-99\" and beyond with no end.",
+			"response": "- Rewrote `resolveKBPath` in `cli/src/core/KBPathResolver.ts` to atomically claim the returned path by writing full repo identity into the folder's config file before returning. Previously, path resolution and identity writing were two separate steps that every caller had to perform in sequence — any caller that forgot the second step left behind an \"unclaimed stub\" config, which the next launch misread as belonging to a different repo and allocated a new numbered sibling. The new logic also detects unclaimed stubs at the base path and adopts them in place rather than spawning a numbered sibling.\n- Added `peekKBPath` to `cli/src/core/KBPathResolver.ts` as a pure read-only sibling that returns the path that would be chosen without creating directories or writing config. This was required by the Migrate-to-Memory-Bank flow in `vscode/src/Extension.ts`, which needs to look up the \"old folder\" location without inadvertently claiming a fresh one — using the claiming variant there would cause the archive gate to misfire on a pristine system and write data to a numbered sibling instead of the base path.\n- Removed the now-redundant explicit identity-writing calls from `cli/src/core/StorageFactory.ts` and the VS Code extension activation path in `vscode/src/Extension.ts`, and switched the Migrate handler's old-folder lookup to use `peekKBPath`.",
+			"decisions": "- **Merge path resolution and identity writing into one operation**: The root cause was a two-step contract (\"resolve path, then write identity\") that every caller had to follow manually, with no enforcement mechanism. Two separate callers had already forgotten the second step at different points in the codebase's history, causing the same bug to recur. Moving the write inside the resolution function makes the contract impossible to violate — any future caller that resolves a path automatically gets identity written, with no additional action required.\n- **Adopt unclaimed stubs in place rather than rejecting them**: An earlier attempt at a fix considered refusing to adopt stubs that contained real data (summaries, index entries), on the theory that the data might belong to a different repo. This was rejected: the regression's exact signature is a folder full of real user data whose identity was never written due to the bug. Refusing to adopt such folders would leave the user's accumulated data orphaned and continue spawning numbered siblings on every launch, making the fix ineffective for the most common real-world case.\n- **Keep `initializeKBFolder` as a public export for Migrate and Repoint flows**: Fully hiding the identity-writing function was considered, but the Migrate-to-Memory-Bank and Repoint flows legitimately need to write identity to a path they obtained through a different route (`findFreshKBPath`). Removing the export would have broken those flows. Instead, the function was retained but its internal implementation was consolidated so both paths share the same underlying write logic.",
+			"todo": "Existing pre-existing type-check failures on this branch (`StaleChildMarkdownCleanup.ts`, `QueueWorker.test.ts`, `ContentMirror.ts`) and a branch-coverage gap in the sync engine code are unresolved and should be addressed in a separate pass.",
+			"filesAffected": [
+				"cli/src/core/KBPathResolver.ts",
+				"cli/src/core/StorageFactory.ts",
+				"vscode/src/Extension.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "The recurring phantom numbered-folder problem in the Memory Bank was resolved at its structural root. Every time a new editor window opened or a background sync ran, a miscommunication between two separate steps — picking a folder path and then writing the repo's identity into it — left folders with incomplete configuration. On the next launch, those incomplete folders were misread as belonging to a different repo, causing a new numbered sibling to be allocated. Left unchecked, this would have continued spawning new folders indefinitely.\n\nThe fix collapsed path resolution and identity writing into a single indivisible operation. Any code that resolves a Knowledge Base folder path now automatically receives a fully configured folder — there is no longer a second step to forget. Existing incomplete folders left behind by the bug are recognized and claimed on the next launch, restoring the user's accumulated data to the correct location without any manual cleanup. A separate read-only lookup was introduced for the Migrate-to-Memory-Bank flow, which needs to find an existing folder's location without accidentally creating a new one.",
+	"diffStats": {
+		"filesChanged": 10,
+		"insertions": 340,
+		"deletions": 54
+	},
+	"transcripts": [
+		"f16b8f7b1c4c7ec7acde11dfd4d1620d8c33810d"
+	]
+}

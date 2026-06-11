@@ -1,0 +1,102 @@
+{
+	"version": 5,
+	"commitHash": "ac6a828403222f87804876f1b17b10ce8146f83f",
+	"commitMessage": "Refactor git-source doc row building into shared GitSourceDocRow module",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-11T07:22:23.000Z",
+	"branch": "keep-personal-space-same-as-git-backed-space",
+	"generatedAt": "2026-06-11T07:25:41.564Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 19,
+	"conversationTurns": 9,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 53677,
+		"outputTokens": 1904,
+		"apiLatencyMs": 51836,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 12,
+		"insertions": 383,
+		"deletions": 115
+	},
+	"topics": [
+		{
+			"title": "Consolidate git document row construction into a single shared module",
+			"trigger": "Four separate places in the codebase each built the same style of document record for git-backed content by hand. Any change to the record's structure required finding and updating all four locations, and it was easy to miss one.",
+			"response": "- Created `backend/src/services/space-content/GitSourceDocRow.ts` exporting two pure functions: `buildGitSourceDocRow` (accepts optional commit markers, work branch, blob hash, user title, template passthrough, and parent linkage to cover all four caller shapes) and `refreshGitSourceDocMarker` (updates only the commit/blob/path markers on an existing row, leaving identity and title untouched). The row contract — flat structure, empty content body, no folder rows, DAO-generated identifier — is now defined in one place.\n- Thinned all four callers to parameter-passing: `GitBackingDocTree.buildDocumentDoc` passes full reindex markers; `GitBackedTreeStructureWriter.buildDocumentRow` passes template fields with no commit markers; `VaultDocTreeReconciler.buildVaultDocRow` passes commit and blob markers without a work branch; `VaultWriteAwareContentProvider.buildCreateRow` passes the user's title and content type with no commit marker. Each caller's output is field-for-field identical to its previous hand-rolled version.\n- `GitBackingDocTree.refreshDocMarker` was also replaced with a call to the shared `refreshGitSourceDocMarker`, unifying the marker-refresh path across both space flavors.",
+			"decisions": "- **Preserving per-caller output exactly rather than normalizing differences**: The four callers have genuine semantic differences (presence or absence of commit markers, work branch, user title vs. filename title). Rather than picking one canonical shape and migrating callers, the shared function uses optional parameters to express each variation. This means existing tests for all four callers act as regression guards with zero changes — any output drift would immediately fail those assertions.\n- **Excluding the legacy-row adoption helper from the shared module**: The adoption path updates an existing row in place, preserving its database identifier and identifier string. Its semantics are fundamentally different from constructing a new row, so merging it into the shared builder would have obscured that distinction and risked accidental misuse.",
+			"filesAffected": [
+				"backend/src/services/space-content/GitSourceDocRow.ts",
+				"backend/src/services/GitBackingDocTree.ts",
+				"backend/src/services/space-content/GitBackedTreeStructureWriter.ts",
+				"backend/src/services/space-content/VaultDocTreeReconciler.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Vault reconciler now refreshes stale content markers when files change",
+			"trigger": "The vault reconciler created and deleted document rows correctly, but never updated the change-detection markers (blob hash and commit hash) on rows whose file content had changed in the mirror. Over time, those markers would drift out of sync with reality, undermining future content-comparison and lost-update detection.",
+			"response": "- Added a third action to the reconciler's set-difference loop in `VaultDocTreeReconciler.ts`: when a file is still present in the mirror but its blob hash differs from the stored value on the row, the row's commit and blob markers are refreshed using the shared `refreshGitSourceDocMarker` function. Title, identifier, and path are untouched.\n- Added a `refreshed` counter to `VaultReconcileResult` and included it in the structured log line. When the blob hash already matches (steady state), no database write is issued, keeping repeated reconcile runs fully idempotent.",
+			"decisions": "- **Skipping the write when hashes already match**: Reconcile runs are triggered on every mirror HEAD check. Writing unconditionally would produce spurious database updates and make the operation non-idempotent. The equality check ensures a second run against the same HEAD produces zero writes, which the new test cases verify explicitly.\n- **Using the shared marker-refresh function rather than an inline update**: This ties the vault reconciler's refresh semantics to the same code path used by the git-backing reindex, so both space flavors stay in sync if the marker contract ever changes.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultDocTreeReconciler.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Fix test failures introduced by the mirror-module unification",
+			"trigger": "After shared git mirror logic was extracted into a common module, three categories of test failures appeared: a history endpoint test was still using a query format that had been removed, a mock in the git-backing mirror tests was too broad and accidentally hid a function the shared module now depends on, and several vault mirror wrapper functions had been silently changed from async to sync, breaking tests that expected rejected promises on invalid input.",
+			"response": "- Fixed `DocHistoryRouter.test.ts`: the rename/move history test was still querying by identifier string and path, a form the router no longer accepts after the docs-table unification. Updated it to query by document ID and added the missing vault document DAO setup.\n- Fixed `GitBackingMirror.test.ts`: the `GitMirrorFileReader` mock was a full replacement that only exported the file-reader stub, hiding the pure rename-parsing function that the shared layer now imports from the same module. Changed to a partial mock using `importOriginal` so the real parsing logic remains available.\n- Fixed `JolliVaultGitMirror.ts`: six wrapper functions had been inadvertently changed from `async` to plain functions during the unification. Restored them to `async` with explicit `await` so that synchronous validation errors inside them are converted back to rejected promises, matching the public contract callers depend on.",
+			"decisions": "- **Restoring async wrappers rather than updating callers to handle synchronous throws**: The wrappers' public contract has always been promise-based. Callers use `.catch()` and `await` throughout. Changing the contract to allow synchronous throws would require auditing every call site and would be a silent breaking change in production code, not just tests.\n- **Partial mock over full replacement for the file-reader module**: The rename-resolution tests exist specifically to verify the parsing behavior of the shared layer. A full mock that hides the parser defeats the purpose of those tests. Using `importOriginal` stubs only the file I/O while letting the real parsing run, which is the correct isolation boundary.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.ts",
+				"backend/src/util/GitBackingMirror.test.ts",
+				"backend/src/router/DocHistoryRouter.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "The developer consolidated four separate, hand-maintained implementations of git document record construction into a single shared module. Any future change to the record structure — adding a field, renaming a marker, adjusting defaults — now lands in one place and propagates automatically to all four creation paths: the git-backing reindex, the git-backing web editor, the vault reconciler, and the vault web editor. The existing tests for each of those paths serve as regression guards with no modifications required.\n\nThe vault reconciler gained a new capability alongside this refactor: it now detects when a file's content has changed in the mirror and refreshes the stored change-detection markers on the corresponding document row. Previously those markers could silently drift out of sync after a file was edited. The refresh is skipped when the stored and mirror values already match, so repeated reconcile runs against an unchanged mirror produce no database writes.\n\nThree categories of test failures introduced by an earlier mirror-module unification were also resolved. A history endpoint test was updated to use the current query format, an overly broad test mock was narrowed to avoid hiding shared parsing logic, and six vault mirror wrapper functions were restored to their original async contract so that validation errors surface as rejected promises rather than synchronous throws.",
+	"diffStats": {
+		"filesChanged": 12,
+		"insertions": 383,
+		"deletions": 115
+	},
+	"plans": [
+		{
+			"slug": "frontend-traceparent-interceptor-path-b-ac6a8284",
+			"title": "Plan: Surface backend-echoed `traceId` on the frontend",
+			"addedAt": "2026-06-01T11:24:09.377Z",
+			"updatedAt": "2026-06-11T07:23:15.882Z"
+		},
+		{
+			"slug": "valiant-percolating-bonbon-ac6a8284",
+			"title": "Plan: Add Trace ID to Logs (JOLLI-1451 — client-side share)",
+			"addedAt": "2026-06-01T11:02:06.247Z",
+			"updatedAt": "2026-06-11T07:23:15.888Z"
+		},
+		{
+			"slug": "JOLLI-1597-github-ratelimit-redesign-ac6a8284",
+			"title": "GitHub 限速子系统重构方案 (JOLLI-1597)",
+			"addedAt": "2026-06-07T13:36:12.109Z",
+			"updatedAt": "2026-06-11T07:23:15.893Z"
+		},
+		{
+			"slug": "personal-space-vault-git-gleaming-planet-ac6a8284",
+			"title": "后续统一（2026-06-11 追加）：git-source 行构造 + marker 刷新",
+			"addedAt": "2026-06-11T04:46:35.517Z",
+			"updatedAt": "2026-06-11T07:23:15.900Z"
+		}
+	],
+	"transcripts": [
+		"3cec3a18-893c-4148-97ab-77b694b83529"
+	]
+}

@@ -1,0 +1,79 @@
+{
+	"version": 5,
+	"commitHash": "8bfd147f68db4e1e560f3a6c244fc0367005177e",
+	"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-20T07:58:38.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-20T07:59:26.786Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 12,
+	"conversationTurns": 6,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 28585,
+		"outputTokens": 1610,
+		"apiLatencyMs": 47849,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 9,
+		"insertions": 110,
+		"deletions": 23
+	},
+	"topics": [
+		{
+			"title": "Fix personal space deletion bypassing trash on unmigrated accounts",
+			"trigger": "Users with personal spaces that had not yet been migrated to the new vault storage were having their articles permanently deleted instead of moved to Trash when they deleted a document. The condition used to detect vault spaces was too broad and incorrectly matched older-style personal spaces.",
+			"response": "- Added `isPersonalVaultSpace` helper to `common/src/types/Space.ts` that explicitly checks both the personal flag and the storage type, replacing the previous negation-based check that matched unmigrated personal spaces. The helper is documented with the exact migration scenario it guards against.\n- Updated `frontend/src/hooks/useSpaceTree.ts`, `frontend/src/ui/ArticleDraft.tsx`, and `frontend/src/hooks/UseVaultLockState.ts` to use the new helper at every vault gate, ensuring all three call sites share a single definition of \"vault space.\"",
+			"decisions": "- **Explicit storage-type check over negation logic**: The old condition (`isPersonal && !isReadOnlyGitSpace`) was logically equivalent to \"personal and not a shared git space,\" which accidentally included DB-backed personal spaces. Requiring the storage type to be explicitly `\"git\"` makes the intent unambiguous and safe for the migration window where both storage types coexist. Centralizing this into a named helper means a future change to the definition only needs to happen in one place.\n- **Reject folder deletes at the provider layer rather than silently no-op**: Vault folders are synthetic constructs derived from file paths, not real git objects. Attempting to delete one via the write queue would appear to succeed in the UI but leave all child files intact on the remote, with the folder reappearing after the next mirror refresh. Surfacing a clear error immediately gives users actionable feedback and keeps the system's stated behavior consistent with what actually happens on disk.",
+			"todo": "Fan-out folder delete into individual descendant-file delete mutations with a prefix-aware overlay strip was explicitly deferred as a follow-up.",
+			"filesAffected": [
+				"common/src/types/Space.ts",
+				"frontend/src/hooks/useSpaceTree.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"frontend/src/hooks/UseVaultLockState.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault write queue permanently poisoned after partial flush failure",
+			"trigger": "When the vault sync process successfully wrote some files to GitHub but failed on others in the same batch, the entire queue was preserved for retry. On the next attempt, the already-written files would collide with their existing remote copies, causing every subsequent retry to fail and leaving the sync endpoint returning errors indefinitely.",
+			"response": "- Refactored the flush loop in `backend/src/services/space-content/VaultWriteFlusher.ts` to always consume the full snapshot from the queue after each flush attempt, then re-enqueue only the mutations that actually failed. This replaces the previous all-or-nothing consume that left successful writes in the queue.\n- Added `addMutation` to the imports from `VaultPendingWritesStore` to support re-queuing failed items, and replaced the `failed` integer counter with a `failedMutations` array to track which specific operations need to be retried.",
+			"decisions": "- **Always drain the snapshot, re-queue only failures**: The alternative of leaving the full queue intact on any failure was simpler but caused the collision loop described above. Consuming the snapshot unconditionally and re-queuing only the failed entries means retries are always safe to apply — they contain only operations that have not yet reached the remote. Any concurrent writes that arrived after the snapshot was taken survive the trim untouched.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteFlusher.ts",
+				"backend/src/services/space-content/VaultPendingWritesStore.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Align failing backend tests with current vault implementation",
+			"trigger": "Three backend test files were asserting behavior from an earlier version of the vault sync code and were failing in CI. The tests referenced old token-minting function names, an old cache key format, and a contradictory lock-token assertion.",
+			"response": "- Updated `backend/src/util/JolliVaultGitMirror.test.ts` to mock the current repo-scoped token helper alongside the older installation token helper, so both code paths resolve to the same mock and existing call-count assertions remain valid.\n- Updated `backend/src/services/space-content/VaultMirrorContentSource.test.ts` to expect cache keys keyed by space slug rather than numeric space ID, matching the implementation change made to support multi-tenant Redis sharing.\n- Updated `backend/src/router/MemoryBankSyncRouter.test.ts` to remove the now-incorrect assertion that the lock owner token is absent from the credentials response, keeping only the assertion that it matches the expected format.",
+			"decisions": "- **Slug-keyed cache over numeric-ID-keyed cache**: Numeric space IDs are only unique within a single tenant's database schema, but the Redis cache is shared across all tenants. Using the space slug — which carries a random suffix by design — provides global uniqueness without requiring a tenant prefix. The test update reflects this already-shipped implementation choice.",
+			"filesAffected": [
+				"backend/src/util/JolliVaultGitMirror.test.ts",
+				"backend/src/services/space-content/VaultMirrorContentSource.test.ts",
+				"backend/src/router/MemoryBankSyncRouter.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		}
+	],
+	"ticketId": "JOLLI-1316",
+	"recap": "Two bugs in the Personal Memory Bank vault feature were fixed in this batch of commits. The first affected users whose personal spaces had not yet been migrated to the new vault storage: deleting an article would permanently remove it rather than sending it to Trash, with no way to recover the content. A new shared helper now correctly identifies vault spaces by checking the storage type explicitly, and all three places in the frontend that gate vault-specific behavior now use it.\n\nThe second bug could leave the vault sync process in a permanently broken state. When a batch of file writes to GitHub partially succeeded, the entire pending queue was preserved for the next retry attempt. The already-written files would then collide with their remote copies on every subsequent retry, causing the sync endpoint to return errors indefinitely with no self-recovery path. The flush logic now always clears the processed snapshot and re-queues only the operations that genuinely failed, so retries are always safe to apply regardless of what succeeded in a previous attempt.",
+	"diffStats": {
+		"filesChanged": 9,
+		"insertions": 110,
+		"deletions": 23
+	},
+	"transcripts": [
+		"8bfd147f68db4e1e560f3a6c244fc0367005177e"
+	]
+}

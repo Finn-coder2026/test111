@@ -1,0 +1,188 @@
+{
+	"version": 5,
+	"commitHash": "42c104307e7fd56f79644168999ab27d12c1ee7c",
+	"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-19T18:38:18+08:00",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-21T08:40:54.935Z",
+	"commitType": "rebase",
+	"commitSource": "cli",
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-d60fa902",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 51,
+			"addedAt": "2026-05-18T02:47:11.243Z",
+			"updatedAt": "2026-05-19T10:39:46.569Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-final-plan-d60fa902",
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)",
+			"editCount": 4,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-19T10:39:46.570Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-d60fa902",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 9,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-19T10:39:46.571Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-d60fa902",
+			"title": "Personal Memory Bank Sync 完整流程",
+			"editCount": 7,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-19T10:39:46.573Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Replace cached sync tokens with fresh credentials every round",
+			"trigger": "After manually deleting a Personal Space repository and changing its backing type, triggering a new sync did not recreate the repository. The plugin was reusing a cached installation token from a previous session and never asked the backend to provision a new repo.",
+			"response": "- Removed the cross-round token cache entirely. `SyncEngine` now calls `mintGitCredentials` at the start of every sync round, passing credentials as a local variable rather than reading from a module-level cache. `TokenCache.ts` and its test file were deleted. This ensures the backend's repository-provisioning logic runs on every round, so a deleted or missing vault is automatically recreated on the next sync.\n- Added step-level retry logic inside `SyncEngine` for clone, fetch, and push operations, each capped at three attempts. A `tryRemint` guard allows at most one additional credential refresh per round (beyond the mandatory initial mint), preventing runaway backend calls while still recovering from the narrow window where a repo is deleted between mint and push.\n- Added `isRepoMissingMessage` to `GitVaultClient` to classify GitHub 404 \"Repository not found\" errors as a distinct `repoMissing` failure code, separate from 401 unauthorized and non-fast-forward failures. This classification drives the recovery path in `SyncEngine` and surfaces accurate error codes to the status bar.",
+			"decisions": "- **Per-round mint over cache invalidation on 404**: The alternative was to keep the cache and add detection logic that clears it when a 404 is received. The per-round approach was chosen because it eliminates the entire category of stale-credential bugs with far less code, and the performance cost is negligible since the default poll interval is 90 minutes. The cache-invalidation approach would have required matching multiple GitHub error message variants and handling edge cases like concurrent failures within a single round.\n- **Step-level retries rather than whole-round retries**: Retrying the entire round on failure would re-run the vault mirror operation on every attempt, which is expensive for large workspaces even though mirroring is idempotent. Retrying only the failing step (clone, fetch, or push) keeps the recovery cost proportional to the failure and avoids redundant work.\n- **Single recovery mint per round as a hard invariant**: Allowing multiple forced re-mints within one round would risk triggering the backend's repository-creation logic more than once, potentially creating duplicate repositories. The one-recovery-mint cap ensures the backend sees at most two credential requests per round regardless of how many steps fail.",
+			"todo": "- Coverage gap of ~0.34% in CLI branch threshold (96% floor) remains in sync files not touched by this refactor (`ConflictResolver`, `GitVaultClient` non-push paths, `SyncBootstrap`). Deferred to branch-wide coverage convergence pass.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/GitVaultClient.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"cli/src/sync/BackendClient.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Add vault locking protocol for concurrent multi-device sync",
+			"trigger": "Two devices syncing simultaneously could corrupt the vault or create conflicting repository state. The backend needed a way to serialize sync rounds across devices, and the client needed to handle being told to wait.",
+			"response": "- Added handling for HTTP 423 responses from the credentials endpoint, introducing a `VaultLockedError` type in `BackendClient`. When the backend signals that another device holds the sync lock, the client waits and retries using a fixed backoff schedule of one minute, three minutes, and five minutes (four total attempts, nine minutes maximum budget).\n- Added `vault_locked` to the `SyncErrorCode` union type. After exhausting all retries, the engine reports this code to the status bar, which renders it as \"Personal Space busy\" with a warning background rather than the red \"Sync failed\" used for terminal errors.",
+			"decisions": "- **Backoff schedule of 1m / 3m / 5m over fixed 5-second intervals**: The original implementation used six retries at five-second intervals (30 seconds total). The developer changed this to three retries with increasing delays after recognizing that a sync round on another device typically takes longer than 30 seconds. The longer, escalating schedule avoids hammering the backend while giving the other device enough time to complete.\n- **Lock ownership entirely server-side, no token passed to client**: An earlier design included a `lockOwnerToken` field in the credentials response and required the client to send it back with the push notification to release the lock. This was removed because the backend can identify the lock owner from the API key alone, making the client-visible token unnecessary complexity with no security benefit.\n- **\"Personal Space busy\" distinct from \"Sync failed\"**: Vault locking is a recoverable, expected condition when multiple devices are active. Showing the same red error indicator as a terminal failure would cause unnecessary alarm and prompt users to investigate a problem that resolves itself. A yellow warning indicator communicates \"wait and retry\" rather than \"something is broken.\"",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncTypes.ts",
+				"vscode/src/util/StatusBarManager.ts",
+				"vscode/src/sync/StatusOrchestrator.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Redesign sync status bar to avoid misleading offline indicator",
+			"trigger": "The status bar showed \"Offline\" when sync was not actively running, which users interpreted as meaning they were not signed in. The word carried the wrong connotation for a background sync feature.",
+			"response": "- Replaced the \"Offline\" label with silence: transient network failures and non-terminal offline states now show no special indicator, leaving the status bar in its neutral \"Jolli Memory\" state. Only terminal failures surface a visible error. The `StatusBarManager` was updated to distinguish between `failed: true` states (which show an error or warning) and ordinary offline states (which show nothing).\n- Wired `lastError.code` through `StatusOrchestrator.buildDetail` to `StatusBarManager` as a new `failedCode` field, enabling the status bar to render different visuals for `vault_locked` versus other terminal error codes without the orchestrator needing to know about visual presentation details.",
+			"decisions": "- **Silent transient failures over a neutral \"Unsynced\" label**: Several label alternatives were considered (\"Unsynced\", \"Sync offline\", \"Sync paused\"). All were rejected because any persistent label risks being misread as a permanent state requiring user action. Showing nothing for recoverable conditions matches the principle that background services should not interrupt users unless action is required.\n- **No new \"failed\" state in the sync state machine**: Adding a dedicated failed state would have required updating the state union type, the state file format, and all consumers. Using the existing offline state with a `lastError` annotation achieves the same user-visible distinction with far less change surface and no risk of breaking existing state persistence.",
+			"filesAffected": [
+				"vscode/src/util/StatusBarManager.ts",
+				"vscode/src/sync/StatusOrchestrator.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Separate auto-sync scheduling from manual sync in Settings panel",
+			"trigger": "The Settings panel had a single \"Enable Memory Bank cloud sync\" toggle that controlled everything, including the manual sync button. Users expected that turning off auto-sync would still allow them to sync on demand, but the toggle disabled both.",
+			"response": "- Removed the master sync enable/disable toggle from the Settings panel. The manual \"Sync to Personal Space Now\" button is now always available when the user is signed in, independent of any scheduling preference. A separate \"Auto-sync to Personal Space\" toggle controls only the background polling interval, and its associated interval input is disabled when auto-sync is off.\n- Added a numeric interval input to the Settings panel for configuring the auto-sync polling cadence in minutes, with a minimum of 90 minutes and a maximum of 24 hours. The same floor and ceiling are enforced in the CLI configure command and in the orchestrator's startup logic, so the constraint cannot be bypassed through any entry point.\n- Added a Sync button to the Memory Bank sidebar toolbar so users can trigger a manual sync without navigating to the Settings panel.",
+			"decisions": "- **Always-available manual sync over a gated model**: The previous design treated sync as an all-or-nothing feature. Separating manual and automatic sync reflects how users actually think about the feature: they may want control over when syncing happens without losing the ability to sync at all. This also makes the Settings layout more intuitive by grouping scheduling controls together and separating the privacy control (transcript inclusion) as an independent option.\n- **90-minute minimum poll interval enforced at all entry points**: A lower minimum would cause excessive push frequency to the personal vault, increasing backend load and GitHub API usage. The 90-minute floor is enforced in the Settings UI, the CLI configure command, and the orchestrator startup so no combination of inputs can produce a faster polling rate than the product intends.",
+			"filesAffected": [
+				"vscode/src/views/SettingsHtmlBuilder.ts",
+				"vscode/src/views/SettingsScriptBuilder.ts",
+				"vscode/src/sync/VsCodeSyncBootstrap.ts",
+				"vscode/src/views/SidebarScriptBuilder.ts",
+				"cli/src/commands/ConfigureCommand.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Map vault repository folders to human-readable names instead of hash prefixes",
+			"trigger": "The vault repository on GitHub contained directories named with a hash prefix followed by the workspace slug, making it hard to understand the vault's structure at a glance. After a naming scheme change, old hash-prefixed directories were not being cleaned up and kept reappearing on GitHub.",
+			"response": "- Introduced `RepoMapping.ts`, which maintains a `repos.json` registry inside the vault mapping each repository's remote URL to a stable folder name. The resolver assigns the bare slug as the folder name when it is available, falling back to a slug-plus-short-hash format only when two different repositories would otherwise collide. The mapping file is written back to the vault on any change and committed as part of the normal sync round.\n- Updated `SyncEngine` to load and resolve the folder mapping before the mirror step on each round, so the effective folder name is always derived from the registry rather than recomputed from scratch. `ConflictResolver` was extended to handle three-way merges of the mapping file automatically, treating it as an aggregate document with a deterministic tiebreak rule for concurrent device conflicts.",
+			"decisions": "- **Registry file over purely deterministic naming**: A purely deterministic scheme (always slug, or always slug-plus-hash) cannot handle the case where two repositories legitimately share the same slug across different organizations. A registry file written into the vault itself allows each device to record its own assignment and merge assignments from other devices, making the naming stable and collision-free without requiring a central authority.\n- **Tier 1.5 automatic conflict resolution for the registry**: The mapping file is a well-structured aggregate document where conflicts are always resolvable by taking the union of both sides with a deterministic tiebreak. Treating it the same as user content (requiring manual resolution) would block sync unnecessarily. Handling it automatically in the conflict resolver keeps the user experience smooth while preserving correctness.",
+			"todo": "- Old hash-prefixed vault directories (such as the `00042dc8-jolli` example observed during the session) are not automatically pruned by the vault mirror. The prune scope needs to be extended to cover the vault root level, removing any top-level directory not listed in the repository mapping registry. This is the same class of problem as the transcripts prune bug and should be fixed together.\n- Transcripts prune bug: when the \"Include transcripts\" toggle is turned off, previously synced transcript files remain in the private vault repository because the prune path is gated on the toggle being on. The fix requires making the prune unconditional so the expected file set (which excludes transcripts when the toggle is off) drives deletion regardless of the current toggle state.",
+			"filesAffected": [
+				"cli/src/sync/RepoMapping.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/ConflictResolver.ts",
+				"cli/src/sync/AllowList.ts",
+				"cli/src/sync/RepoIdentity.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Extract file-lock primitives into a shared module",
+			"trigger": "Lock acquisition, release, staleness checking, and mtime refresh logic was duplicated between the worker lock system and the new sync lock. Keeping two copies would make it easy for the implementations to drift apart.",
+			"response": "Extracted the core lock mechanics (single-attempt acquire, PID-checked release, mtime refresh, staleness check, poll-with-timeout) into a new `LockPrimitives.ts` module. The existing worker and orphan-write lock wrappers in `Locks.ts` were updated to delegate to the shared primitives, and the `LOCK_TIMEOUT_MS` constant was moved to the primitives module and re-exported from `Locks.ts` for backward compatibility with existing callers.",
+			"decisions": "- **Shared primitives module over copy-paste**: The lock timeout invariant (must exceed twice the heartbeat interval) and the stale-reclaim race condition are subtle enough that having two independent implementations increases the risk of one diverging incorrectly. A single module with a documented known limitation (the stale-reclaim race is not fully closed) makes the trade-off explicit and keeps future fixes in one place.",
+			"filesAffected": [
+				"cli/src/core/LockPrimitives.ts",
+				"cli/src/core/Locks.ts"
+			],
+			"category": "refactor",
+			"importance": "minor"
+		}
+	],
+	"recap": "This session overhauled the Memory Bank cloud sync engine across several interconnected areas. The most significant change replaced a long-lived in-memory token cache with a per-round mint strategy: every sync round now fetches fresh credentials from the backend, which automatically triggers repository recreation when a vault has been deleted and eliminates an entire class of stale-token bugs. Step-level retry logic was added so clone, fetch, and push failures each get up to three attempts with classified error codes, and a new vault-locking protocol handles concurrent sync from multiple devices using exponential backoff (one minute, three minutes, five minutes). The status bar was redesigned to distinguish between transient network hiccups (shown silently), recoverable contention (shown as \"Personal Space busy\"), and terminal failures (shown as \"Sync failed\"). The Settings panel was restructured to separate auto-sync scheduling from manual sync, and a Sync button was added directly to the Memory Bank sidebar toolbar. A vault folder naming system was also introduced so each connected repository maps to a human-readable directory name rather than a hash-prefixed slug, with conflict resolution for name collisions across devices.",
+	"diffStats": {
+		"filesChanged": 65,
+		"insertions": 12299,
+		"deletions": 228
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "6e926986b5d051a4af4d89e1e8f12ca61f902d1d",
+			"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-19T18:38:18+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T07:52:55.305Z",
+			"commitType": "rebase",
+			"commitSource": "cli",
+			"diffStats": {
+				"filesChanged": 65,
+				"insertions": 12299,
+				"deletions": 228
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "d60fa9027320118e20f228f8501413c5fe5eff05",
+					"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-19T10:38:18.000Z",
+					"branch": "device-to-device-sync",
+					"generatedAt": "2026-05-19T10:41:01.943Z",
+					"commitType": "commit",
+					"commitSource": "plugin",
+					"transcriptEntries": 222,
+					"conversationTurns": 111,
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 39392,
+						"outputTokens": 3556,
+						"apiLatencyMs": 87592,
+						"stopReason": null,
+						"source": "jolli-proxy"
+					},
+					"stats": {
+						"filesChanged": 65,
+						"insertions": 12299,
+						"deletions": 228
+					},
+					"diffStats": {
+						"filesChanged": 65,
+						"insertions": 12299,
+						"deletions": 228
+					}
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"d60fa9027320118e20f228f8501413c5fe5eff05"
+	]
+}

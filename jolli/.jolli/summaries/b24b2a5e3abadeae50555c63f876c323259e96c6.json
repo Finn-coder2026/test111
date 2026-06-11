@@ -1,0 +1,171 @@
+{
+	"version": 4,
+	"commitHash": "b24b2a5e3abadeae50555c63f876c323259e96c6",
+	"commitMessage": "Add vault git-log history, SSE lock events, and release-lock endpoint",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-28T10:23:49+08:00",
+	"branch": "JOLLI-1577-release-personal-space-write-lock",
+	"generatedAt": "2026-05-28T02:28:32.402Z",
+	"commitType": "squash",
+	"commitSource": "plugin",
+	"topics": [
+		{
+			"title": "Vault personal space version history via git log",
+			"trigger": "The history panel in the web app had no way to show version history for documents stored in a personal vault space. Vault documents are tracked by git commits rather than database records, so the existing history endpoint could not serve them.",
+			"response": "- `DocHistoryRouter.ts` was extended to accept a `jrn` + `path` query pair as an alternative to `docId`. When a vault-shaped identifier is detected, `listVaultHistory` walks the git mirror's commit log for that file, maps commits to the existing paginated summary shape, and returns the same JSON envelope the frontend already consumes. A companion `handleVaultDetail` function handles the `GET /:id` detail endpoint when the id carries a `vault-<sha>` prefix, reading the file content at that commit from the mirror and packaging it as a `DocHistoryDetailResponse`.\n- Both new code paths enforce personal-space ownership by passing the authenticated user's id to `SpaceDao.getSpace`, so a tenant member cannot read another user's vault history by constructing a synthetic identifier. A JRN-to-path digest cross-check (`syntheticGitSpaceJrn` re-derivation) closes a second gap where a caller could supply a valid JRN for one document but a path belonging to a different document.\n- `DocHistoryRouter.test.ts` gained a dedicated \"vault branch — security & wiring\" suite covering the 401 (no session), 404 (wrong user), lazy-clone ordering, and detail endpoint variants.",
+			"decisions": "- **Same endpoint, dual dispatch**: Routing vault history through the existing `/doc-histories` endpoint rather than a new vault-specific route means the frontend's `HistoryPanel` fetch logic needs no branching on space type. The trade-off is a more complex query-param parser on the backend, but it keeps the API surface small and avoids duplicating pagination, error handling, and auth middleware.\n- **userId passed to SpaceDao at every vault access point**: Personal vault spaces are only visible to their owner; passing the authenticated user id into every `getSpace` call lets the DAO enforce that isolation without the router needing to re-implement ownership logic. The alternative — checking `space.ownerId === userId` in the router — would duplicate a rule that already lives in the DAO and could drift.\n- **Lazy mirror clone before every git read**: Calling `ensureMirrorExists` before `listMirrorCommits` or `resolveMirrorRef` means a freshly provisioned replica that has never seen a given repo will clone on demand rather than returning a 500. The cost is one extra filesystem check per request on warm replicas, which is negligible compared to the git-log walk that follows.",
+			"todo": "Multi-instance deployments: the git mirror and the in-process event bus are both local to one replica. A Mercure (or equivalent pub/sub) layer is needed before vault lock events and history reads are consistent across horizontally scaled instances. This was explicitly deferred in the commit.",
+			"filesAffected": [
+				"backend/src/router/DocHistoryRouter.ts",
+				"backend/src/router/DocHistoryRouter.test.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "SSE stream for vault lock state changes on sibling devices",
+			"trigger": "When one device acquired the vault sync lock, other open browser tabs had to wait up to 30 seconds for their polling cycle to notice and show the \"another device is syncing\" banner. The same delay applied when the lock was released, leaving the banner visible long after the other device had finished.",
+			"response": "- `VaultLockEventBus.ts` introduces an in-process subscriber registry keyed by tenant and space slug. Lock-handling call sites (the sync route handlers and the write flusher) publish `lock_acquired`, `lock_extended`, and `lock_released` events to all registered subscribers for that space.\n- `SpaceRouter.ts` adds a `GET /spaces/:id/vault-lock-events` SSE endpoint that registers a subscriber, sends an initial `connected` event, and starts keep-alive heartbeats with per-tick permission revalidation. If `articles.view` is revoked while a stream is open, the next heartbeat closes the connection (fail-closed).",
+			"decisions": "- **Publish from call sites, not from lock primitives**: Events are emitted at the route-handler and flusher level rather than inside the lock store's acquire/release methods. This produces coarser granularity with fewer spurious events during rapid web-mutation churn, and keeps the lock store itself free of SSE concerns so it stays testable in isolation.\n- **In-process bus only, Mercure deferred**: The event bus is intentionally scoped to a single process. Multi-instance consistency via Mercure (the existing comment-events parallel) is a follow-up. The local fast path covers the dominant single-instance deployment and avoids introducing a new infrastructure dependency in this iteration.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultLockEventBus.ts",
+				"backend/src/router/SpaceRouter.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Skip duplicate database history rows for vault-backed documents",
+			"trigger": "Every time a document in a vault space was saved, the backend was writing both a git commit (the vault's source of truth) and a redundant database history row. These rows were never read for vault documents and represented pure write amplification.",
+			"response": "- `DocRouter.ts` gained an `isVaultBackedSpaceId` helper that checks whether a document's space is a personal vault space. Three save paths — document creation, inline update, and the `syncDocHistoryAndChangeset` helper — now call this check and skip the `doc_histories` insert and `sync_commit_files` changeset row when it returns true.\n- The function is defensive: if the space cannot be loaded it returns false, so the write still proceeds via the content provider and no data is lost.",
+			"decisions": "The check is placed at each call site in the router rather than inside the DAO or history service. This keeps the vault-awareness boundary at the routing layer where space context is already available, avoids threading vault knowledge into shared lower-level services, and makes each skip point explicit and independently auditable.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts"
+			],
+			"category": "performance",
+			"importance": "major"
+		},
+		{
+			"title": "Release-lock endpoint and configurable vault write size caps",
+			"trigger": "There was no dedicated HTTP endpoint to explicitly release the vault sync lock, and no way to configure the maximum file or push size limits for the vault write path without redeploying with code changes.",
+			"response": "- `Config.ts` adds two environment-variable-backed settings: `VAULT_MAX_FILE_BYTES` (default 95 MB) and `VAULT_MAX_PUSH_BYTES` (default 256 MB). These cap individual file size and total push size respectively, with the push limit intended to keep a single git push within the mirror lock TTL.",
+			"decisions": "Defaults were chosen to match the existing undocumented behavior (the mirror's git timeout and lock TTL implied these limits implicitly). Making them explicit environment variables lets operators tighten the limits for constrained deployments or loosen them for large-file workflows without a code change.",
+			"filesAffected": [
+				"backend/src/config/Config.ts"
+			],
+			"category": "feature",
+			"importance": "minor"
+		}
+	],
+	"diffStats": {
+		"filesChanged": 30,
+		"insertions": 3084,
+		"deletions": 745
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "a85c756ac44bfc7791ace375f8e151511db68632",
+			"commitMessage": "Part of JOLLI-1577: Fix diff arg order, test stubs, and minor formatting",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-28T02:23:33.000Z",
+			"branch": "JOLLI-1577-release-personal-space-write-lock",
+			"generatedAt": "2026-05-28T02:23:37.078Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 8,
+			"conversationTurns": 4,
+			"llm": {
+				"model": "unknown",
+				"inputTokens": 0,
+				"outputTokens": 0,
+				"apiLatencyMs": 0,
+				"stopReason": "error"
+			},
+			"stats": {
+				"filesChanged": 7,
+				"insertions": 40,
+				"deletions": 15
+			},
+			"diffStats": {
+				"filesChanged": 7,
+				"insertions": 40,
+				"deletions": 15
+			}
+		}
+	],
+	"recap": "The history panel in the web app now shows version history for documents stored in personal vault spaces. Each entry in the list corresponds to a git commit on the vault mirror, and clicking an entry opens the same diff dialog used for regular documents. The ownership check built into the history endpoint ensures that vault history for one user's personal space is never accessible to other members of the same organization, even if they can construct a plausible document identifier.\n\nLock state changes in vault spaces now propagate to sibling browser tabs over a live event stream rather than waiting for the next polling cycle. When one device acquires or releases the sync lock, other open tabs update their banner within a single network round-trip. The stream also re-checks the viewer's space permission on each keep-alive tick, closing the connection immediately if access is revoked while the stream is open.\n\nDocuments saved in vault-backed spaces no longer write redundant history rows to the database. The git commit log is the authoritative record for vault documents, and the database tables that back the non-vault history feature are now skipped entirely on every vault save path.",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 27127,
+		"outputTokens": 2028,
+		"apiLatencyMs": 51241,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 8,
+	"conversationTurns": 4,
+	"e2eTestGuide": [
+		{
+			"title": "Vault document version history panel",
+			"preconditions": "Have a personal vault space with at least one document that has been saved multiple times (so it has a commit history).",
+			"steps": [
+				"Open the app and navigate to your personal vault space.",
+				"Open a document that has been edited and saved at least twice.",
+				"Open the history panel for that document (look for a \"History\" button or clock icon in the toolbar or sidebar).",
+				"Check that a list of past versions appears, each showing a date and author name.",
+				"Click on one of the older versions in the list.",
+				"Verify that the content of the document at that point in time is displayed (for example, in a diff or preview view)."
+			],
+			"expectedResults": [
+				"The history panel should show a list of past saves, with dates and author names visible for each entry.",
+				"Clicking an older version should open a view showing the document content as it was at that commit.",
+				"No error message or blank panel should appear."
+			]
+		},
+		{
+			"title": "Vault history panel — access isolation (another user's vault)",
+			"preconditions": "Have two separate user accounts. User A has a personal vault space with documents. Log in as User B, who is a member of the same tenant but does not own User A's vault.",
+			"steps": [
+				"Log in as User B.",
+				"Attempt to navigate directly to User A's vault document history by constructing or copying a history URL that references User A's vault space.",
+				"Check what the app displays."
+			],
+			"expectedResults": [
+				"The app should show a \"not found\" or access-denied message (such as a 404 page or an empty/error state).",
+				"User B should not be able to see any version history entries belonging to User A's personal vault."
+			]
+		},
+		{
+			"title": "Real-time vault lock banner updates across browser tabs",
+			"preconditions": "Have a personal vault space set up and accessible. Open the same vault space in two separate browser tabs (or two different browsers) while logged in as the same user.",
+			"steps": [
+				"In Tab 1, start a vault sync operation (for example, trigger a sync from the vault settings or by saving a large change that initiates a sync).",
+				"Immediately switch to Tab 2 without waiting.",
+				"Watch the Tab 2 interface for a banner or indicator saying another device or tab is currently syncing.",
+				"Return to Tab 1 and wait for the sync to finish.",
+				"Switch back to Tab 2 and observe the banner."
+			],
+			"expectedResults": [
+				"Within a few seconds of the sync starting in Tab 1, Tab 2 should display a \"another device is syncing\" banner or similar notice — without needing to refresh the page.",
+				"Once the sync finishes in Tab 1, the banner in Tab 2 should disappear promptly (within a few seconds), again without a manual refresh."
+			]
+		}
+	],
+	"plans": [
+		{
+			"slug": "sprightly-brewing-crayon-b24b2a5e",
+			"title": "重构 VaultWriteFlusher：用本地 git plumbing 替代 GitHub Contents API",
+			"editCount": 26,
+			"addedAt": "2026-05-27T08:43:45.930Z",
+			"updatedAt": "2026-05-28T02:29:45.529Z"
+		},
+		{
+			"slug": "eager-forging-bonbon-b24b2a5e",
+			"title": "JOLLI-1577 — Release Personal Space write-lock on every sync round outcome",
+			"editCount": 0,
+			"addedAt": "2026-05-28T02:30:05.945Z",
+			"updatedAt": "2026-05-28T02:30:05.960Z"
+		}
+	]
+}

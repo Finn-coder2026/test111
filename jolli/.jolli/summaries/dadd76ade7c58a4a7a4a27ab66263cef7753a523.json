@@ -1,0 +1,183 @@
+{
+	"version": 5,
+	"commitHash": "dadd76ade7c58a4a7a4a27ab66263cef7753a523",
+	"commitMessage": "Closes JOLLI-1695: Fix delete routing and conflicts for git-backed spaces",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-08T14:08:50+08:00",
+	"branch": "conflict-resolution-rules-and-auto-merge-logic",
+	"generatedAt": "2026-06-08T06:09:19.065Z",
+	"commitType": "squash",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1695",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 6368,
+		"outputTokens": 871,
+		"apiLatencyMs": 28246,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"summaryError": "llm-failed",
+	"plans": [
+		{
+			"slug": "2-git-merge-conflicts-eager-whisper-085ce73e",
+			"title": "冲突合并规则 + Auto-merge 逻辑（JOLLI-1597）",
+			"addedAt": "2026-06-05T07:53:47.141Z",
+			"updatedAt": "2026-06-08T04:50:52.224Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Fix delete routing for git-backed article spaces via shared endpoint",
+			"trigger": "Deleting a document in a git-backed article space would silently fail with a 404 error. The delete request was sent to a route that looks up documents by a database ID, but git-backed spaces expose synthetic identifiers that have no matching database row — making every delete attempt fail regardless of which space type the user was working in.",
+			"response": "- `useSpaceTree.ts` was updated to replace a vault-only condition with a broader check covering all git-backed spaces. Both the personal vault and docs-table git-backed spaces now route delete operations through the JRN-addressed hard-delete endpoint. The optimistic trash update and post-delete trash check are also skipped for both space types, since neither supports recoverable deletion.\n- `ArticleDraft.tsx` received the same routing fix for the inline article delete action, replacing the vault-only branch with the same generalized git-backing check so both the document tree and the article editor entry points behave consistently.\n- `GitBackingWriteAwareContentProvider.ts` was hardened on the backend to reject delete attempts on read-only virtual nodes (e.g. binary or image files surfaced in the tree for display only). Previously only folders were rejected up front; staging a delete for a non-editable file would create a stuck pending edit record that the background commit worker could never fulfill, leaving the space in a quietly broken state.",
+			"decisions": "- **Generalize the condition rather than add a separate branch**: The personal vault and docs-table git-backed spaces share the same fundamental constraint — synthetic tree identifiers that the by-ID soft-delete route cannot resolve. Encoding both cases under a single \"uses git delete\" flag keeps the two call sites consistent and prevents the same class of bug from recurring if a third git-backed space type is introduced later.\n- **Reject read-only virtual nodes at the provider layer, not the API layer**: Blocking the delete before any database write is attempted avoids a failure mode where a pending edit row is created but can never be committed. Catching it at the outermost API boundary would require the caller to understand internal git-backing constraints; catching it in the provider keeps that knowledge co-located with the code that understands which nodes are editable.\n- **Check actual backing type rather than the personal-space flag**: A personal space that has not yet migrated to git backing shares the personal-space identity but still has real database rows and supports recoverable deletion. Routing those spaces through the hard-delete path would strip users of trash and restore functionality, so the condition checks the actual backing type to avoid that regression.",
+			"filesAffected": [
+				"frontend/src/hooks/useSpaceTree.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"backend/src/services/space-content/GitBackingWriteAwareContentProvider.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "Deleting a document in a git-backed article space now works correctly from both the document tree and the inline article editor. Previously, both entry points sent the delete request to a route that resolves documents by database ID — an approach that always fails for git-backed spaces, which surface synthetic identifiers with no corresponding database row. The fix extends the correct delete path, already in place for the personal vault, to cover all git-backed space types.\n\nA separate gap on the backend was also closed: attempting to delete a read-only virtual file — such as a binary or image surfaced in the tree for display purposes — now fails immediately with a clear error. Previously the delete would proceed far enough to create a pending edit record that the background commit worker could never fulfill, leaving the space in a quietly broken state with no visible indication of the problem.",
+	"transcripts": [
+		"35c84ff5-8e81-4532-b82f-edb824a0786b",
+		"5ea0f956-5c0d-48f3-bea5-f59df9a783b9",
+		"218ba4b6-0fa0-445f-9a2c-3e54dd2853ea"
+	],
+	"diffStats": {
+		"filesChanged": 15,
+		"insertions": 726,
+		"deletions": 123
+	},
+	"children": [
+		{
+			"version": 5,
+			"commitHash": "2421b98966d669bd8367d9133e67faa086a7cd12",
+			"commitMessage": "Route git-backed doc deletes through JRN endpoint for vault and docs-table spaces",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-06-08T06:07:36.000Z",
+			"branch": "conflict-resolution-rules-and-auto-merge-logic",
+			"generatedAt": "2026-06-08T06:08:01.416Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 8,
+			"conversationTurns": 4,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 11002,
+				"outputTokens": 869,
+				"apiLatencyMs": 24629,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"stats": {
+				"filesChanged": 5,
+				"insertions": 107,
+				"deletions": 34
+			},
+			"ticketId": "JOLLI-1695",
+			"diffStats": {
+				"filesChanged": 5,
+				"insertions": 107,
+				"deletions": 34
+			},
+			"transcripts": [
+				"35c84ff5-8e81-4532-b82f-edb824a0786b"
+			]
+		},
+		{
+			"version": 5,
+			"commitHash": "34dd146443d1d9fdc1be632126d296798de52372",
+			"commitMessage": "Add web-UI-wins conflict rules, staged delete support, and rebase convergence tests",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-06-08T13:33:52+08:00",
+			"branch": "conflict-resolution-rules-and-auto-merge-logic",
+			"generatedAt": "2026-06-08T05:33:52.566Z",
+			"commitType": "squash",
+			"commitSource": "plugin",
+			"summaryError": "llm-failed",
+			"transcripts": [
+				"5ea0f956-5c0d-48f3-bea5-f59df9a783b9",
+				"218ba4b6-0fa0-445f-9a2c-3e54dd2853ea"
+			],
+			"diffStats": {
+				"filesChanged": 12,
+				"insertions": 619,
+				"deletions": 89
+			},
+			"children": [
+				{
+					"version": 5,
+					"commitHash": "b83b1fa80a86fe12ebaf12a5eb6967e340d0436b",
+					"commitMessage": "Closes JOLLI-1695: Add real-git rebase convergence integration test; align NoopConflictUi to web-UI-wins",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-06-08T05:33:17.000Z",
+					"branch": "conflict-resolution-rules-and-auto-merge-logic",
+					"generatedAt": "2026-06-08T05:33:23.606Z",
+					"commitType": "commit",
+					"commitSource": "cli",
+					"transcriptEntries": 5,
+					"conversationTurns": 2,
+					"llm": {
+						"model": "unknown",
+						"inputTokens": 0,
+						"outputTokens": 0,
+						"apiLatencyMs": 0,
+						"stopReason": "error"
+					},
+					"stats": {
+						"filesChanged": 3,
+						"insertions": 202,
+						"deletions": 6
+					},
+					"diffStats": {
+						"filesChanged": 3,
+						"insertions": 202,
+						"deletions": 6
+					},
+					"summaryError": "llm-failed",
+					"transcripts": [
+						"5ea0f956-5c0d-48f3-bea5-f59df9a783b9"
+					]
+				},
+				{
+					"version": 5,
+					"commitHash": "085ce73e1082ba848f0ed1586ce20f54c0c29f50",
+					"commitMessage": "Add web-UI-wins conflict rules and staged delete support (JOLLI-1597)",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-06-08T04:50:46.000Z",
+					"branch": "conflict-resolution-rules-and-auto-merge-logic",
+					"generatedAt": "2026-06-08T04:51:07.239Z",
+					"commitType": "commit",
+					"commitSource": "plugin",
+					"transcriptEntries": 11,
+					"conversationTurns": 6,
+					"llm": {
+						"model": "unknown",
+						"inputTokens": 0,
+						"outputTokens": 0,
+						"apiLatencyMs": 0,
+						"stopReason": "error"
+					},
+					"stats": {
+						"filesChanged": 9,
+						"insertions": 417,
+						"deletions": 83
+					},
+					"diffStats": {
+						"filesChanged": 9,
+						"insertions": 417,
+						"deletions": 83
+					},
+					"summaryError": "llm-failed",
+					"transcripts": [
+						"218ba4b6-0fa0-445f-9a2c-3e54dd2853ea"
+					]
+				}
+			]
+		}
+	]
+}

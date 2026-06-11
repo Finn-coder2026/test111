@@ -1,0 +1,44 @@
+{
+	"version": 3,
+	"commitHash": "8bfdd01cc6d0486d353e0c59f8f2bf8a318db6f1",
+	"commitMessage": "Part of JOLLI-1450: Revert tools/jollimemory edits — server fix is sufficient",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-11T03:18:50.000Z",
+	"branch": "fix-cli-oauth-state",
+	"generatedAt": "2026-05-11T03:19:00.134Z",
+	"commitType": "commit",
+	"commitSource": "cli",
+	"transcriptEntries": 15,
+	"conversationTurns": 7,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 9844,
+		"outputTokens": 363,
+		"apiLatencyMs": 9781,
+		"stopReason": "end_turn"
+	},
+	"stats": {
+		"filesChanged": 2,
+		"insertions": 3,
+		"deletions": 14
+	},
+	"topics": [
+		{
+			"title": "Revert CLI tool changes after server-side fix proved sufficient",
+			"trigger": "After the end-to-end login test passed, the user clarified that the CLI tool files must not be modified — the server-side fix alone should be the complete solution.",
+			"response": "- Reverted `tools/jollimemory/src/auth/Login.ts` to its original form: removed the unconditional `client=cli` parameter and the explanatory comment block; `client=cli` reverts to being sent only on first-login (when generating a new API key)\n- Reverted `tools/jollimemory/src/auth/Login.test.ts`: removed the assertion that `client=cli` is always present in the login URL for the existing-key re-login case",
+			"decisions": "- **Server-only fix is the constraint**: The user explicitly ruled out modifying the CLI tool files, so the fix had to live entirely in the server-side routing logic — the CLI changes were unnecessary once the server correctly handled legacy re-login requests without requiring `client=cli`.\n- **Keeping CLI unchanged protects already-shipped versions**: Because the server fix covers all published CLI versions (including 0.99.0 which still carries the original bug), there is no need to ship a new CLI release or ask users to upgrade.",
+			"filesAffected": [
+				"tools/jollimemory/src/auth/Login.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1450",
+	"diffStats": {
+		"filesChanged": 2,
+		"insertions": 3,
+		"deletions": 14
+	}
+}

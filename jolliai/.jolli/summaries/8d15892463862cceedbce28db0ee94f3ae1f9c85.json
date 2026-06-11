@@ -1,0 +1,43 @@
+{
+	"version": 5,
+	"commitHash": "8d15892463862cceedbce28db0ee94f3ae1f9c85",
+	"commitMessage": "Replace SymlinkSweep with stageVault allowlist staging and vault-write lock",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-26T14:36:09.000Z",
+	"branch": "show-sync-status-in-the-same-UI",
+	"generatedAt": "2026-05-26T14:36:19.007Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 160,
+	"conversationTurns": 80,
+	"llm": {
+		"model": "unknown",
+		"inputTokens": 0,
+		"outputTokens": 0,
+		"apiLatencyMs": 0,
+		"stopReason": "error"
+	},
+	"stats": {
+		"filesChanged": 37,
+		"insertions": 3616,
+		"deletions": 1257
+	},
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 37,
+		"insertions": 3616,
+		"deletions": 1257
+	},
+	"plans": [
+		{
+			"slug": "sync-allowlist-staging-8d158924",
+			"title": "Sync staging: `git add --all` → owned-path allowlist",
+			"editCount": 83,
+			"addedAt": "2026-05-26T05:32:21.210Z",
+			"updatedAt": "2026-05-26T14:36:16.797Z"
+		}
+	],
+	"transcripts": [
+		"8d15892463862cceedbce28db0ee94f3ae1f9c85"
+	]
+}

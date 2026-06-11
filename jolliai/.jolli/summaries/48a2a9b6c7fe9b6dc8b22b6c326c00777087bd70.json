@@ -1,0 +1,207 @@
+{
+	"version": 5,
+	"commitHash": "48a2a9b6c7fe9b6dc8b22b6c326c00777087bd70",
+	"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-01T15:26:50+08:00",
+	"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+	"generatedAt": "2026-06-02T02:43:31.148Z",
+	"commitType": "rebase",
+	"commitSource": "cli",
+	"e2eTestGuide": [
+		{
+			"title": "Renamed file opens diff correctly from the Changes panel",
+			"preconditions": "Have a Git repository open in VS Code with at least one file that has been renamed (e.g. rename \"Old.ts\" to \"New.ts\") so it appears in the Changes panel with a rename indicator.",
+			"steps": [
+				"Open the Changes panel in the Jolli Memory sidebar.",
+				"Locate the renamed file (it should show both the old and new name, or a rename indicator).",
+				"Click on the renamed file entry.",
+				"Check what opens in the editor.",
+				"Verify the left side of the diff shows the file's original content (from before the rename).",
+				"Verify the right side shows the current working-tree version of the file."
+			],
+			"expectedResults": [
+				"A diff view opens without any error message (no \"Unable to resolve nonexistent file\" or similar alert).",
+				"The diff title reads something like \"New.ts (HEAD ↔ Working Tree)\".",
+				"The left (HEAD) side displays the file's content under its old name, and the right side shows the current file content."
+			]
+		},
+		{
+			"title": "Renamed file with missing source info opens safely without crashing",
+			"preconditions": "Have a Git repository open in VS Code where a renamed file appears in the Changes panel but its original (pre-rename) name cannot be determined (an edge case that can occur with certain Git configurations or partial status records).",
+			"steps": [
+				"Open the Changes panel in the Jolli Memory sidebar.",
+				"Click on a renamed file entry that has no recorded original path.",
+				"Check what opens in the editor."
+			],
+			"expectedResults": [
+				"No error message or crash appears.",
+				"The file opens directly in a normal text editor view (not a diff view), showing the current contents of the renamed file."
+			]
+		}
+	],
+	"topics": [
+		{
+			"title": "Renamed file in Changes panel crashes diff viewer with nonexistent file error",
+			"trigger": "Clicking a renamed file in the Changes panel threw a read error and never opened a diff. The error message indicated the extension was trying to read the file's new name from the repository's history, where only the old name exists.",
+			"response": "- In `vscode/src/Extension.ts`, a dedicated branch was added to the working-tree file-open handler for files with rename status. When a rename is detected, the HEAD side of the diff is built from the pre-rename path (stored in `fileStatus.originalPath`) rather than the current path. A fallback opens the working-tree file directly when no source path is recorded, avoiding the broken read entirely.\n- Two tests were added to `vscode/src/Extension.test.ts`: one asserting the HEAD side of the diff uses the old path for a rename with a recorded source, and one asserting the fallback behavior when no source path is present.",
+			"decisions": "- **Use old path for HEAD side only**: The fix mirrors the already-correct Commits panel handler, which uses the pre-rename path on the left (HEAD) side and the new path on the right (working tree). This is the only correct approach because git stores the file's content under its original name at HEAD — there is no blob at the new name until after the rename is committed.\n- **Copies deliberately excluded**: During investigation, it was considered whether files with copy status should receive the same treatment. After checking the actual git command used to populate the Changes panel, it was confirmed that the porcelain status format never emits a copy status — copy detection only exists in git's diff path, not the status path. Adding a copy branch would be dead code, so it was explicitly left out with a comment explaining why.\n- **Fallback to plain file open**: When a rename is detected but no source path is recorded, the handler opens the working-tree file directly rather than attempting a diff. This avoids re-triggering the same broken read while still giving the user access to the file, at the cost of not showing a diff for that edge case.",
+			"filesAffected": [
+				"vscode/src/Extension.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Sync command prints misleading warning about intentionally skipped internal files",
+			"trigger": "Running the memory bank sync command printed a terminal warning about \"unowned paths\" being skipped, naming internal engine files that are deliberately never staged. This read as an error to end users even though the behavior was correct and expected.",
+			"response": "- In `cli/src/sync/StageVault.ts`, the log call for the unowned-paths canary was demoted from warning level to info level, and the message text was updated to clarify that engine-internal content is an expected occupant of this bucket alongside genuine drift. The module docstring was also updated to explain the severity split between the two canary signals.\n- A regression test was added to `cli/src/sync/StageVault.test.ts` asserting that a sync run containing only bootstrap-stash paths still populates the internal report correctly but produces no console warning or error output.",
+			"decisions": "- **Info level, not warn**: Warning and error messages always reach the terminal under the CLI's output model, while info messages are suppressed in the default silent mode. Demoting to info keeps the signal available in the debug log for engineers monitoring for genuine classifier drift, while eliminating the false alarm for end users. The symlink canary was deliberately left at warning level because a symlink at a classifier-matching path is a genuine security concern that operators must see.\n- **Message text updated alongside level change**: The old message text (\"classifier drift or foreign writer\") accurately described genuine drift but was misleading when applied to expected engine-internal content. Updating the text to acknowledge both cases prevents future confusion for anyone who does encounter the message in the debug log.",
+			"filesAffected": [
+				"cli/src/sync/StageVault.ts"
+			],
+			"category": "bugfix",
+			"importance": "minor"
+		}
+	],
+	"recap": "This commit fixed a crash that occurred when a developer clicked a renamed file in the Changes panel of the Jolli Memory sidebar. The panel was requesting the file's content from the repository's history using the new filename, but the history only knows the file under its old name — so the read failed with a \"nonexistent file\" error. The fix teaches the handler to use the pre-rename filename when fetching the historical version, then diff it against the current working-tree file, matching behavior already present in the Commits panel. A second unrelated improvement was also included: a noisy warning that appeared in the terminal during memory bank sync was demoted to a quieter log level, since the paths it reported are intentionally excluded engine-internal files, not genuine errors.",
+	"diffStats": {
+		"filesChanged": 4,
+		"insertions": 134,
+		"deletions": 6
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "645f0c585391ead14c65798390e9e7885889daab",
+			"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-06-01T07:26:50.000Z",
+			"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"generatedAt": "2026-06-01T09:38:27.973Z",
+			"commitType": "amend",
+			"commitSource": "cli",
+			"transcriptEntries": 3,
+			"conversationTurns": 1,
+			"summaryError": "llm-failed",
+			"diffStats": {
+				"filesChanged": 4,
+				"insertions": 134,
+				"deletions": 6
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "c721949dc8917957a8458a673a01f2b125225726",
+					"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-06-01T07:26:50.000Z",
+					"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+					"generatedAt": "2026-06-01T09:38:27.764Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"transcriptEntries": 6,
+					"conversationTurns": 3,
+					"summaryError": "llm-failed",
+					"diffStats": {
+						"filesChanged": 5,
+						"insertions": 134,
+						"deletions": 48
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "e41b73bc00b711747fd9a7706c49f50a0e0dacd4",
+							"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-06-01T07:26:50.000Z",
+							"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+							"generatedAt": "2026-06-01T08:17:57.617Z",
+							"commitType": "amend",
+							"commitSource": "plugin",
+							"transcriptEntries": 10,
+							"conversationTurns": 5,
+							"summaryError": "llm-failed",
+							"diffStats": {
+								"filesChanged": 4,
+								"insertions": 161,
+								"deletions": 6
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "7b4d49e39b54f8cfbf159f9e2ce252316458a595",
+									"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-06-01T07:26:50.000Z",
+									"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+									"generatedAt": "2026-06-01T07:38:07.915Z",
+									"commitType": "amend",
+									"commitSource": "plugin",
+									"transcriptEntries": 3,
+									"conversationTurns": 1,
+									"summaryError": "llm-failed",
+									"diffStats": {
+										"filesChanged": 4,
+										"insertions": 131,
+										"deletions": 6
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "c7f20cada00ce7b849c7342f7a839ffee7dd24d0",
+											"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-06-01T07:26:50.000Z",
+											"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+											"generatedAt": "2026-06-01T07:27:09.105Z",
+											"commitType": "commit",
+											"commitSource": "cli",
+											"transcriptEntries": 41,
+											"conversationTurns": 20,
+											"llm": {
+												"model": "claude-sonnet-4-6",
+												"inputTokens": 14365,
+												"outputTokens": 680,
+												"apiLatencyMs": 18057,
+												"stopReason": null,
+												"source": "jolli-proxy"
+											},
+											"stats": {
+												"filesChanged": 2,
+												"insertions": 74,
+												"deletions": 1
+											},
+											"diffStats": {
+												"filesChanged": 2,
+												"insertions": 74,
+												"deletions": 1
+											}
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 25052,
+		"outputTokens": 1105,
+		"apiLatencyMs": 30674,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"transcriptEntries": 63,
+	"conversationTurns": 30,
+	"transcripts": [
+		"645f0c585391ead14c65798390e9e7885889daab",
+		"c721949dc8917957a8458a673a01f2b125225726",
+		"e41b73bc00b711747fd9a7706c49f50a0e0dacd4",
+		"7b4d49e39b54f8cfbf159f9e2ce252316458a595",
+		"c7f20cada00ce7b849c7342f7a839ffee7dd24d0"
+	]
+}

@@ -1,0 +1,151 @@
+{
+	"version": 1,
+	"commitHash": "815e433daa487d31fabb54cb5fb340e4bd2218f9",
+	"commitMessage": "Fix SSH/https transport split by folding git remotes to canonical https form",
+	"commitDate": "2026-06-11T06:16:13.000Z",
+	"planSlug": "clever-percolating-wirth-815e433d",
+	"originalSlug": "clever-percolating-wirth",
+	"summary": "Developer implemented graceful client diagnostics for non-JSON 2xx sync failures by enriching error body with HTTP status, content-type, and response snippet; also fixed duplicate repo entries when SSH and HTTPS remotes point to the same repository by folding SSH transports to HTTPS form across both local folder resolution and vault identity normalization.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Add module constant BODY_SNIPPET_LIMIT and helper function describeResponseBody in BackendClient.ts",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Replace non-JSON 2xx throw to use describeResponseBody helper, keeping message unchanged",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Use describeResponseBody helper for generic non-ok body errors for parity",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "Extend BackendClient.test.ts to assert enriched body with status, content-type, and snippet",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "Run npm run all and verify coverage floor is maintained",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "Extract SSH→HTTPS transport folding logic to shared KBPathResolver.foldGitTransportToHttps",
+			"status": "completed",
+			"note": "Implemented in KBPathResolver.ts as exportable function that folds git@host:path, ssh://[user@]host[:port]/path, git+ssh://, and git:// into https://host/path form. SCP form requires user@ prefix to prevent Windows drive paths (C:/repos/foo) and bare names containing colons from being mangled into fake URLs. Shared between local folder-reuse predicate (isSameRepo) and vault identity normalizer (RepoIdentity.normalizeGitUrl) so both sides answer 'is this the same repo?' identically across SSH/HTTPS clones."
+		},
+		{
+			"id": "7",
+			"description": "Update RepoIdentity.normalizeGitUrl to use shared foldGitTransportToHttps",
+			"status": "completed",
+			"note": "RepoIdentity.ts now imports and uses foldGitTransportToHttps from KBPathResolver, eliminating the local duplicate. This ensures vault identity and local folder resolution use one canonical equivalence relation. Conversation topic 1 confirmed this design: 'Single canonical form chosen over transport-agnostic stripping' — HTTPS form chosen because most users clone via HTTPS, minimizing rows needing rewrite on upgrade."
+		},
+		{
+			"id": "8",
+			"description": "Update KBPathResolver.normalizeRemoteUrl to use foldGitTransportToHttps",
+			"status": "completed",
+			"note": "KBPathResolver.normalizeRemoteUrl now calls foldGitTransportToHttps before stripping .git and lowercasing. This fixes the local folder split: users switching remote from SSH to HTTPS on the same machine now reuse the existing folder instead of creating jolli-2. Conversation topic 2 noted this was deferred initially but user requested it be handled, so it was added in the second implementation pass."
+		},
+		{
+			"id": "9",
+			"description": "Add canonicalizeRepoIdentity function to re-normalize persisted identity strings",
+			"status": "completed",
+			"note": "Exported from RepoIdentity.ts; wraps normalizeGitUrl to fold legacy SCP-form rows (git@github.com:owner/repo) to HTTPS form. Used by RepoMapping to heal stored files written before SSH→HTTPS folding was implemented."
+		},
+		{
+			"id": "10",
+			"description": "Add canonicalizeRepoMapping function to collapse duplicate rows and re-normalize identities",
+			"status": "completed",
+			"note": "New function in RepoMapping.ts that normalizes every row's repoIdentity and collapses rows folding to the same identity. Returns {merged, changed} so callers skip persist on steady-state. When collapsing rows disagree on folder, later row wins — arbitrary but deterministic, and the affected repo's own sync round rewrites to authoritative KBPathResolver pick anyway. Conversation topic 1 decision: 'Additive-only reconcile with ambiguity skip' — never removes rows because index is shared across devices via git."
+		},
+		{
+			"id": "11",
+			"description": "Update mergeRepoMapping to canonicalize rows at union entry point",
+			"status": "completed",
+			"note": "mergeRepoMapping now canonicalizes both local and remote rows as they enter the union, so SSH-style rows from older clients fold into this client's HTTPS row for the same repo instead of surviving as duplicates. Prevents old clients from re-introducing style duplicates after merge."
+		},
+		{
+			"id": "12",
+			"description": "Add scanFolderIdentities to derive identity from on-disk folder configs",
+			"status": "completed",
+			"note": "New async function in RepoMapping.ts that scans memoryBankRoot for repo folders and derives each one's repoIdentity from persisted config.json. Skips dot-prefixed entries, folders with no readable config, and folders with no derivable identity. Returns empty list (never throws) when root can't be read. Used by reconcile pass so repos.json can be brought in line with folders actually on disk."
+		},
+		{
+			"id": "13",
+			"description": "Add reconcileMappingAdditive to bring repos.json in line with on-disk folders",
+			"status": "completed",
+			"note": "New function in RepoMapping.ts that additively updates mapping with scanned on-disk folders. Never removes existing rows (shared across devices), skips identities backed by >1 local folder (deferred to per-repo authoritative path), returns {merged, changed: false} on no-op so callers skip write. Conversation topic 1: 'Additive-only reconcile with ambiguity skip' — handles migrate-to-fresh-folder case where old and new folders share one remoteUrl."
+		},
+		{
+			"id": "14",
+			"description": "Integrate canonicalize and reconcile passes into SyncEngine.mintFresh",
+			"status": "completed",
+			"note": "SyncEngine.ts now calls canonicalizeRepoMapping and reconcileMappingAdditive before resolveOrAssignFolder. Persist condition checks canon.changed || reconcile.changed || resolved.updatedMapping !== null. Existing two-row duplicates in vault are auto-healed on next sync; on-disk folders missing from repos.json are added back. Log message updated to surface which pass triggered the write."
+		},
+		{
+			"id": "15",
+			"description": "Add Kotlin port of foldGitTransportToHttps to IntelliJ KBPathResolver",
+			"status": "completed",
+			"note": "intellij/src/main/kotlin/ai/jolli/jollimemory/core/KBPathResolver.kt now includes foldGitTransportToHttps with same regex logic as TypeScript. Comment explicitly marks it as lockstep with TS implementation because both IDEs resolve folders in same Memory Bank and divergent folding would split folders. Conversation topic 2 flagged this requirement: 'IntelliJ port required alongside the TypeScript change' — both must stay synchronized."
+		},
+		{
+			"id": "16",
+			"description": "Update KBPathResolver.normalizeRemoteUrl in Kotlin to use foldGitTransportToHttps",
+			"status": "completed",
+			"note": "Kotlin normalizeRemoteUrl now calls foldGitTransportToHttps before trimming and lowercasing, matching TS behavior. Ensures both IDEs treat SSH and HTTPS clones of same repo as identical for local folder reuse."
+		},
+		{
+			"id": "17",
+			"description": "Add test cases for RepoIdentity SSH/HTTPS folding and canonicalization",
+			"status": "completed",
+			"note": "RepoIdentity.test.ts updated: flipped three existing assertions that expected 'SCP form stays as-is', added 12 new cases covering SSH≡HTTPS equivalence, host lowercasing, absolute-path distinction preservation, non-URL passthrough (Windows paths, bare names), and canonicalize collapse/idempotence/sorting. All pass with coverage ≥97%."
+		},
+		{
+			"id": "18",
+			"description": "Add test cases for RepoMapping canonicalize, merge, and reconcile functions",
+			"status": "completed",
+			"note": "RepoMapping.test.ts extended with 20+ new cases: canonicalizeRepoMapping collapse/no-op/sort, mergeRepoMapping cross-style fold, scanFolderIdentities config parsing and skip logic, reconcileMappingAdditive add/idempotent/preserve-peer-rows/ambiguity-skip. All pass."
+		},
+		{
+			"id": "19",
+			"description": "Add test cases for KBPathResolver SSH/HTTPS folder reuse in TypeScript",
+			"status": "completed",
+			"note": "KBPathResolver.test.ts now includes test 'reuses the folder across clone transports (stored SSH, live https — and vice versa)' verifying that switching remote from SSH to HTTPS (or vice versa) reuses the same folder instead of creating -2 variant."
+		},
+		{
+			"id": "20",
+			"description": "Add test cases for KBPathResolver SSH/HTTPS folder reuse in Kotlin",
+			"status": "completed",
+			"note": "KBPathResolverTest.kt includes two new tests: 'reuses folder when stored SSH remote matches the https clone' and 'reuses folder when stored https remote matches the ssh clone', verifying Kotlin implementation matches TS behavior."
+		},
+		{
+			"id": "21",
+			"description": "Hide auto-sync toggle in VS Code Settings panel",
+			"status": "completed",
+			"note": "SettingsHtmlBuilder.ts added hidden class to #syncAutoGroup div. Chose hiding over deletion to protect users who already saved enabled state — removing DOM would cause settings save script to write false on next save, quietly disabling auto-sync. Conversation topic 3 decision: 'Hiding rather than removing the DOM element was chosen to protect users who had already saved an enabled state.'"
+		},
+		{
+			"id": "22",
+			"description": "Run full test suite and verify coverage floor maintained",
+			"status": "completed",
+			"note": "CLI tests 5292 pass (4 new), VS Code 3069 pass, lint/typecheck/build all green, coverage ≥97% maintained. Kotlin tests not verified locally (no JDK) but code is line-by-line port of TS regex logic, low risk."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 33659,
+		"outputTokens": 2745,
+		"apiLatencyMs": 32985,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

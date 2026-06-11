@@ -1,0 +1,64 @@
+{
+	"version": 5,
+	"commitHash": "1d4b19d5167e6d52389edfc3694b417c83102281",
+	"commitMessage": "Replace SymlinkSweep with stageVault allowlist staging and vault-write lock",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-26T14:36:09.000Z",
+	"branch": "show-sync-status-in-the-same-UI",
+	"generatedAt": "2026-05-26T22:55:20.872Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"transcriptEntries": 10,
+	"conversationTurns": 5,
+	"plans": [
+		{
+			"slug": "sync-allowlist-staging-8d158924",
+			"title": "Sync staging: `git add --all` → owned-path allowlist",
+			"editCount": 83,
+			"addedAt": "2026-05-26T05:32:21.210Z",
+			"updatedAt": "2026-05-26T14:36:16.797Z"
+		}
+	],
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 37,
+		"insertions": 3630,
+		"deletions": 1261
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "8d15892463862cceedbce28db0ee94f3ae1f9c85",
+			"commitMessage": "Replace SymlinkSweep with stageVault allowlist staging and vault-write lock",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-26T14:36:09.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-26T14:36:19.007Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 160,
+			"conversationTurns": 80,
+			"llm": {
+				"model": "unknown",
+				"inputTokens": 0,
+				"outputTokens": 0,
+				"apiLatencyMs": 0,
+				"stopReason": "error"
+			},
+			"stats": {
+				"filesChanged": 37,
+				"insertions": 3616,
+				"deletions": 1257
+			},
+			"diffStats": {
+				"filesChanged": 37,
+				"insertions": 3616,
+				"deletions": 1257
+			}
+		}
+	],
+	"transcripts": [
+		"1d4b19d5167e6d52389edfc3694b417c83102281",
+		"8d15892463862cceedbce28db0ee94f3ae1f9c85"
+	]
+}

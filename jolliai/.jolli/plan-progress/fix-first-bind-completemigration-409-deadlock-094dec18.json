@@ -1,0 +1,49 @@
+{
+	"version": 1,
+	"commitHash": "094dec18d6cb77027e02eec255b5eacc71ba35ca",
+	"commitMessage": "Fix completeMigration defer to also guard born-but-unpushed HEAD",
+	"commitDate": "2026-06-01T02:15:29.000Z",
+	"planSlug": "fix-first-bind-completemigration-409-deadlock-094dec18",
+	"originalSlug": "fix-first-bind-completemigration-409-deadlock",
+	"summary": "The developer investigated and fixed a first-bind completeMigration 409 deadlock caused by bootstrap merge creating a local-only HEAD before the migration gate ran, then built and installed the VS Code extension to test the fix.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Fix tryCompleteMigration defer guard in cli/src/sync/SyncEngine.ts to test real remote-ancestry condition instead of proxy !hasHead()",
+			"status": "completed",
+			"note": "The fix was implemented exactly as planned: replaced `!hasHead()` with `isAncestor('HEAD', refs/remotes/origin/<defaultBranch>)` to cover both unborn HEAD and born-but-unpushed HEAD cases. The decision to ride existing defer→push→7a-retry machinery rather than adding a new push step inside the gate was explicitly discussed and chosen to keep the fix minimal and avoid duplicating push logic. The stale `/* v8 ignore */` comment was also removed as planned since the defer block is now genuinely reachable."
+		},
+		{
+			"id": "2",
+			"description": "Add new regression test for 'defers completeMigration when HEAD is born but not yet pushed (bootstrap-merge 409 deadlock fix)'",
+			"status": "completed",
+			"note": "The regression test was added exactly as specified: docs=0, hasHead returns true, isAncestor returns false on the gate call then true on the 7a retry, asserting synced state, completeMigration called exactly once, and isAncestor consulted. This closes the integration seam gap between bootstrap merge and first-bind migration that had no end-to-end test."
+		},
+		{
+			"id": "3",
+			"description": "Update 8 existing tests that relied on unrealistic mock default (hasHead:true + isAncestor:false) while asserting completeMigration was called",
+			"status": "completed",
+			"note": "All 8 affected tests were updated with isAncestor: vi.fn(async () => true) and explanatory comments. The decision to update rather than leave them was deliberate: leaving them would have meant the test suite actively validated the deadlock scenario as correct behavior. The transcript notes these tests were discovered by running the suite after the fix and seeing them fail, which confirmed they had been encoding pre-fix behavior as expected."
+		},
+		{
+			"id": "4",
+			"description": "Verification: npm run lint, typecheck, src/sync/ suite 834/834 pass, full --coverage gate",
+			"status": "in_progress",
+			"note": "Lint and typecheck were confirmed clean, and the 834/834 sync suite pass was verified (with GIT_CONFIG override for the environmental safe.bareRepository failure). However, the full --coverage gate run was killed mid-execution (task notification shows 'killed' status) before results were confirmed, so the 97%/96% threshold verification was not completed. The developer noted this was the only remaining step when interrupted."
+		},
+		{
+			"id": "5",
+			"description": "Immediate recovery for stuck /home/foste/mbank2: git push origin main to unstick the deadlock",
+			"status": "not_started",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 19945,
+		"outputTokens": 795,
+		"apiLatencyMs": 18936,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

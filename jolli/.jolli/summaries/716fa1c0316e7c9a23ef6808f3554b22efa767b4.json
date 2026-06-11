@@ -1,0 +1,106 @@
+{
+	"version": 5,
+	"commitHash": "716fa1c0316e7c9a23ef6808f3554b22efa767b4",
+	"commitMessage": "Fix history panel rename-tracking, copy-boundary scoping, and git-backing docId routing",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-10T08:39:57.000Z",
+	"branch": "fix-history-and-diff-issue",
+	"generatedAt": "2026-06-10T08:41:21.774Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 36,
+	"conversationTurns": 18,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 69565,
+		"outputTokens": 2206,
+		"apiLatencyMs": 53705,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 10,
+		"insertions": 1083,
+		"deletions": 206
+	},
+	"topics": [
+		{
+			"title": "History panel rename tracking: show correct diff across file renames",
+			"trigger": "When a file had been renamed, clicking older versions in the Version History panel either showed a 404 error or displayed the wrong diff. The panel could not find the file's content at commits that predated the rename.",
+			"response": "- Added `resolveBackingPathAtCommit` to `GitBackingMirror.ts` and `resolveMirrorPathAtCommit` to `JolliVaultGitMirror.ts`: both walk the `--follow` rename chain from the current tip down to the target commit, returning the name the file had at that point in history. An `atParent` option additionally applies the target commit's own rename, yielding the name on the parent side — needed when a pagination cursor starts at `<sha>^` across a rename boundary.\n- Updated the git-backing and vault history readers in `DocHistoryRouter.ts` to call these resolvers before every `readFileAtCommit` and `readPreviousFile` call, so the correct historical path is used for both the clicked version and its predecessor diff.\n- Added corresponding tests in `GitBackingMirror.test.ts` and `JolliVaultGitMirror.test.ts` covering the rename-commit boundary, pre-rename commits, the `atParent` flag, and the fallback when a SHA is not on the chain.",
+			"decisions": "- **Single walk, no extra git calls**: the rename chain is resolved by replaying the `--follow --name-status` log that git already produces, rather than issuing a separate `git diff-tree` or `git show` per commit. This keeps the per-click latency flat and avoids a second round-trip to the mirror for every history detail request.\n- **`atParent` flag on the same resolver**: rather than a separate function for the parent-side name, an option on the same resolver applies the target commit's own rename entry before returning. This keeps the two cases (commit-side and parent-side) in one place and makes the pagination cursor logic explicit at the call site.",
+			"filesAffected": [
+				"backend/src/util/GitBackingMirror.ts",
+				"backend/src/util/JolliVaultGitMirror.ts",
+				"backend/src/router/DocHistoryRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "History panel copy-boundary scoping: stop listing unrelated commits",
+			"trigger": "The Version History panel sometimes listed commits where the file did not exist at all. Clicking those entries produced a \"file not found\" error. This happened when git's similarity detection mistakenly chained a file's history into a completely unrelated file.",
+			"response": "- Added `findBackingCopyBoundary` in `GitBackingMirror.ts` and `findMirrorCopyBoundary` in `JolliVaultGitMirror.ts`: each runs `git log --follow --diff-filter=C -n1` to find the most recent commit where the file's `--follow` chain records a copy event — the point where this file's incarnation began.\n- Updated `listBackingCommits` and `listMirrorCommits` to run the deletion probe and the new copy probe in parallel, then pass both as `^<rev>` exclusions to the main `git log`. The copy commit itself is kept in history (`^<copy>^` excludes only its ancestors); plain renames are not treated as boundaries.\n- Updated tests in both mirror test files to reflect the new two-probe call sequence and assert the correct exclusion arguments.",
+			"decisions": "- **Copy boundary, not rename boundary**: only copy (`C`) events are treated as the start of a new incarnation; rename (`R`) events are not. A renamed file legitimately carries its full history across the rename, while a copy event means the file was created from another source — commits behind that point belong to the source file, not this one.\n- **Parallel probes**: the deletion and copy boundary probes are independent git queries, so they run concurrently. This avoids adding latency to every history list request even though most files will have neither boundary.",
+			"filesAffected": [
+				"backend/src/util/GitBackingMirror.ts",
+				"backend/src/util/JolliVaultGitMirror.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Git-backing history now routed by document ID instead of path",
+			"trigger": "The Version History panel for git-backed spaces sent the file path from the browser to the backend to look up history. This caused a double-prefix bug when a space had a root path configured, and made the panel dependent on the editor finishing its load before history could be fetched.",
+			"response": "- Added `resolveGitBackingHistoryTarget` in `DocHistoryRouter.ts`: looks up the document's database row by its ID, verifies the caller has access to the space, and reads the canonical repository path from the row's stored metadata — the client no longer sends a path.\n- Replaced the shared `handleGitSpaceDetail` handler with two separate handlers: `handleGitBackingDetailByDocId` (accepts `git-backing-<sha>?docId=`) and the simplified vault handler (retains `vault-<sha>?jrn=&path=`). Added `dispatchGitBackingHistoryListByDocId` to intercept list requests for git-backed documents before they fall through to the database history branch.\n- Updated `HistoryPanel.tsx` so git-backing spaces query history by document ID (matching the DB-backed path), while vault spaces continue using the editor store's live document for the `(jrn, path)` pair. The stale-editor guard that previously blocked git-backing list requests was removed.",
+			"decisions": "- **Document ID as the sole key for git-backing**: git-backing documents are materialized database rows, so the server already has the authoritative repository path. Sending the path from the browser was redundant and error-prone — the root-path double-prefix bug was a direct consequence. Vault documents have no database rows, so they retain the `(jrn, path)` form.\n- **Explicit rejection of the old path-based form for git-backing**: a `(jrn, path)` list request against a git-backing space now returns a 400 error rather than attempting to guess a mirror layout. This makes the client contract unambiguous and surfaces mismatches immediately.\n- **Separate detail handlers instead of a unified one**: splitting vault and git-backing detail into distinct handlers removes the prefix-vs-space-type consistency check that the unified handler needed, and makes each handler's input contract self-contained and easier to test.",
+			"filesAffected": [
+				"backend/src/router/DocHistoryRouter.ts",
+				"frontend/src/ui/rail/HistoryPanel.tsx"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "History panel no longer freezes on previous document after switching",
+			"trigger": "When a user switched from one document to another while the Version History panel was open, the panel continued showing the old document's history. The panel would not update until the page was refreshed.",
+			"response": "- Updated `InfiniteScroll.tsx` to introduce a generation counter: each initial load increments the counter and owns it; responses from superseded loads are discarded when they resolve. The loading guard that previously blocked all concurrent loads now only queues pagination requests, allowing a new initial load to fire immediately when the data source changes.\n- Updated `HistoryPanel.tsx` to remove the stale-editor guard for git-backing spaces (now that history is keyed by document ID, the panel follows `selectedDocId` directly without waiting for the editor to hydrate).",
+			"decisions": "- **Generation counter over cancellation**: rather than cancelling the in-flight request when the document switches, the component lets it complete but discards its result if a newer generation has started. This avoids the complexity of abort signal propagation through the fetch layer while still preventing stale results from overwriting the current list.",
+			"filesAffected": [
+				"frontend/src/components/ui/InfiniteScroll.tsx",
+				"frontend/src/ui/rail/HistoryPanel.tsx"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "Version History in git-backed and personal vault spaces received several interconnected fixes. Files that had been renamed now show correct diffs across the rename boundary: the history panel resolves the name a file had at each historical commit before reading its content, so clicking any version in the list produces the right comparison rather than a \"file not found\" error. The diff for each version now shows what that version introduced relative to its predecessor, and the predecessor lookup correctly crosses rename boundaries in both directions.\n\nThe history list itself was also corrected to stop including commits where the file did not exist. Git's similarity detection can mistakenly chain a file's history into an unrelated file; the backend now detects the point where each file's current incarnation began and excludes earlier, unrelated commits from the list.\n\nFor git-backed spaces specifically, the history panel now queries by document identity rather than by file path. This eliminated a bug where spaces with a configured root path would silently produce empty history, and it also means the panel follows document switches immediately — switching documents while the history panel is open now updates the list at once rather than freezing on the previous document's history.",
+	"diffStats": {
+		"filesChanged": 10,
+		"insertions": 1083,
+		"deletions": 206
+	},
+	"plans": [
+		{
+			"slug": "convert-all-company-personal-jollimemor-streamed-catmull-716fa1c0",
+			"title": "设计方案：Company / JolliMemory 空间改造为 git-backed 存储",
+			"addedAt": "2026-06-02T06:32:43.203Z",
+			"updatedAt": "2026-06-10T08:40:52.453Z"
+		},
+		{
+			"slug": "vectorized-growing-rose-716fa1c0",
+			"title": "Fix version-history restore + change diff semantics",
+			"addedAt": "2026-06-08T10:47:42.998Z",
+			"updatedAt": "2026-06-10T08:40:52.463Z"
+		},
+		{
+			"slug": "ticklish-dancing-petal-716fa1c0",
+			"title": "统一后端 git-CLI 封装:把 vault 与所有直接 git 调用并入单一执行层",
+			"addedAt": "2026-06-08T11:19:34.359Z",
+			"updatedAt": "2026-06-10T08:40:52.473Z"
+		}
+	],
+	"transcripts": [
+		"7106430a-e836-45e0-8900-d8d9392fdd1a"
+	]
+}

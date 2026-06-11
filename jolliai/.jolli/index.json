@@ -1,0 +1,894 @@
+{
+	"version": 3,
+	"entries": [
+		{
+			"commitHash": "01de9f4d84d3fe09e2a11dea3d5aa5d4bda36515",
+			"parentCommitHash": "8f5b5d4abf3fc917eff72b438f484b53e121ca7a",
+			"treeHash": "36be881c8687849f1bae555048f9c3c3c868b192",
+			"commitType": "commit",
+			"commitMessage": "Remove eager sync round on StatusOrchestrator.start()",
+			"commitDate": "2026-05-26T01:14:05.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-26T01:14:09.066Z"
+		},
+		{
+			"commitHash": "023703d4fc25e9bc030d1a3fe74ad8e882f48a47",
+			"parentCommitHash": "c82f6b9dc858e0663071a75b7c74bd4a4b1923ad",
+			"treeHash": "10f98c96baf9539f5de51e2538e08fc6a9e08b11",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T12:44:05.344Z"
+		},
+		{
+			"commitHash": "06433e85097e026dcd7478c42714004c4c1798c0",
+			"parentCommitHash": "a54ac4d38963e870691a202ba4fb0fb71f148e57",
+			"treeHash": "35e0d16f67f50ca202820b7f42dd3bb2a8804015",
+			"commitType": "amend",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T16:18:06.017Z"
+		},
+		{
+			"commitHash": "094dec18d6cb77027e02eec255b5eacc71ba35ca",
+			"parentCommitHash": "7c3bba4ff27e486d587111160749d1afa8d864e7",
+			"treeHash": "439bf665c747716b324c3d081ce69aed4ac1cb76",
+			"commitType": "commit",
+			"commitMessage": "Fix completeMigration defer to also guard born-but-unpushed HEAD",
+			"commitDate": "2026-06-01T02:15:29.000Z",
+			"branch": "fix-first-bind-completemigration-409",
+			"generatedAt": "2026-06-01T02:16:12.860Z"
+		},
+		{
+			"commitHash": "0ebea0bcdaa0bc04c7a3af50907dc7c06b524eb1",
+			"parentCommitHash": "023703d4fc25e9bc030d1a3fe74ad8e882f48a47",
+			"treeHash": "d1bb6be45e2da9f04fe53e1614005acd2a274594",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T11:07:50.419Z"
+		},
+		{
+			"commitHash": "13d7d56044000f07c04847a86d02df5bd84f310e",
+			"parentCommitHash": null,
+			"treeHash": "e5ff6e27486c5edc1489bc0c66fe739dd6bd4d85",
+			"commitType": "commit",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T08:26:06.000Z",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-27T08:26:11.705Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 3,
+				"insertions": 133,
+				"deletions": 62
+			}
+		},
+		{
+			"commitHash": "1a266434a02dbcc3c75bda026cbae273638011b0",
+			"parentCommitHash": "b573d871739b8bccc8494e3eb866b4bfcc9af3b5",
+			"treeHash": "9670cc82a43ac055a8dedaa4d564a205caa394f9",
+			"commitType": "amend",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T12:01:55.423Z"
+		},
+		{
+			"commitHash": "1ad72214f7e9291c3071bae201bb9d4ff460b763",
+			"parentCommitHash": "53a899697fec6e64cc9e3760625ff74daae606c5",
+			"treeHash": "49446e5f853d3a67c72c2c446ca18ccc2a88b630",
+			"commitType": "rebase",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T16:26:06+08:00",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-29T07:56:28.788Z"
+		},
+		{
+			"commitHash": "1cc807b3f9e601ad3b1e6618f9dd0746a5f41283",
+			"parentCommitHash": "472460f2d01526adc4022d6832ab71216f9ce765",
+			"treeHash": "851ff76edf3ceac46cb81e991e77195cca63b6a0",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T09:50:36.859Z"
+		},
+		{
+			"commitHash": "1d4b19d5167e6d52389edfc3694b417c83102281",
+			"parentCommitHash": "d3fe14e313aa4c8a7e398bc09f52846b64251c06",
+			"treeHash": "ea60ac1ed4ffa366bdc5474cfeaa55c697a31419",
+			"commitType": "amend",
+			"commitMessage": "Replace SymlinkSweep with stageVault allowlist staging and vault-write lock",
+			"commitDate": "2026-05-26T14:36:09.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-26T22:55:20.872Z"
+		},
+		{
+			"commitHash": "1df3e3ae7f4516fb360195a93f01048396c5f336",
+			"parentCommitHash": null,
+			"treeHash": "1e02a90d6c405faadd74acb394eaee94cc2b559d",
+			"commitType": "commit",
+			"commitMessage": "Add stale rebase and lock-file self-heal to SyncEngine and GitClient",
+			"commitDate": "2026-05-25T12:10:16.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-25T12:10:21.078Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 6,
+				"insertions": 437,
+				"deletions": 15
+			}
+		},
+		{
+			"commitHash": "220758b95d5c296b3f4ed20b2be6cb804f969940",
+			"parentCommitHash": "2d44a0a5eea67f93922823eb4270d74574b09185",
+			"treeHash": "ad35b030ac6d7b8005b6eaa186761b7c43955ced",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T07:16:09.866Z"
+		},
+		{
+			"commitHash": "256c71df2a64295cf06fd5780172454dacd48279",
+			"parentCommitHash": "ce2caba004cfcec46176f0d903d2aeb63d9195ef",
+			"treeHash": "f694ff419a3008f83cf26c27393a3c8e5c2fed84",
+			"commitType": "commit",
+			"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+			"commitDate": "2026-05-21T06:27:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T06:28:00.045Z"
+		},
+		{
+			"commitHash": "27daef80de607d111e8cfef34d7efe5b0b9b2247",
+			"parentCommitHash": "81ec2367f1fba735ad71a665a8c447827e3975a2",
+			"treeHash": "59729fa71a00993518782520a9a3b67ccf31f627",
+			"commitType": "rebase",
+			"commitMessage": "Add network error classification, auto-reconcile dirty vault, and onLockedWait UI feedback to sync engine",
+			"commitDate": "2026-05-20T10:52:49+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T08:40:55.006Z"
+		},
+		{
+			"commitHash": "2d23304d221287b3cee16ae2468ac9bec2dce5f1",
+			"parentCommitHash": "81ec2367f1fba735ad71a665a8c447827e3975a2",
+			"treeHash": "b1fd82cba74dcd2074a1e7f891a423ed96d8ce8c",
+			"commitType": "rebase",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T12:55:22+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T08:40:55.081Z"
+		},
+		{
+			"commitHash": "2d44a0a5eea67f93922823eb4270d74574b09185",
+			"parentCommitHash": "f15106724f896c8ddf65d58defd6fd298feb10b4",
+			"treeHash": "3b80cafa72bea27ea3514902ca2cdb4a32e8ce50",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T07:48:57.055Z"
+		},
+		{
+			"commitHash": "2e81f96d35d140d65429e34fc74b0c2baf508cdc",
+			"parentCommitHash": "3a9270ebc60fad410373cb88c76121f74e7d477c",
+			"treeHash": "0ed00e3ba2d8c709f548a8ebcbed250bfe583105",
+			"commitType": "rebase",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T16:26:06+08:00",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-29T03:43:52.530Z"
+		},
+		{
+			"commitHash": "347946f7108137a1e665988855a61360acef93a3",
+			"parentCommitHash": "66e5261a503e55be1c9863dc0619ff9bc26b732a",
+			"treeHash": "77f7a8d40702aae03d056f188af91602dbc108fe",
+			"commitType": "rebase",
+			"commitMessage": "Closes JOLLI-1563: Overhaul sync engine with GitClient, conflict recovery, and security hardening",
+			"commitDate": "2026-05-21T16:41:18+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T02:29:08.128Z"
+		},
+		{
+			"commitHash": "3a2cca6004a80386c2c37fa8709d82f39e85c138",
+			"parentCommitHash": "accc60dd4ef95b8868ca9315a5f2ed0a03de67c0",
+			"treeHash": "8b985467e2221f28b02c898a2a446f8600985a78",
+			"commitType": "commit",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T04:56:24.081Z"
+		},
+		{
+			"commitHash": "3a9270ebc60fad410373cb88c76121f74e7d477c",
+			"parentCommitHash": "825e4e8b04e0f542d7ff9cfa9ad4da71294139db",
+			"treeHash": "6703a6f34a07eaa60224cc77b1e964d75e1994d2",
+			"commitType": "amend",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T08:26:06.000Z",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-29T06:02:12.654Z"
+		},
+		{
+			"commitHash": "3efa1899eec8e9abd12a35092e57e8179da6cca0",
+			"parentCommitHash": "27daef80de607d111e8cfef34d7efe5b0b9b2247",
+			"treeHash": "ffdb130c8a912273a5c4adea0a20301236824875",
+			"commitType": "rebase",
+			"commitMessage": "Add network error classification, auto-reconcile dirty vault, and onLockedWait UI feedback to sync engine",
+			"commitDate": "2026-05-20T10:52:49+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T07:52:55.450Z"
+		},
+		{
+			"commitHash": "3fc373e778ed2911a3efe10e64d38917fc307f2a",
+			"parentCommitHash": "3efa1899eec8e9abd12a35092e57e8179da6cca0",
+			"treeHash": "ba15591b0c52344ef6553a10fd4607a3f3584845",
+			"commitType": "commit",
+			"commitMessage": "Add network error classification, auto-reconcile dirty vault, and onLockedWait UI feedback to sync engine",
+			"commitDate": "2026-05-20T02:52:49.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T02:54:59.286Z"
+		},
+		{
+			"commitHash": "42c104307e7fd56f79644168999ab27d12c1ee7c",
+			"parentCommitHash": "81ec2367f1fba735ad71a665a8c447827e3975a2",
+			"treeHash": "2d62525b679659c3550dd17b5bebcb175b25e3ee",
+			"commitType": "rebase",
+			"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+			"commitDate": "2026-05-19T18:38:18+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T08:40:54.935Z"
+		},
+		{
+			"commitHash": "472460f2d01526adc4022d6832ab71216f9ce765",
+			"parentCommitHash": "0ebea0bcdaa0bc04c7a3af50907dc7c06b524eb1",
+			"treeHash": "d9c0fa0f8558af7d02c7fa09384159ec014ef92b",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T09:59:16.748Z"
+		},
+		{
+			"commitHash": "4f85f828f9deee1aaafcf2ea246376b7aac3729d",
+			"parentCommitHash": "bf6d97600d015d0552f272921854d8bc75c53c69",
+			"treeHash": "d4522cdc7661747fd03c6beb0c6d1131481dfac6",
+			"commitType": "squash",
+			"commitMessage": "Add sync phase indicators and self-healing rebase/lock-file logic",
+			"commitDate": "2026-05-25T23:41:52+08:00",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-25T15:41:52.898Z"
+		},
+		{
+			"commitHash": "53a899697fec6e64cc9e3760625ff74daae606c5",
+			"parentCommitHash": null,
+			"treeHash": "4b4d414b590c7d1152ca7f723b3ce0d239bd82ae",
+			"commitType": "amend",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T08:26:06.000Z",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-29T11:52:00.646Z",
+			"topicCount": 9,
+			"diffStats": {
+				"filesChanged": 31,
+				"insertions": 2460,
+				"deletions": 119
+			}
+		},
+		{
+			"commitHash": "541d00e4ede7f6f137c7297a2e9d7172079b49d6",
+			"parentCommitHash": "78590a2f48e7d417ed2dd0398cc8fe90e6bb9526",
+			"treeHash": "faf171f5d438aad1d08a0d2e947de713387fa338",
+			"commitType": "amend",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitDate": "2026-05-22T06:08:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T07:47:44.146Z"
+		},
+		{
+			"commitHash": "58b515b17bd8e2041c3d9b2c51ea636443a3b116",
+			"parentCommitHash": "b414dac3a5ff5a7f8265406ce985ede6987e461a",
+			"treeHash": "6b59cd3ab94b99e19c378ef4ad89473035499f59",
+			"commitType": "amend",
+			"commitMessage": "Overhaul sync engine with security hardening, conflict recovery, and CLI support",
+			"commitDate": "2026-05-22T02:29:33.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T02:52:33.198Z"
+		},
+		{
+			"commitHash": "64a71f58c970525619282bb45f0b7dad218b698a",
+			"parentCommitHash": "1a266434a02dbcc3c75bda026cbae273638011b0",
+			"treeHash": "4a9c77c1ca31ac0c526b7fed8e594cfe6c172457",
+			"commitType": "commit",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T10:48:49.005Z"
+		},
+		{
+			"commitHash": "6670f007da825203e9aa61fb565c23f640376e36",
+			"parentCommitHash": "94ca91ce5dec2552d4227f4fb6a644098e36d744",
+			"treeHash": "3901e8c07f60fcf9248146969c3defd34f12d3eb",
+			"commitType": "rebase",
+			"commitMessage": "Overhaul sync engine with security hardening, conflict recovery, and CLI support",
+			"commitDate": "2026-05-22T10:29:33+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T06:48:49.567Z"
+		},
+		{
+			"commitHash": "66e5261a503e55be1c9863dc0619ff9bc26b732a",
+			"parentCommitHash": "58b515b17bd8e2041c3d9b2c51ea636443a3b116",
+			"treeHash": "6b59cd3ab94b99e19c378ef4ad89473035499f59",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1563: Overhaul sync engine with security hardening, conflict recovery, and CLI support",
+			"commitDate": "2026-05-22T10:29:33+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T02:32:49.522Z"
+		},
+		{
+			"commitHash": "67d0cb833adf6af09c83b359ec29b609460c99de",
+			"parentCommitHash": "75c9a6af730e36959ea79c561bff58253841e447",
+			"treeHash": "1bf12c7038acdd84d78af25685e6b94d0134f910",
+			"commitType": "amend",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitDate": "2026-05-22T06:08:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T06:31:44.225Z"
+		},
+		{
+			"commitHash": "6a6c754f0ce728d31aa0d2fb774d27190f49eb39",
+			"parentCommitHash": "cc264fbd4cc6718e77060f6b8ce8d368b0e3acfd",
+			"treeHash": "96c6d1dffb9fb942f8795ff6dd917f3013057ace",
+			"commitType": "amend",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T08:26:06.000Z",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-28T01:07:28.861Z"
+		},
+		{
+			"commitHash": "6e926986b5d051a4af4d89e1e8f12ca61f902d1d",
+			"parentCommitHash": "42c104307e7fd56f79644168999ab27d12c1ee7c",
+			"treeHash": "d078466cce13eda9c7e7e47df1075f092638e667",
+			"commitType": "rebase",
+			"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+			"commitDate": "2026-05-19T18:38:18+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T07:52:55.305Z"
+		},
+		{
+			"commitHash": "6fff428c9cb58e50e9cab27fd635790bcd756211",
+			"parentCommitHash": "f386683ff95ef13da5a476f7a8483e2a6297cf2b",
+			"treeHash": "ea50047fd7c4bbf5af167af1a9bc04982e8b9f3c",
+			"commitType": "amend",
+			"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+			"commitDate": "2026-05-21T06:27:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T08:40:54.806Z"
+		},
+		{
+			"commitHash": "7351583f42e89d69811cf485484dcd6371374c32",
+			"parentCommitHash": null,
+			"treeHash": "ea60ac1ed4ffa366bdc5474cfeaa55c697a31419",
+			"commitType": "amend",
+			"commitMessage": "Add vault-write lock, allowlist staging, and self-healing sync logic",
+			"commitDate": "2026-05-26T22:55:38.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-26T22:57:45.943Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 64,
+				"insertions": 5626,
+				"deletions": 1563
+			}
+		},
+		{
+			"commitHash": "75c9a6af730e36959ea79c561bff58253841e447",
+			"parentCommitHash": "7ab1615ed7f67336991a7af5bb0dfc0a330a1daf",
+			"treeHash": "1bf12c7038acdd84d78af25685e6b94d0134f910",
+			"commitType": "rebase",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitDate": "2026-05-22T14:08:14+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T06:48:49.799Z"
+		},
+		{
+			"commitHash": "78590a2f48e7d417ed2dd0398cc8fe90e6bb9526",
+			"parentCommitHash": "94ca91ce5dec2552d4227f4fb6a644098e36d744",
+			"treeHash": "771dc3686f2ddbd293daed78cb3c25a7da7aeccd",
+			"commitType": "amend",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitDate": "2026-05-22T06:08:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T09:36:50.872Z"
+		},
+		{
+			"commitHash": "7ab1615ed7f67336991a7af5bb0dfc0a330a1daf",
+			"parentCommitHash": "541d00e4ede7f6f137c7297a2e9d7172079b49d6",
+			"treeHash": "eec0159371c219a8036a03bb16b90309c97aa1ce",
+			"commitType": "amend",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitDate": "2026-05-22T06:08:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T07:01:33.387Z"
+		},
+		{
+			"commitHash": "7fb106688b58cbd899324845b3119bc7d21f2e12",
+			"parentCommitHash": "da40c7597fdec1d5cfa675fed0fb4accffd6d3ec",
+			"treeHash": "0eb5966c8a021d2bc1b58b116f9673d43604e614",
+			"commitType": "amend",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T02:29:07.958Z"
+		},
+		{
+			"commitHash": "81ec2367f1fba735ad71a665a8c447827e3975a2",
+			"parentCommitHash": "347946f7108137a1e665988855a61360acef93a3",
+			"treeHash": "9810b8f405767e2ac34bfa26678bf77f4bcf0477",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1563: Overhaul sync engine with GitClient, conflict recovery, and security hardening",
+			"commitDate": "2026-05-21T16:41:18+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T08:44:33.767Z"
+		},
+		{
+			"commitHash": "825e4e8b04e0f542d7ff9cfa9ad4da71294139db",
+			"parentCommitHash": "1ad72214f7e9291c3071bae201bb9d4ff460b763",
+			"treeHash": "6432701e29dd228b0929a59c1c7b77e29c351aa5",
+			"commitType": "rebase",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T16:26:06+08:00",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-29T06:07:44.110Z"
+		},
+		{
+			"commitHash": "8d15892463862cceedbce28db0ee94f3ae1f9c85",
+			"parentCommitHash": "1d4b19d5167e6d52389edfc3694b417c83102281",
+			"treeHash": "93a093411ed83be937a6ff169bcaf81416139b5a",
+			"commitType": "commit",
+			"commitMessage": "Replace SymlinkSweep with stageVault allowlist staging and vault-write lock",
+			"commitDate": "2026-05-26T14:36:09.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-26T14:36:19.007Z"
+		},
+		{
+			"commitHash": "8f5b5d4abf3fc917eff72b438f484b53e121ca7a",
+			"parentCommitHash": null,
+			"treeHash": "36be881c8687849f1bae555048f9c3c3c868b192",
+			"commitType": "squash",
+			"commitMessage": "Add sync phase indicators and self-healing rebase/lock-file logic",
+			"commitDate": "2026-05-26T09:16:03+08:00",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-26T01:16:03.641Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 36,
+				"insertions": 1885,
+				"deletions": 319
+			}
+		},
+		{
+			"commitHash": "8fbb161534629adda0087b0e9e502ec1a241bb59",
+			"parentCommitHash": "6a6c754f0ce728d31aa0d2fb774d27190f49eb39",
+			"treeHash": "96c6d1dffb9fb942f8795ff6dd917f3013057ace",
+			"commitType": "commit",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T08:26:06.000Z",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-28T01:00:32.655Z"
+		},
+		{
+			"commitHash": "94ca91ce5dec2552d4227f4fb6a644098e36d744",
+			"parentCommitHash": null,
+			"treeHash": "771dc3686f2ddbd293daed78cb3c25a7da7aeccd",
+			"commitType": "squash",
+			"commitMessage": "Closes JOLLI-1563: Overhaul sync engine with security hardening, conflict recovery, and space binding support",
+			"commitDate": "2026-05-22T17:51:48+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T09:55:01.460Z",
+			"topicCount": 17,
+			"diffStats": {
+				"filesChanged": 109,
+				"insertions": 21655,
+				"deletions": 285
+			}
+		},
+		{
+			"commitHash": "96dd13c39d29bc4ac7678d255e80ef58941dd0b4",
+			"parentCommitHash": null,
+			"treeHash": "e89570de425265e0e1728b5314acdbb252ddac36",
+			"commitType": "amend",
+			"commitMessage": "Add device_label support to CLI and VSCode auth login URLs",
+			"commitDate": "2026-05-14T01:26:24.000Z",
+			"branch": "add-device-lable-support",
+			"generatedAt": "2026-05-15T15:29:01.135Z",
+			"topicCount": 2,
+			"diffStats": {
+				"filesChanged": 6,
+				"insertions": 296,
+				"deletions": 1
+			}
+		},
+		{
+			"commitHash": "a4aa3718755236271b9987bb9426218b38b7d91d",
+			"parentCommitHash": "67d0cb833adf6af09c83b359ec29b609460c99de",
+			"treeHash": "bdca131048ceac4a8dea3cd69cf26294e186b0cf",
+			"commitType": "commit",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitDate": "2026-05-22T06:08:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T06:09:17.454Z"
+		},
+		{
+			"commitHash": "a54ac4d38963e870691a202ba4fb0fb71f148e57",
+			"parentCommitHash": "7fb106688b58cbd899324845b3119bc7d21f2e12",
+			"treeHash": "9ca593ff30a6b58ddccdb743c5a2750e1aef1a97",
+			"commitType": "amend",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T01:03:37.411Z"
+		},
+		{
+			"commitHash": "accc60dd4ef95b8868ca9315a5f2ed0a03de67c0",
+			"parentCommitHash": "220758b95d5c296b3f4ed20b2be6cb804f969940",
+			"treeHash": "fccb51525079ddc96923825602827f2953b1ca39",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T06:03:08.548Z"
+		},
+		{
+			"commitHash": "aee77943f2f1b22f75265d3e152f6eeaff9b3e6d",
+			"parentCommitHash": "2d23304d221287b3cee16ae2468ac9bec2dce5f1",
+			"treeHash": "9507482826a14d8d12aa7ebe0688280aa4edc443",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T05:42:15.066Z"
+		},
+		{
+			"commitHash": "b414dac3a5ff5a7f8265406ce985ede6987e461a",
+			"parentCommitHash": "6670f007da825203e9aa61fb565c23f640376e36",
+			"treeHash": "3901e8c07f60fcf9248146969c3defd34f12d3eb",
+			"commitType": "amend",
+			"commitMessage": "Overhaul sync engine with security hardening, conflict recovery, and CLI support",
+			"commitDate": "2026-05-22T02:29:33.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T03:00:24.587Z"
+		},
+		{
+			"commitHash": "b573d871739b8bccc8494e3eb866b4bfcc9af3b5",
+			"parentCommitHash": "f112ad54a835c190234fc69354fcee9178230fd1",
+			"treeHash": "7f5aefb8f8e9e20adb66c5819592002b7ac31607",
+			"commitType": "amend",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T14:16:53.347Z"
+		},
+		{
+			"commitHash": "bf6d97600d015d0552f272921854d8bc75c53c69",
+			"parentCommitHash": null,
+			"treeHash": "d4522cdc7661747fd03c6beb0c6d1131481dfac6",
+			"commitType": "amend",
+			"commitMessage": "Add sync phase indicators and self-healing rebase/lock-file logic",
+			"commitDate": "2026-05-25T15:41:52.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-25T15:43:26.071Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 36,
+				"insertions": 1779,
+				"deletions": 288
+			}
+		},
+		{
+			"commitHash": "c82f6b9dc858e0663071a75b7c74bd4a4b1923ad",
+			"parentCommitHash": "fd476e6d0158711948d54a8083986aa23a12aee2",
+			"treeHash": "1cdacebb0eb599731992b58e89ca9e28f4248d9b",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T01:16:15.160Z"
+		},
+		{
+			"commitHash": "cc264fbd4cc6718e77060f6b8ce8d368b0e3acfd",
+			"parentCommitHash": "2e81f96d35d140d65429e34fc74b0c2baf508cdc",
+			"treeHash": "b3fea24b306a3b6d05ab5c638b6dc645e68395f6",
+			"commitType": "amend",
+			"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+			"commitDate": "2026-05-27T08:26:06.000Z",
+			"branch": "release-personal-space-write-lock-on-sync",
+			"generatedAt": "2026-05-29T02:11:45.381Z"
+		},
+		{
+			"commitHash": "ce2caba004cfcec46176f0d903d2aeb63d9195ef",
+			"parentCommitHash": "6fff428c9cb58e50e9cab27fd635790bcd756211",
+			"treeHash": "a489a8db09bb2768db46b7a478f0f0f466280e91",
+			"commitType": "amend",
+			"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+			"commitDate": "2026-05-21T06:27:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T07:36:47.727Z"
+		},
+		{
+			"commitHash": "d3fe14e313aa4c8a7e398bc09f52846b64251c06",
+			"parentCommitHash": "7351583f42e89d69811cf485484dcd6371374c32",
+			"treeHash": "ea60ac1ed4ffa366bdc5474cfeaa55c697a31419",
+			"commitType": "squash",
+			"commitMessage": "Add vault-write lock, allowlist staging, and self-healing sync logic",
+			"commitDate": "2026-05-27T06:55:38+08:00",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-26T22:55:39.194Z"
+		},
+		{
+			"commitHash": "d60fa9027320118e20f228f8501413c5fe5eff05",
+			"parentCommitHash": "6e926986b5d051a4af4d89e1e8f12ca61f902d1d",
+			"treeHash": "e8187da340d5a42b7a6d618ebcec9e2b9ff9f1ef",
+			"commitType": "commit",
+			"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+			"commitDate": "2026-05-19T10:38:18.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-19T10:41:01.943Z"
+		},
+		{
+			"commitHash": "d9288d09c9e8aa77c0a1a7b5d55df2b8993c4f0e",
+			"parentCommitHash": "1cc807b3f9e601ad3b1e6618f9dd0746a5f41283",
+			"treeHash": "e65c569a314243cd3e450f743389a4b7ef59f066",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T09:02:44.177Z"
+		},
+		{
+			"commitHash": "da40c7597fdec1d5cfa675fed0fb4accffd6d3ec",
+			"parentCommitHash": "66e5261a503e55be1c9863dc0619ff9bc26b732a",
+			"treeHash": "6b59cd3ab94b99e19c378ef4ad89473035499f59",
+			"commitType": "rebase",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T18:48:14+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T02:29:08.414Z"
+		},
+		{
+			"commitHash": "db622538a46333d01b01185ab910f8217773d4d4",
+			"parentCommitHash": "66e5261a503e55be1c9863dc0619ff9bc26b732a",
+			"treeHash": "e7a0af9abc5c96db308573942dae65a4f5ae104a",
+			"commitType": "rebase",
+			"commitMessage": "Fix phantom -N path spiral by making resolveKBPath claim identity atomically",
+			"commitDate": "2026-05-21T18:22:38+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T02:29:08.280Z"
+		},
+		{
+			"commitHash": "eca65414b56234f8fd897e0f678ad6d9ebb5e96b",
+			"parentCommitHash": "4f85f828f9deee1aaafcf2ea246376b7aac3729d",
+			"treeHash": "9394d451fad7ee8d4865ff1199e50c6f5346f3c1",
+			"commitType": "commit",
+			"commitMessage": "Add per-phase sync indicator to sidebar Branch toolbar",
+			"commitDate": "2026-05-25T11:42:18.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-25T11:42:24.142Z"
+		},
+		{
+			"commitHash": "ef13c575b5c70c07d371ca804adc40e38bf15806",
+			"parentCommitHash": null,
+			"treeHash": "95c1ee049ac055c26bfc1adac9e5c5eee37284a9",
+			"commitType": "commit",
+			"commitMessage": "Implement Model 2 passive transcript toggle, throw on git rm errors",
+			"commitDate": "2026-05-23T14:48:31.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-23T14:48:38.169Z",
+			"topicCount": 0,
+			"diffStats": {
+				"filesChanged": 4,
+				"insertions": 88,
+				"deletions": 79
+			}
+		},
+		{
+			"commitHash": "f056ef863ed4c2e5267ee596e406e2d58ee6b146",
+			"parentCommitHash": "06433e85097e026dcd7478c42714004c4c1798c0",
+			"treeHash": "0fb5b700f300173a6fe349d3144dd60dfbadc847",
+			"commitType": "amend",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T16:09:01.589Z"
+		},
+		{
+			"commitHash": "f112ad54a835c190234fc69354fcee9178230fd1",
+			"parentCommitHash": "f056ef863ed4c2e5267ee596e406e2d58ee6b146",
+			"treeHash": "f9bfd4bb66b2293debdefb15d5d87de0444088ec",
+			"commitType": "amend",
+			"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+			"commitDate": "2026-05-21T10:48:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T15:16:40.680Z"
+		},
+		{
+			"commitHash": "f15106724f896c8ddf65d58defd6fd298feb10b4",
+			"parentCommitHash": "d9288d09c9e8aa77c0a1a7b5d55df2b8993c4f0e",
+			"treeHash": "ede46b635e0551348a0e6d5ad209ccd7fc6ff0c6",
+			"commitType": "rebase",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T12:55:22+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-20T07:52:55.550Z"
+		},
+		{
+			"commitHash": "f16b8f7b1c4c7ec7acde11dfd4d1620d8c33810d",
+			"parentCommitHash": "db622538a46333d01b01185ab910f8217773d4d4",
+			"treeHash": "97141faf0a4b4c1d1682b041fee283aecf45156d",
+			"commitType": "commit",
+			"commitMessage": "Fix phantom -N path spiral by making resolveKBPath claim identity atomically",
+			"commitDate": "2026-05-21T10:22:38.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T10:23:16.080Z"
+		},
+		{
+			"commitHash": "f386683ff95ef13da5a476f7a8483e2a6297cf2b",
+			"parentCommitHash": "81ec2367f1fba735ad71a665a8c447827e3975a2",
+			"treeHash": "9810b8f405767e2ac34bfa26678bf77f4bcf0477",
+			"commitType": "rebase",
+			"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+			"commitDate": "2026-05-21T14:27:22+08:00",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T08:40:55.171Z"
+		},
+		{
+			"commitHash": "fd476e6d0158711948d54a8083986aa23a12aee2",
+			"parentCommitHash": "aee77943f2f1b22f75265d3e152f6eeaff9b3e6d",
+			"treeHash": "a552afa78365a60f1ce1eada6623c052bb014022",
+			"commitType": "amend",
+			"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+			"commitDate": "2026-05-20T04:55:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T03:51:33.806Z"
+		},
+		{
+			"commitHash": "7c3bba4ff27e486d587111160749d1afa8d864e7",
+			"parentCommitHash": "bfdddec3a7c0b07a60cb9ffa3b6d0e90c8bd971c",
+			"treeHash": "439bf665c747716b324c3d081ce69aed4ac1cb76",
+			"commitType": "amend",
+			"commitMessage": "Fix completeMigration defer to also guard born-but-unpushed HEAD",
+			"commitDate": "2026-06-01T02:15:29.000Z",
+			"branch": "fix-first-bind-completemigration-409",
+			"generatedAt": "2026-06-01T02:29:25.079Z"
+		},
+		{
+			"commitHash": "c7f20cada00ce7b849c7342f7a839ffee7dd24d0",
+			"parentCommitHash": "7b4d49e39b54f8cfbf159f9e2ce252316458a595",
+			"treeHash": "9904a45b23a6d59c7a4814ace5ae0c5e2d257a98",
+			"commitType": "commit",
+			"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+			"commitDate": "2026-06-01T07:26:50.000Z",
+			"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"generatedAt": "2026-06-01T07:27:09.105Z"
+		},
+		{
+			"commitHash": "7b4d49e39b54f8cfbf159f9e2ce252316458a595",
+			"parentCommitHash": "e41b73bc00b711747fd9a7706c49f50a0e0dacd4",
+			"treeHash": "15bf8a4db28b9f50f5f6a5fd2a2cdf479ae34da1",
+			"commitType": "amend",
+			"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+			"commitDate": "2026-06-01T07:26:50.000Z",
+			"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"generatedAt": "2026-06-01T07:38:07.915Z"
+		},
+		{
+			"commitHash": "e41b73bc00b711747fd9a7706c49f50a0e0dacd4",
+			"parentCommitHash": "c721949dc8917957a8458a673a01f2b125225726",
+			"treeHash": "cde74c756ac3986eb059353be7b5eed3f88d30b0",
+			"commitType": "amend",
+			"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+			"commitDate": "2026-06-01T07:26:50.000Z",
+			"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"generatedAt": "2026-06-01T08:17:57.617Z"
+		},
+		{
+			"commitHash": "c721949dc8917957a8458a673a01f2b125225726",
+			"parentCommitHash": "645f0c585391ead14c65798390e9e7885889daab",
+			"treeHash": "2ab89e8476afeb3124bc1ef904d29daf3951c676",
+			"commitType": "amend",
+			"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+			"commitDate": "2026-06-01T07:26:50.000Z",
+			"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"generatedAt": "2026-06-01T09:38:27.764Z"
+		},
+		{
+			"commitHash": "645f0c585391ead14c65798390e9e7885889daab",
+			"parentCommitHash": "48a2a9b6c7fe9b6dc8b22b6c326c00777087bd70",
+			"treeHash": "3523c547670d43de62b9e585d4a4fa66088bda12",
+			"commitType": "amend",
+			"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+			"commitDate": "2026-06-01T07:26:50.000Z",
+			"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"generatedAt": "2026-06-01T09:38:27.973Z"
+		},
+		{
+			"commitHash": "48a2a9b6c7fe9b6dc8b22b6c326c00777087bd70",
+			"parentCommitHash": null,
+			"treeHash": "90b3068555f99d3481bb411b361b014e370d8590",
+			"commitType": "rebase",
+			"commitMessage": "vscode: fix diff failure when opening a renamed file from the Changes panel",
+			"commitDate": "2026-06-01T15:26:50+08:00",
+			"branch": "bug-clicking-a-renamed-file-in-the-changes-panel",
+			"generatedAt": "2026-06-02T02:43:31.148Z",
+			"topicCount": 2,
+			"diffStats": {
+				"filesChanged": 4,
+				"insertions": 134,
+				"deletions": 6
+			}
+		},
+		{
+			"commitHash": "bfdddec3a7c0b07a60cb9ffa3b6d0e90c8bd971c",
+			"parentCommitHash": null,
+			"treeHash": "e35429da514637f62c5d12ae2bb5317aecb1f3b1",
+			"commitType": "rebase",
+			"commitMessage": "Fix completeMigration defer to also guard born-but-unpushed HEAD",
+			"commitDate": "2026-06-01T10:15:29+08:00",
+			"branch": "fix-first-bind-completemigration-409",
+			"generatedAt": "2026-06-02T05:27:29.757Z",
+			"topicCount": 1,
+			"diffStats": {
+				"filesChanged": 2,
+				"insertions": 110,
+				"deletions": 16
+			}
+		},
+		{
+			"commitHash": "815e433daa487d31fabb54cb5fb340e4bd2218f9",
+			"parentCommitHash": "fa104f851b5dedf10ef4d76caefe6281656f4553",
+			"treeHash": "c911d9779c96e6f94b429d5a1d18dbe7eafdffae",
+			"commitType": "commit",
+			"commitMessage": "Fix SSH/https transport split by folding git remotes to canonical https form",
+			"commitDate": "2026-06-11T06:16:13.000Z",
+			"branch": "fix_some_bug",
+			"generatedAt": "2026-06-11T06:17:33.967Z"
+		},
+		{
+			"commitHash": "fa104f851b5dedf10ef4d76caefe6281656f4553",
+			"parentCommitHash": "6076482fe9d8b8e21797c2270e20e3beb86870ee",
+			"treeHash": "f193a0575dffab1753236adf432f18a33646c941",
+			"commitType": "rebase",
+			"commitMessage": "Fix SSH/https transport split by folding git remotes to canonical https form",
+			"commitDate": "2026-06-11T14:16:13+08:00",
+			"branch": "fix_some_bug",
+			"generatedAt": "2026-06-11T06:23:00.592Z"
+		},
+		{
+			"commitHash": "6076482fe9d8b8e21797c2270e20e3beb86870ee",
+			"parentCommitHash": null,
+			"treeHash": "587981b7fc1162f3c1005fc81faf2a18e687ae8a",
+			"commitType": "amend",
+			"commitMessage": "Fix SSH/https transport split by folding git remotes to canonical https form",
+			"commitDate": "2026-06-11T06:16:13.000Z",
+			"branch": "fix_some_bug",
+			"generatedAt": "2026-06-11T07:06:47.008Z",
+			"topicCount": 3,
+			"diffStats": {
+				"filesChanged": 11,
+				"insertions": 702,
+				"deletions": 29
+			}
+		}
+	],
+	"commitAliases": {
+		"ed8caf51fed6cc1d652c40f278ab8376d854cf9c": "96dd13c39d29bc4ac7678d255e80ef58941dd0b4",
+		"81ec2367f1fba735ad71a665a8c447827e3975a2": "f386683ff95ef13da5a476f7a8483e2a6297cf2b",
+		"66e5261a503e55be1c9863dc0619ff9bc26b732a": "da40c7597fdec1d5cfa675fed0fb4accffd6d3ec",
+		"94ca91ce5dec2552d4227f4fb6a644098e36d744": "78590a2f48e7d417ed2dd0398cc8fe90e6bb9526",
+		"2a5d2a63ae60ce11393ff94366c313b92d418820": "96dd13c39d29bc4ac7678d255e80ef58941dd0b4"
+	}
+}

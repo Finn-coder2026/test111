@@ -1,0 +1,117 @@
+{
+	"version": 5,
+	"commitHash": "ce2caba004cfcec46176f0d903d2aeb63d9195ef",
+	"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-21T06:27:22.000Z",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-21T07:36:47.727Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1563",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 8096,
+		"outputTokens": 2419,
+		"apiLatencyMs": 58951,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 24,
+	"conversationTurns": 12,
+	"topics": [
+		{
+			"title": "Sync repository identity file across devices to prevent duplicate folders",
+			"trigger": "After installing the latest plugin and running a sync on a fresh machine, two separate folders appeared for the same repository — the original and a duplicate with a numbered suffix. The file that records which remote repository a local folder belongs to was never shared with the vault, so any device pulling down content had no way to recognize the folder it already had.",
+			"response": "- Updated `AllowList.ts` and `MemoryBankBootstrap.ts` to include `config.json` in the set of files tracked and pushed to the shared vault. Previously this file was explicitly excluded and actively untracked on every sync round; it is now treated the same as other shared metadata files. The `.gitignore` template was extended with a re-allow rule so the file is not suppressed at the git layer.\n- Removed `config.json` from `PER_DEVICE_JSON_GLOBS` in `MemoryBankBootstrap.ts`, the list of files forcibly untracked each sync cycle. Only `shadow-status.json` remains in that list as a genuinely device-local file.",
+			"decisions": "- **Sync the whole file rather than splitting it into identity and preference parts**: The identity file contains both cross-device identity fields (repository URL and name) and a local display preference (sort order). Splitting these into separate files would have required a schema migration, a dual-write transition period, and matching changes in the Android and IntelliJ clients. Syncing the whole file accepts that sort preference may occasionally be overwritten by another device, which was judged a minor UX cost against the complexity of a split.\n- **Direct file sync over using the folder-mapping registry as the identity source**: An alternative considered was to make the shared folder-mapping registry the authoritative source of identity and have each device look up its folder there on arrival. That approach would have been architecturally cleaner but required more components to change in concert and would not have helped devices that pulled data before the registry was populated. Syncing the identity file directly is simpler and self-healing.",
+			"filesAffected": [
+				"cli/src/sync/AllowList.ts",
+				"cli/src/sync/MemoryBankBootstrap.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Repository identity backfilled when local storage is first created",
+			"trigger": "Even with the sync fix in place, a device creating a local folder for the first time — for example a CLI-only user with no VS Code plugin, or after moving the storage location — would still write a stub identity file with no repository information, which would then be pushed to the vault and propagate the duplicate-folder problem to other devices pulling later.",
+			"response": "- Updated `StorageFactory.ts` so that every time a folder-backed storage object is created, the identity fields (repository URL and name) are written into the folder's metadata file before any storage operations run. This is idempotent — re-running it on an already-initialized folder simply rewrites the same values.\n- Added a test to `StorageFactory.test.ts` verifying that the identity-writing call is made with the correct repository URL and name on every storage creation. Updated the VS Code bridge test mock in `JolliMemoryBridge.test.ts` to stub the new call so existing tests continue to pass.",
+			"decisions": "Placing the identity-writing step inside the storage factory rather than inside the extension's activation path ensures that every code path that creates storage — including the sync engine, CLI hooks, and the VS Code extension — triggers the backfill. An earlier version of the fix placed the call only in the extension's activation path, which left CLI-only users and non-rebuild local folder changes unprotected. The factory is the single chokepoint all callers share.",
+			"filesAffected": [
+				"cli/src/core/StorageFactory.ts",
+				"cli/src/core/KBPathResolver.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Ghost branch folders no longer appear in the Memory Bank tree view",
+			"trigger": "After the v4 Hoist migration, the Memory Bank tree view was showing empty branch folders that had no visible content. These ghost branches appeared because the branch registry was never cleaned up when all of a branch's entries were absorbed into another branch's history.",
+			"response": "- Added `removeBranchMapping()` and `listIndexHeads()` to `MetadataManager.ts`. The first method idempotently removes a single branch entry from the branch registry and returns whether a row was actually deleted. The second reads the index file and returns only entries that represent true heads (those with no parent), providing a shared API for both the cleanup and read-side filter.\n- Extended `StaleChildMarkdownCleanup.ts` so that both single-branch and all-branches cleanup entrypoints call `prunePotentiallyEmptyMappings()` after deleting stale markdown files. This helper resolves the on-disk metadata directory, checks which branches still have at least one head entry in the index, and removes registry mappings for any branch that no longer does. The result is surfaced as a new `prunedBranches` field on `CleanupResult`. Imports of path-resolution and config modules are deferred (lazy) to keep existing tests that mock the OS module at the top level green.\n- Updated `KbFoldersService.listBranches()` as a defense-in-depth read-side filter: it now cross-checks the branch registry against the index heads and only returns branches that have at least one head entry, so any stale mappings that survive on disk are invisible to the UI.",
+			"decisions": "- **Three-layer approach rather than fixing the write-time registration order**: The cleanest architectural fix would have been to delay writing a branch registry entry until after the index head was confirmed on disk. However, the folder name must exist before the markdown file can be written, and the markdown file must exist before the index entry is written — reordering these steps would have required restructuring the entire commit write path, a large and risky change. The three-layer approach (cleanup prune, read-side filter, and new shared API) achieves the same user-visible outcome with a much smaller blast radius.\n- **Read-side filter as defense in depth, not the sole fix**: The UI filter alone would have been sufficient to hide ghost branches, but it would leave stale data accumulating on disk indefinitely and would need to be replicated in every future read path. Adding the cleanup-time prune means the registry converges toward a clean state over time, and the read-side filter only needs to handle the window between a sync and the next cleanup run.\n- **Reusing the in-memory index snapshot during prune rather than re-reading from disk**: The cleanup functions already hold a live snapshot of the index from storage. Re-reading the file from disk would introduce a second I/O round and a potential inconsistency in dual-write setups where the in-memory storage is the authoritative source. Reusing the existing snapshot keeps the prune decision aligned with the same view of the world that drove the markdown deletion.",
+			"todo": "- Other read paths that iterate the branch registry outside of the branch listing were not audited and may still surface ghost branches in sync or other UI flows.\n- The write-time registration gap (where a branch is registered before its index head is written) was explicitly deferred; a future cleanup pass could eliminate the need for the read-side filter entirely by making the index the sole authority for branch existence.",
+			"filesAffected": [
+				"cli/src/core/MetadataManager.ts",
+				"cli/src/core/StaleChildMarkdownCleanup.ts",
+				"vscode/src/services/KbFoldersService.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Timeline and Memories views now refresh immediately after a sync completes",
+			"trigger": "After syncing the Memory Bank, the Timeline view continued showing pre-sync data. The sync completion callback only refreshed the tree view, leaving the Timeline and Memories aggregate views reading from a stale in-memory cache until the next commit.",
+			"response": "In `Extension.ts`, the post-sync callback now calls `bridge.invalidateEntriesCache()` to clear the Timeline's cached entries, and conditionally calls `memoriesStore.refresh()` if the Memories view has already performed its initial load. Both calls are added alongside the existing tree view refresh so all three views update together when a sync round finishes.",
+			"decisions": "The fix mirrors the pattern already used in the full knowledge-base rebuild path, which invalidates the same cache. Applying the same two calls in the sync callback keeps the refresh behavior consistent across all entry points that land new data on disk, without introducing a new abstraction or a polling mechanism.",
+			"filesAffected": [
+				"vscode/src/Extension.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "A long-standing bug that caused duplicate repository folders to appear after syncing to a new machine was fixed across two complementary layers. The file that records which remote repository a local folder belongs to was never included in the data pushed to the shared vault, so any device pulling down content had no way to recognize the folder it already had and allocated a fresh one with a numeric suffix. That file is now pushed and pulled like any other shared metadata. Additionally, every time a local folder is created for the first time — including by CLI-only users or after moving the storage location — the repository identity is now written into the folder's metadata before any content is stored, closing a gap where a stub record would have been pushed to the vault and propagated the problem to other devices.\n\nGhost branch folders left behind by the v4 Hoist migration no longer appear in the Memory Bank tree view. When a branch's entries were all absorbed into another branch's history, the branch registry entry was never removed, leaving empty folders visible in the UI. The cleanup process that runs after each commit now actively removes registry entries for branches with no remaining content, and the branch listing performs a cross-check against the index before returning results, so stale entries are invisible to the UI even on a freshly synced device that has not yet run cleanup.\n\nThe Timeline and Memories views now update immediately when a sync round finishes. Previously, both views continued showing pre-sync data until the next commit triggered a cache clear. All three views — the tree, Timeline, and Memories — now refresh together whenever new data arrives from a sync.",
+	"diffStats": {
+		"filesChanged": 14,
+		"insertions": 428,
+		"deletions": 16
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "256c71df2a64295cf06fd5780172454dacd48279",
+			"commitMessage": "Filter listBranches by index.json heads and prune empty branch mappings after stale-child cleanup",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-21T06:27:22.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-21T06:28:00.045Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 11,
+			"conversationTurns": 5,
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 16497,
+				"outputTokens": 1417,
+				"apiLatencyMs": 37439,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"stats": {
+				"filesChanged": 7,
+				"insertions": 353,
+				"deletions": 7
+			},
+			"ticketId": "JOLLI-1563",
+			"diffStats": {
+				"filesChanged": 7,
+				"insertions": 353,
+				"deletions": 7
+			}
+		}
+	],
+	"transcripts": [
+		"ce2caba004cfcec46176f0d903d2aeb63d9195ef",
+		"256c71df2a64295cf06fd5780172454dacd48279"
+	]
+}

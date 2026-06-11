@@ -1,0 +1,109 @@
+{
+	"version": 1,
+	"commitHash": "455dcbda6d063da5fa05a841626c4eda5394b493",
+	"commitMessage": "Part of JOLLI-1316: Extract shared GitHub API helpers into JolliVaultGitHubApi util",
+	"commitDate": "2026-05-22T06:53:51.000Z",
+	"planSlug": "vscode-plugin-memory-bank-sync-flow-en-455dcbda",
+	"originalSlug": "vscode-plugin-memory-bank-sync-flow-en",
+	"summary": "Developer completed code review findings remediation for the Personal Memory Bank vault-sync feature, focusing on extracting shared GitHub API utilities, adding missing test coverage for mirror refresh and webhook error handling, and optimizing the migration guard to skip Redis overhead when vault sync is disabled.",
+	"steps": [
+		{
+			"id": "0",
+			"description": "Scope: end-to-end execution flow for v1 design (GitHub Private Repo under jolli-vaults org)",
+			"status": "in_progress",
+			"note": "Plan document itself is comprehensive and correct; implementation is underway but not all phases are complete. Phase 0 (team setup) and Phase 1 (first login) are partially implemented; Phase 2+ (regular sync, multi-device, revocation, token renewal, backup, disaster recovery) are design-only with no code yet."
+		},
+		{
+			"id": "1",
+			"description": "Phase 0: One-Time Team Setup — create GitHub org, register App, install, store credentials in Parameter Store",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Phase 1: User First Login + Repo Provisioning — OAuth, device key, mint token, create repo, clone, push",
+			"status": "in_progress",
+			"note": "JolliVaultProvisioningService and MemoryBankSyncRouter implement the core flow, but review identified critical issues: (1) slug collision across tenants in shared org (show-stopper, needs tenant prefix + marker), (2) unscoped token reuse for README delete (needs scoped token for that operation). These are flagged for follow-up but not yet fixed in this diff."
+		},
+		{
+			"id": "3",
+			"description": "Phase 2: Regular Sync Round — detect changes, check token cache, fetch, merge, push, notify backend",
+			"status": "in_progress",
+			"note": "VaultWriteFlusher and VaultWriteAwareContentProvider implement the core logic. Review found multiple issues: (1) refresh happens after consume (should be before), (2) lock refresh is count-based not time-based, (3) concurrent flush serialization missing. None fixed in this diff; flagged as follow-up."
+		},
+		{
+			"id": "4",
+			"description": "Phase 3: Multi-Device Login — same repo, independent tokens per device",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "Phase 4: Revoke a Device — delete device key, token expires naturally or force-invalidate via reinstall",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "Phase 5: Token Renewal — handle long sync crossing 1h boundary, cache strategy revised to mint fresh per round",
+			"status": "in_progress",
+			"note": "Plan document (§7) describes revised strategy: mint fresh credentials at start of every sync round, no cross-round cache, mid-round 401/404 triggers at-most-one re-mint. MemoryBankSyncRouter implements this, but review flagged that expiresAt is computed from server clock instead of using GitHub's authoritative value—not yet fixed."
+		},
+		{
+			"id": "7",
+			"description": "Phase 6: S3 Cold Backup — daily cron, list repos, mint tokens, clone --mirror, tar+encrypt, upload",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8",
+			"description": "Phase 7: Disaster Recovery — migrate to self-hosted Gitea, per-space atomic migration job",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "9",
+			"description": "Phase 10: Multi-Tenant Isolation — Option A (single org) + schema headroom for per-tenant split",
+			"status": "in_progress",
+			"note": "Plan recommends Option A (single jolli-vaults org) for v1 with schema headroom for future per-tenant switch. Implementation does not yet include tenant-aware repo naming or isolation markers; review identified this as show-stopper risk (slug collision across tenants). Deferred to follow-up but critical for production."
+		},
+		{
+			"id": "10",
+			"description": "GitHub App Registration & Installation Runbook (§14) — step-by-step operational manual for Phase 0",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "11",
+			"description": "Extract shared GitHub API headers into reusable vault utility",
+			"status": "completed",
+			"note": "Created JolliVaultGitHubApi.ts exporting GITHUB_API_BASE and githubHeaders(token). Replaced 4 inline header definitions in JolliVaultProvisioningService and removed duplicate private githubHeaders from VaultWriteFlusher. Review decision: JolliVaultTokenUtil was explicitly excluded (uses JWT path with different headers), avoiding misleading abstraction. Grep confirmed only 2 actual duplicates, not 3."
+		},
+		{
+			"id": "12",
+			"description": "Add test for mirror token-scrub ordering (set-url before fetch)",
+			"status": "completed",
+			"note": "Added JolliVaultGitMirror.test.ts test asserting remote set-url runs before fetch and resulting URL contains no '@' (URL-embedded credential marker). Strengthens defense-in-depth against leaked tokens in .git/config. Uses call-order inspection via mock.calls array."
+		},
+		{
+			"id": "13",
+			"description": "Add test for webhook error swallowing (refreshMirror failure still returns 200)",
+			"status": "completed",
+			"note": "Added WebhookRouter.test.ts tests: (1) refreshMirror rejection → webhook still 200 + background .catch runs (uses setImmediate to drain microtask queue), (2) ping event skips refreshMirror entirely. Validates fire-and-forget semantics and that GitHub webhook retries aren't triggered by transient mirror failures."
+		},
+		{
+			"id": "14",
+			"description": "Optimize PersonalDbMigrationGuardedProvider to skip when JM_VAULT_SYNC_ENABLED=false",
+			"status": "completed",
+			"note": "Added JM_VAULT_SYNC_ENABLED flag check in SpaceContentProviderFactory.forSpace: personal spaces only use guard when flag is true. Rationale: if sync disabled, /credentials returns 503 so plugin never holds lock; guard is pure Redis overhead. When flag is false, reverts to DbSpaceContentProvider (zero cost). Added test case verifying this behavior. Reduces operational cost for deployments not using vault sync."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 38968,
+		"outputTokens": 1706,
+		"apiLatencyMs": 20175,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

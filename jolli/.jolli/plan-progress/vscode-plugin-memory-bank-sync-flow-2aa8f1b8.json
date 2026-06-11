@@ -1,0 +1,109 @@
+{
+	"version": 1,
+	"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+	"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+	"commitDate": "2026-05-19T08:41:10.000Z",
+	"planSlug": "vscode-plugin-memory-bank-sync-flow-2aa8f1b8",
+	"originalSlug": "vscode-plugin-memory-bank-sync-flow",
+	"summary": "The developer implemented the end-to-end Personal Memory Bank vault sync backend, including GitHub App configuration/debugging, new sync API endpoints (credentials, notify-push, legacy-content, complete-migration), SpaceDao extensions, and a Redis-cached direct git mirror read path for the web UI — replacing a temporary git_space_docs bridge that was initially added then removed.",
+	"steps": [
+		{
+			"id": "0",
+			"description": "Document scope: end-to-end execution flow for v1 GitHub Private Repo selection",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "1",
+			"description": "Key concept clarification: two kinds of 'org', key terminology, single GitHub App + single Installation covering all users, plugin-side git CLI implementation",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Phase 0: One-time team preparation — create jolli-vaults org, register GitHub App, install App to org, store credentials in AWS Parameter Store, add DB schema columns, bring up backend with two endpoints",
+			"status": "in_progress",
+			"note": "The GitHub App registration and installation were debugged live in the session — root causes included a wrong installation_id (133366477 vs 133366183), App installed on personal account instead of org, insufficient permissions (contents/administration not set to write), and App visibility set to 'Only on this account' preventing org installation. Config.ts was updated with all four JM_VAULT_* env vars (JM_VAULT_SYNC_ENABLED, JM_VAULT_GITHUB_APP_INFO, JM_VAULT_INSTALLATION_ID, JM_VAULT_ORG, JM_VAULT_MIRROR_DIR). DB schema columns were not added as a migration in this diff — backing_type already existed on spaces and space_content_backings was reused."
+		},
+		{
+			"id": "3",
+			"description": "Phase 1: User first login + Repo Provisioning — plugin calls POST /api/mb-sync/credentials, backend provisions GitHub repo, mints scoped token, plugin clones and pushes, backend notified via notify-push and webhook",
+			"status": "completed",
+			"note": "The full provisioning flow was implemented via JolliVaultProvisioningService (ensurePersonalRepoForUser with idempotent GitHub repo creation via GET-then-POST) and MemoryBankSyncRouter (/credentials endpoint). The team explicitly chose idempotent re-checking over a stored 'provisioned' flag, accepting one extra GitHub API call per mint as the trade-off. The developer confirmed the endpoint is safe to call multiple times with three-layer protection: GET-before-POST, GitHub 422 handling, and race-condition recheck. A live debugging session confirmed the full chain works end-to-end."
+		},
+		{
+			"id": "4",
+			"description": "Phase 2: Daily sync round — plugin detects changes, checks token cache, refreshes credentials if needed, git fetch, merge, commit+push, calls notify-push, backend fetches to local mirror and updates latestCommitSha",
+			"status": "in_progress",
+			"note": "The /notify-push endpoint and JolliVaultIngestService were implemented, handling the plugin-side notification and backend mirror pull. However the three-layer fetch trigger (§4.2: plugin notify-push as primary, GitHub webhook as backup, reconciler as last resort) is only partially implemented — the plugin notify-push path exists but the webhook handler and reconciler cron are not visible in this diff. The developer also noted that JM_VAULT_MIRROR_DIR defaulting to /var/lib/jolli/vaults caused silent failures in dev because the directory didn't exist and lacked write permissions; this was fixed by setting it to a user-writable path."
+		},
+		{
+			"id": "5",
+			"description": "Phase 3: Multi-device login — Device B gets its own device key, calls /credentials, gets token for same repo, clones and syncs normally",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "Phase 4: Device revocation — user revokes Device B, backend marks devKey as revoked, existing 1h token expires naturally",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "Phase 5: Token renewal across 1h boundary — plugin detects cache miss, re-calls backend mint, gets new token with ~200ms delay",
+			"status": "in_progress",
+			"note": "The token TTL cache strategy (expiresAt - 5min) is implemented in the router response (INSTALLATION_TOKEN_TTL_SECONDS constant used to compute expiresAt), but the client-side cache logic lives in the plugin which is out of scope for this diff. The plan's D6 decision (cache to expiresAt - 5min) is reflected in the backend response shape."
+		},
+		{
+			"id": "8",
+			"description": "Phase 6: S3 cold backup (daily cron) — list all user repos, mint read token per repo, git clone --mirror, tar.gz + encrypt, upload to S3, write backup_log",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "9",
+			"description": "Phase 7: Disaster recovery / switch to self-hosted Gitea — migration job, backend mint endpoint routing by gitBackend field, plugin transparent switchover",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "10",
+			"description": "Multi-tenant isolation strategy — default single org (Plan A) with schema pre-reserving per-tenant split capability via Tenant.githubOrgName and githubInstallationId",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "11",
+			"description": "Full flow key invariants — user runtime zero git awareness, token not in CLI/disk, TTL ≤ 1h, single token per repo, device revocation ≤ 1h, private key only in backend memory, webhook signature verification, all writes recoverable, multi-tenant isolation via backend, web UI never directly connects to GitHub, backend mirror consistency via three-layer triggers",
+			"status": "in_progress",
+			"note": "Several invariants are implemented: token not in CLI (GIT_ASKPASS pattern referenced in plan), single token per repo (mint with repositories scope), webhook HMAC verification scaffolded, web UI reads from local mirror not GitHub (VaultMirrorContentSource). However the three-layer trigger invariant is only partially met (notify-push done, webhook handler and reconciler not in diff), and the private key SSM loading is configured but the actual SSM fetch-at-boot code is not visible in this diff."
+		},
+		{
+			"id": "12",
+			"description": "Pending alignment decision points D1-D10",
+			"status": "in_progress",
+			"note": "Several decisions were resolved in this session: D3 (repo naming schema) is implemented in provisioning service, D6 (token TTL cache strategy) is reflected in the credentials response, D10 (multi-tenant isolation Plan A + schema pre-reserve) is implemented via JM_VAULT_ORG config defaulting to 'jolli-vaults'. D2 (private key storage in Parameter Store) is configured in Config.ts but the actual SSM loading infrastructure was not added in this diff — the developer noted this should be moved from .env to SSM for production."
+		},
+		{
+			"id": "13",
+			"description": "Risk and mitigation matrix — private key leak, GitHub TOS change, GitHub outage, mint endpoint abuse, binary files, GitHub abuse ban, user accessing repo URL, slug PII risk, webhook delivery failure, backend mirror corruption, user missing git CLI, token leaking via git command",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "14",
+			"description": "GitHub App application and installation runbook — create jolli-vaults org, register App, download private key, install App to org, write credentials to Parameter Store, configure backend env vars, verify with manual mint flow, troubleshooting table, rotation/emergency procedures",
+			"status": "in_progress",
+			"note": "The runbook was effectively executed live during debugging — the session surfaced and resolved every failure mode in §14.8's troubleshooting table (401 bad credentials from wrong key, 404 from wrong installation_id, 403 from insufficient permissions, App visibility blocking org installation). The verify script from §14.7 was run interactively via curl. The getVaultGithubApp() function and its tests were added to GitHubApp.ts/test.ts to support the config loading described in §14.6."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 57501,
+		"outputTokens": 2180,
+		"apiLatencyMs": 54514,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

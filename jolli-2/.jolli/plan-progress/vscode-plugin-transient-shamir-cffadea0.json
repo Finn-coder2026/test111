@@ -1,0 +1,168 @@
+{
+	"version": 1,
+	"commitHash": "cffadea0033d48f3514395da0f8703934600fc22",
+	"commitMessage": "Part of JOLLI-1453: Add adopt-or-rename path to new-path push handler",
+	"commitDate": "2026-05-13T07:06:37.000Z",
+	"planSlug": "vscode-plugin-transient-shamir-cffadea0",
+	"originalSlug": "vscode-plugin-transient-shamir",
+	"summary": "Developer implemented server-side self-heal for JolliMemory push failures caused by stale/missing docIDs (JOLLI-1453), then pivoted to design a trace ID logging feature for production diagnostics.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Backend files: New SyncRouter.ts with seven capability handlers",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2",
+			"description": "Backend files: Edit SpaceDao.ts to add ensureMemoryBankRoot and ensureMemoryBankForRepo",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Backend files: Edit DocDao.ts to verify Personal Space inserts and add partial unique index",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "Backend files: New MemoryBankSyncDao.ts with cursor logic and version-aware writes",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "Backend files: Verify JolliMemoryBindings.ts doesn't filter Personal Space from agent search",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "Backend tests: One test per capability (cursor, matching baseVersion, stale 409, etc.)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "Backend tests: AI-merge handler, DocDao partial unique index, SpaceDao idempotency, legacy API regression",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8",
+			"description": "Client files: CLI repoint post-commit to write summary files instead of pushing",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "9",
+			"description": "Client files: Plugin replace JolliMemoryApiService with seven sync calls",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "10",
+			"description": "Client files: New MemoryBankSyncService with watcher, rename detection, conflict pyramid",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "11",
+			"description": "Client files: Update sidebar to render four sync states and Tier-3 conflicts",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "12",
+			"description": "Client files: Remove dead BindingChooserWebviewPanel",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "13",
+			"description": "Client tests: Sync service change detection, push queue, Tier-1/2/3 conflict resolution",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "14",
+			"description": "Client tests: Rename detection, editor integration, watcher, CLI, startup discovery",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "15",
+			"description": "Verification: 17 end-to-end scenarios (first-time opt-in, cross-device pull, Tier-2 merge, etc.)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "JOLLI-1453-1",
+			"description": "JOLLI-1453: Implement passesAdoptionGates, computeLeafPath, resolveLeafTarget helpers",
+			"status": "completed",
+			"note": "Four adoption gates implemented (owner, source type, docType, parentId) with strict repoUrl equality (vs legacy-permissive docId path) to prevent silent cross-binding upgrades. Decision to use generic findDocByPath (not JM-filtered) so non-JM colliders block the rename loop and advance suffix counter, avoiding infinite retry. Adoption logs at warn level to track client state divergence frequency."
+		},
+		{
+			"id": "JOLLI-1453-2",
+			"description": "JOLLI-1453: Implement runRenameLoop with sequential suffix probing",
+			"status": "completed",
+			"note": "Sequential (2)→(3)→... suffixes chosen over random to avoid confusing doc tree numbering; actual contention is rare (single-device state error, not hot-path race). Loop caps at 100 attempts with error log on exhaustion. Per-iteration DuplicateNameError catch handles TOCTOU window between probe and create."
+		},
+		{
+			"id": "JOLLI-1453-3",
+			"description": "JOLLI-1453: Restructure handleNewPath to dispatch via resolveLeafTarget",
+			"status": "completed",
+			"note": "Adoption lookup now runs before clean-create, enabling server self-heal for stale docId + same-title same-user JM leaf. Inline try/catch on runNewPathCreate preserves existing JolliMemoryFolderCollisionError→409 path. Response includes adopted:true or renamedFrom/renamedTo fields. Folder collision during parent-chain materialization correctly maps to 409 (adoption lookup sits inside outer try)."
+		},
+		{
+			"id": "JOLLI-1453-4",
+			"description": "JOLLI-1453: Add 12 new tests covering adoption, rename, and edge cases",
+			"status": "completed",
+			"note": "Tests cover: adoption when gates pass, rename on ownership/docType/repoUrl/binding mismatch, stale docId cross-environment healing, rename loop walking past blockers, DuplicateNameError TOCTOU fallback, non-JM collider handling. Suite-level mock default for findDocByPath returns [] (not undefined) to match actual return type. ensureJolliMemoryFolder mock switched to title-keyed (idempotent across double invocation from adoption probe + create arm)."
+		},
+		{
+			"id": "JOLLI-1453-5",
+			"description": "JOLLI-1453: Update test expectations for doubled ensureJolliMemoryFolder calls",
+			"status": "completed",
+			"note": "Adoption lookup calls resolvePushParent once, create arm calls it again — both idempotent via title-keyed mock. Test assertion updated from 4 to 8 calls. Existing fall-through tests remain green (suite-level mock default handles new adoption path)."
+		},
+		{
+			"id": "JOLLI-1453-Risk-1",
+			"description": "JOLLI-1453 Risk: Adoption produces update audit event for a create request",
+			"status": "completed",
+			"note": "Accepted trade-off: adoption walks the update path (increments version, writes history), so audit log shows action:update even though the request was nominally a create. No consumer breaks today; documented in Risks section."
+		},
+		{
+			"id": "JOLLI-1453-Risk-2",
+			"description": "JOLLI-1453 Risk: moveDoc collision in update arm is out of scope",
+			"status": "completed",
+			"note": "Identified but deferred: if a doc is renamed server-side between adoption lookup and update, the update may fail with a path collision. Filed as follow-up; v1 accepts this edge case."
+		},
+		{
+			"id": "JOLLI-1453-Risk-3",
+			"description": "JOLLI-1453 Risk: Frontend has no surface for renamedTo",
+			"status": "completed",
+			"note": "Users discover ghost 'X (2)' docs on next web visit, not immediately. Acceptable for v1; follow-up should surface auto-rename in frontend."
+		},
+		{
+			"id": "JOLLI-1453-Risk-4",
+			"description": "JOLLI-1453 Risk: Case-insensitive path matching inherited from findDocByPath",
+			"status": "completed",
+			"note": "Intentional: same-user case variations (X.md vs x.md) are treated as the same logical file. Matches existing DAO behavior."
+		},
+		{
+			"id": "TraceID-1",
+			"description": "Trace ID feature: Generate English requirements document",
+			"status": "completed",
+			"note": "Requirements specify ulid format (time-sortable, easy to range-scan), AsyncLocalStorage pattern for context propagation, pino mixin for zero call-site changes, cross-service header injection (X-Trace-Id), and frontend error surface integration. Deferred decisions: SPA-session vs per-request scope, manager (Next.js) adoption timing."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 69394,
+		"outputTokens": 2245,
+		"apiLatencyMs": 25323,
+		"stopReason": "end_turn"
+	}
+}

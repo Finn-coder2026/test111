@@ -1,0 +1,73 @@
+{
+	"version": 1,
+	"commitHash": "3a2cca6004a80386c2c37fa8709d82f39e85c138",
+	"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+	"commitDate": "2026-05-20T04:55:22.000Z",
+	"planSlug": "plan-personal-memory-bank-jolly-breeze-3a2cca60",
+	"originalSlug": "plan-personal-memory-bank-jolly-breeze",
+	"summary": "The developer executed a major architectural refactor replacing the separate hidden vault clone with the Memory Bank's own localFolder as the git working tree, renaming GitVaultClient to GitClient, splitting VaultMirror into VaultBootstrap and LegacyMigration, and fixing a bug where the manual sync button did nothing when auto-sync was disabled.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "架构总览 — 数据流向与物理布局 (§1.1, §1.2, §1.3)",
+			"status": "in_progress",
+			"note": "The core architectural decision to use <localFolder> directly as the git working tree was implemented this session, eliminating the separate ~/.jolli/vaults/ mirror clone. The plan's physical layout (no top-level .jolli/ cross-source aggregation, per-repo .jolli/ subdirectories) was adopted. However, acceptance test bodies still assert the old mirror-based path layout and were explicitly deferred as a separate task."
+		},
+		{
+			"id": "2",
+			"description": "Sync Round 流程 — SyncEngine.runRound(opts) 完整实现 (§2)",
+			"status": "in_progress",
+			"note": "The SyncEngine was rewired to use MemoryBankBootstrap and LegacyMigration instead of VaultMirror, and the ensureGitTree three-path logic (existing .git → fetch / dir exists no .git → initRemote+fetch / nothing → clone) was added via GitClient.initRemote. The syncEnabled gate bug was fixed so manual sync works independently of auto-polling. The Codex review flagged that notifyPush may send a stale commit sha after non-FF rebase recovery — this was identified but not fixed in this session."
+		},
+		{
+			"id": "3",
+			"description": "Backend 契約 — 5 endpoints, db→git 首次迁移, vault_locked, aggregate merge (§3)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": "模块 map — 所有 cli/src/sync/ 和 vscode/src/sync/ 文件创建与职责分配 (§4)",
+			"status": "in_progress",
+			"note": "GitVaultClient.ts was renamed to GitClient.ts (with memoryBankRoot replacing vaultRoot) as the 'vault' branding no longer made sense without a separate clone. VaultMirror.ts was split into VaultBootstrap.ts (ensureBootstrap + buildGitignore) and a new LegacyMigration.ts module, reflecting the decision that one-time db migration has fundamentally different semantics from per-round bootstrap. ConflictResolver and all dependent files were updated to reference GitClient. The plan's module map still lists GitVaultClient.ts — this rename is a deviation that should be reconciled in the plan."
+		},
+		{
+			"id": "5",
+			"description": "Hook 集成 — QueueWorkerSyncBridge.maybeRunSync 挂在 QueueWorker.runWorker finally 后 (§5)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "锁顺序与死锁分析 — worker.lock / orphan-write.lock / sync.lock 顺序保证 (§6)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "UI 状态机 & Settings — 状态栏 5 state, Settings UI, 关键命令 (§7)",
+			"status": "in_progress",
+			"note": "The syncEnabled gate fix in SyncBootstrap.ts directly implements the §7.3 design that jollimemory.syncNow should work independently of auto-sync preference. The bug was triggered by a user clicking the sync icon and getting no response; the root cause was that buildSyncEngine returned null when syncEnabled=false, causing the command handler to show a misleading 'needs sign-in' toast."
+		},
+		{
+			"id": "8",
+			"description": "测试策略 — Unit tests (vitest, 97/96/97/97 coverage) for all sync modules (§8)",
+			"status": "in_progress",
+			"note": "GitVaultClient.test.ts was renamed to GitClient.test.ts with all constructor opts updated to use memoryBankRoot. A new LegacyMigration.test.ts was created covering mapLegacyDocToVaultPath path mapping, idempotency, folder-doc skipping, and multi-doc batches. VaultBootstrap.test.ts was rewritten from scratch. ConflictResolver.test.ts was updated to reference GitClient. Coverage remains above the 97/96/97/97 floor (98.69%/96.31%/98.91%/98.91%). Acceptance test bodies (4 files) still assert pre-§0.13 mirror behavior and were explicitly deferred."
+		},
+		{
+			"id": "9",
+			"description": "风险与缓解 — git not in PATH, iCloud/Dropbox conflict, concurrent sync, WSL GnuTLS, rebase interrupted state, large vault (§9)",
+			"status": "not_started",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 35132,
+		"outputTokens": 1365,
+		"apiLatencyMs": 29831,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

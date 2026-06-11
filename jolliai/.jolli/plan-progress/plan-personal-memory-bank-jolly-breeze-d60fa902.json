@@ -1,0 +1,307 @@
+{
+	"version": 1,
+	"commitHash": "d60fa9027320118e20f228f8501413c5fe5eff05",
+	"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+	"commitDate": "2026-05-19T10:38:18.000Z",
+	"planSlug": "plan-personal-memory-bank-jolly-breeze-d60fa902",
+	"originalSlug": "plan-personal-memory-bank-jolly-breeze",
+	"summary": "The developer implemented several major refinements to the Personal Memory Bank sync engine: replacing the cross-round token cache with per-round minting (§0.6), adding vault locking protocol with backoff retry (§0.8), redesigning the Settings UI to separate manual sync from auto-sync scheduling (§0.7), extracting shared lock primitives into a dedicated module, and adding new config fields for sync behavior including poll interval controls.",
+	"steps": [
+		{
+			"id": "0.5A",
+			"description": "DB → git first-bind migration client implementation",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "0.5B",
+			"description": "Client-side aggregate file merge (Tier 1.5) for 4 aggregate JSON files",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "0.5C",
+			"description": "Endpoint contract vs original plan differences — extend GitCredentials type and BackendClient with new methods",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "0.6",
+			"description": "Remove cross-round token cache; mint fresh credentials every round; step-level retries with at-most-one re-mint per round",
+			"status": "completed",
+			"note": "Triggered by a bug where the plugin reused a cached installation token after the user deleted the GitHub repo and reset backing_type to 'db', causing silent 404 failures. The per-round mint approach was chosen over cache-invalidation-on-404 because it eliminates the entire category of stale-credential bugs with far less code. Step-level retries (not whole-round) were chosen to avoid re-running the expensive vault mirror on every attempt. The single recovery mint cap per round prevents triggering backend repo-creation more than once. TokenCache.ts was deleted. The developer noted a 0.34% CLI branch coverage gap in untouched sync files and explicitly deferred it (option 3)."
+		},
+		{
+			"id": "0.7",
+			"description": "Settings UI redesign: separate manual sync button from auto-sync scheduling; Include transcripts as independent group",
+			"status": "completed",
+			"note": "Triggered by user feedback that the single 'Enable Memory Bank cloud sync' toggle was confusing because turning it off also disabled the manual Sync Now button. The new layout makes manual sync always available (gated only on jolliApiKey), while auto-poll is a separate toggle. The 90-minute minimum poll interval is enforced at all entry points (Settings UI, CLI configure command, StatusOrchestrator) to prevent excessive push frequency. The developer also added the Sync button to the Memory Bank sidebar toolbar and a syncPollIntervalSec input in Settings UI per user request during the session."
+		},
+		{
+			"id": "0.8",
+			"description": "Personal Space vault locking protocol: 423 VaultLockedError, backoff retry schedule, UI surfacing",
+			"status": "completed",
+			"note": "The lock contract was simplified mid-session: the user confirmed that lockOwnerToken and lockTtlSeconds fields should be removed from the wire protocol entirely, as the backend identifies lock ownership from the jolliApiKey alone. The retry schedule was changed from 5s×6 (30s total) to [1min, 3min, 5min] (9 min total, 4 attempts) based on the reasoning that a sync round on another device typically takes longer than 30 seconds. The 'vault_locked' failure gets a distinct yellow 'Personal Space busy' status bar indicator rather than the red 'Sync failed' to communicate recoverability. The developer also addressed a related UX issue where 'Offline' was misleading users into thinking they weren't signed in — transient network failures now show no indicator, only terminal failures show 'Sync failed'."
+		},
+		{
+			"id": "1.1",
+			"description": "cli/src/core/Locks.ts add SYNC_LOCK_FILE constant; cli/src/Types.ts add 5 optional fields",
+			"status": "completed",
+			"note": "The diff shows SYNC_LOCK_FILE added to Locks.ts and three new optional fields (syncEnabled, syncTranscripts, syncPollIntervalSec) added to JolliMemoryConfig in Types.ts. The syncEnabled field's semantics were refined per §0.7 to control only auto-poll scheduling, not manual sync availability. ConfigureCommand was also updated with --sync-enable/--sync-disable shortcuts and validation for syncPollIntervalSec with a 5400-second floor."
+		},
+		{
+			"id": "1.2",
+			"description": "cli/src/sync/SyncLock.ts + test; extract LockPrimitives to shared module",
+			"status": "completed",
+			"note": "LockPrimitives.ts was extracted as a new shared module containing tryAcquireOnce, releaseIfOwned, acquireWithPoll, refreshLockMtime, isLockHeld, and isLockStale. The motivation was avoiding duplication between the worker lock system and the new sync lock. The known stale-reclaim race condition (not fully closed) is explicitly documented in the module header. Locks.ts was refactored to delegate to LockPrimitives and re-exports LOCK_TIMEOUT_MS for backward compatibility."
+		},
+		{
+			"id": "1.3",
+			"description": "SyncStateStore.ts + RepoIdentity.ts + AllowList.ts + Backoff.ts + tests; TokenCache.ts deleted per §0.6",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "1.4",
+			"description": "GitAskpass.ts + test; write script to disk on first use; Windows + POSIX variants",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "1.5",
+			"description": "vscode/src/util/StatusBarManager.ts refactor to 5-state (legacy default), 100% compatible with existing call sites",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.1",
+			"description": "cli/src/sync/BackendClient.ts + test; mintGitCredentials / notifyPush / getProvisioning with mocked fetch",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.2",
+			"description": "cli/src/sync/GitVaultClient.ts + test; all methods based on execGit with askpass env injection",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.3",
+			"description": "cli/src/sync/ConflictResolver.ts + LocalAiMergeProvider.ts + tests",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.4",
+			"description": "cli/src/sync/VaultMirror.ts + CommitMessage.ts + tests",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.5",
+			"description": "cli/src/sync/SyncEngine.ts + SyncBootstrap.ts + tests; end-to-end assembly with all deps mocked",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.1",
+			"description": "QueueWorkerSyncBridge.ts + modify QueueWorker.ts to call maybeRunSync post-commit",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.2",
+			"description": "CliConflictUi.ts + register to SyncBootstrap for TTY UI",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.3",
+			"description": "VsCodeConflictUi.ts + StatusOrchestrator.ts + SyncCommands.ts + tests; Extension.activate wiring",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.4",
+			"description": "SettingsHtmlBuilder.ts add sync section; SettingsScriptBuilder.ts handle toggle messages; CLI jolli configure --sync-enable/--sync-disable",
+			"status": "completed",
+			"note": "The Settings UI was redesigned per §0.7 with three independent sections (manual sync button, auto-sync toggle with interval input, transcripts toggle). The --sync-enable and --sync-disable CLI shortcuts were added to ConfigureCommand. The syncPollIntervalSec input was added to the Settings webview with 90-1440 minute range per user request. The Sync Now button was also added to the Memory Bank sidebar toolbar per user request during the session."
+		},
+		{
+			"id": "4.1",
+			"description": "BackendClient actual connection to /api/mb-sync/*; failure classification with step-level retries and at-most-one re-mint",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.2",
+			"description": "BackendClient use jolliApiKey + tenant subdomain + x-tenant-slug/x-org-slug headers; SyncBootstrap dormant check uses jolliApiKey",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.3",
+			"description": "Tier 2 auto-enabled when config.apiKey is set; null when not configured",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.1",
+			"description": "SyncTypes.ts extend GitCredentials with repoFullName/defaultBranch/githubRepoCreated/personalSpaceBacking; add LegacyDoc + LegacyContentResponse",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.2",
+			"description": "BackendClient.ts: mintGitCredentials maps new response; notifyPush({commitSha, branch}); add getLegacyContent + completeMigration; 28 tests",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.3",
+			"description": "VaultMirror.applyLegacyContent + mapLegacyDocToVaultPath; idempotent re-apply",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.4",
+			"description": "SyncEngine.runRound insert first-bind branch at step 3b; add runFirstBindMigration + tryCompleteMigration; notifyPush uses {commitSha, branch}",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.5",
+			"description": "CommitMessage.SyncOp add aggregate-merge; regex extended to support hyphen op",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.6",
+			"description": "AllowList explicitly allow 4 aggregate files + summaries/<hex>.json; explicitly deny .jolli/config.json",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.7",
+			"description": "Source plan docs add 'deprecated' banner pointing to design doc",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6.1",
+			"description": "AggregateTypes.ts — 5 envelope/entry interfaces aligned with design doc §2",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6.2",
+			"description": "AggregateMerge.ts — 4 pure merge functions + canonicalBranchFolder; 26 unit tests",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6.3",
+			"description": "ConflictResolver insert Tier 1.5: aggregate file conflicts → JSON parse → merge* → write + add, skip Tier 2/3",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6.4",
+			"description": "VaultMirror.writeAggregate — merge with existing target content when writing aggregate files; idempotent",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.1a",
+			"description": "Scaffolding: vitest.acceptance.config.ts + npm run test:acceptance + test/sync-acceptance/_helpers.ts",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.1b",
+			"description": "Acceptance scenario 1: First opt-in (backing=git) — clone → mirror → push → synced; idempotent second run",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.1c",
+			"description": "Acceptance scenario 11: db→git first-bind migration",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.1d",
+			"description": "Acceptance scenario 12: Aggregate Tier 1.5 merge",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.1e",
+			"description": "Acceptance scenario 8: Cross-device race — peer push wins → local push non-FF → pushWithRetry rebase + retry → success",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.1f-n",
+			"description": "Remaining acceptance scenarios (#2/#3/#4/#5/#6/#7/#9/#10/#13/#14)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.2",
+			"description": "vscode/README.md + cli/README.md add Memory Bank cloud sync chapter",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7.3",
+			"description": "CHANGELOG",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.1",
+			"description": "RepoIdentity.computeRepoFolderName changed to bare slug; add computeFallbackHashSuffix",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.2",
+			"description": "New module RepoMapping.ts — RepoMappingFile envelope + load/save/resolveOrAssign/merge; 18 unit tests",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.3",
+			"description": "RoundContext add repoIdentity field; SyncEngine.runRound load mapping + resolveOrAssignFolder + write-back before mirror",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.4",
+			"description": "AllowList.ALLOWED_AGGREGATE_FILES add repos.json; ConflictResolver isAggregatePath + tryAggregateMerge for repos.json Tier 1.5",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.5",
+			"description": "Fix RepoIdentity/SyncBootstrap/SyncEngine/locked test fixtures + acceptance helpers for new repoFolderName form; 3936 unit + 7 acceptance green",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "clientheader",
+			"description": "cli/src/core/ClientHeader.ts new module — JOLLI_CLIENT_HEADER single source of truth shared by LlmClient and BackendClient",
+			"status": "completed",
+			"note": "ClientHeader.ts was extracted as a new dedicated module to avoid pulling in all of LlmClient just for the x-jolli-client header value. LlmClient was updated to import JOLLI_CLIENT_HEADER from the new module. This is a prerequisite for BackendClient.ts which will need the same header."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 70915,
+		"outputTokens": 4200,
+		"apiLatencyMs": 71539,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

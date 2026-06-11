@@ -1,0 +1,16 @@
+{
+	"sessions": [
+		{
+			"sessionId": "e352c306-f4e6-4f35-95f2-1b8fb2291978",
+			"source": "claude",
+			"transcriptPath": "/home/foste/.claude/projects/-home-foste-jolli-jolli-338/e352c306-f4e6-4f35-95f2-1b8fb2291978.jsonl",
+			"entries": [
+				{
+					"role": "human",
+					"content": "这个commit 信息里没有包含closes JOLLI-1577",
+					"timestamp": "2026-05-28T07:00:47.107Z"
+				}
+			]
+		}
+	]
+}

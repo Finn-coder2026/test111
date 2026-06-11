@@ -1,0 +1,139 @@
+{
+	"version": 1,
+	"commitHash": "4f172e5703cd000398bbf7398f86d001c20a4b17",
+	"commitMessage": "Fix history diff to show previous→this version instead of historical→current",
+	"commitDate": "2026-06-08T11:18:30.000Z",
+	"planSlug": "vectorized-growing-rose-4f172e57",
+	"originalSlug": "vectorized-growing-rose",
+	"summary": "Developer implemented a three-part fix for version history: (1) restore now visibly reloads the editor in place via a custom event, (2) diff semantics changed from 'this vs latest' to 'this vs predecessor', and (3) the 'Current' badge was restored for git-space history entries.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "[DocHistoryEvents.ts] — add a new event `DOC_VERSION_RESTORED_EVENT = \"jolli:doc-version-restored\"` with detail `{ jrn: string }`, plus a `dispatchDocVersionRestored(jrn)` helper and a small `isDocVersionRestoredEventForJrn(event, jrn)` guard",
+			"status": "completed",
+			"note": "Event-driven reload was chosen over direct coupling because HistoryPanel and ArticleEditorPane live in separate component trees with no shared ref. This mirrors the existing `CHANGESET_APPLIED_EVENT` pattern already in the codebase, avoiding new prop drilling or context wiring (the dead `VersionHistoryContext` confirmed this was the wrong abstraction)."
+		},
+		{
+			"id": "2",
+			"description": "[ArticleEditorPane.tsx] — extract the body of `handleChangesetApplyReload` into a reusable `reloadDocInPlace(jrn)` and add a `useEffect` that listens for `DOC_VERSION_RESTORED_EVENT` and calls it when the event jrn matches the current store doc's jrn",
+			"status": "completed",
+			"note": "The visible editor is driven by local React state (not the zustand store), so a same-JRN store-only update is invisible. The reload re-fetches from the server and remounts via `syncStoreFromDoc`, making the store and screen consistent from a single source of truth. The `store.reset()` inside also closes the autosave-overwrite race where stale content could silently undo the restore."
+		},
+		{
+			"id": "3",
+			"description": "[HistoryPanel.tsx] `handleConfirmRestore` — after `await store.saveNow(...)` succeeds, dispatch `DOC_VERSION_RESTORED_EVENT` with `store.doc.jrn`; remove the pre-save `updateBrain/updateArticle` calls and `setEditorActivated(true)` removal",
+			"status": "completed",
+			"note": "Pre-mutation of the store was removed because the visible editor is driven by local component state initialized from a load effect gated on JRN changes. The reload is now the sole source of truth, eliminating the window where a stale autosave could undo the restore."
+		},
+		{
+			"id": "4",
+			"description": "[DocHistoryDao.ts] — add `getPreviousDocHistory(docId, version)` to the interface + impl: `findOne({ where: { docId, version: { [Op.lt]: version }, ...orgScope() }, order: [['version','DESC']] })`",
+			"status": "completed",
+			"note": "Confirmed load-bearing assumption: `docSnapshot` stores content *at* that version (not pre-save), verified by reading DocRouter.ts:936. Therefore `diff(previous.docSnapshot, this.docSnapshot)` is exactly 'what this version introduced', matching the restore-to-version semantic already in use."
+		},
+		{
+			"id": "5a",
+			"description": "[DocHistoryRouter.ts] DB-backed `/:id` handler — after loading `history`, call `getPreviousDocHistory(history.docId, history.version)`; if present, decompress and attach as `previousSnapshot`",
+			"status": "completed",
+			"note": "Backend-side predecessor fetch beats a frontend 'diff against next list row' heuristic because it stays correct across pagination, userId filtering, and git file-history gaps where commits may not touch the file consecutively."
+		},
+		{
+			"id": "5b",
+			"description": "[DocHistoryRouter.ts] Git-space `handleGitSpaceDetailByReader` — fetch the prior commit via `reader.listCommits(rowPath, { before: resolved, limit: 1 })`; if present, `readFileAtCommit(rowPath, prevSha)` and attach as `previousSnapshot`",
+			"status": "completed",
+			"note": "The `before` cursor semantics were confirmed to walk `<sha>^` and older, correctly finding the prior commit that touched the file. Error handling (file added in this commit) returns undefined, making the diff treat the whole file as newly added for the first commit."
+		},
+		{
+			"id": "6",
+			"description": "[VersionHistoryTypes.ts] — add `previousSnapshot?: DocSnapshot` to `DocHistoryDetailResponse`",
+			"status": "completed",
+			"note": null
+		},
+		{
+			"id": "7a",
+			"description": "[HistoryPanel.tsx] `getDiffContent()` — diff `previousSnapshot?.content ?? \"\"` (old) against `docSnapshot.content` (new)",
+			"status": "completed",
+			"note": "When there's no previous (oldest version), the whole doc shows as added, making the diff semantics uniform across DB-backed and git-space entries."
+		},
+		{
+			"id": "7b",
+			"description": "[HistoryPanel.tsx] `getDiffTitle()` — render `上一版本 标题 → 该版本 标题`; when no previous, label the left side as the initial/empty version",
+			"status": "completed",
+			"note": "Removed the now-unused `currentDocRef` and the redundant current-doc fetch in `handleVersionClick`, simplifying the diff computation to be entirely stateless and driven by the detail response."
+		},
+		{
+			"id": "8",
+			"description": "[HistoryPanel.content.ts] — add i18n keys for the diff labels (e.g. `diffPreviousLabel`, `diffThisLabel`, `diffInitialLabel`) with en + es",
+			"status": "completed",
+			"note": null
+		},
+		{
+			"id": "9",
+			"description": "[DocHistoryRouter.ts] `listGitSpaceHistoryByReader` — mark the newest commit as current: when `params.page === 1` and there is ≥1 item, set `items[0].isCurrent = true`",
+			"status": "completed",
+			"note": "A server-side flag was chosen over a frontend heuristic (e.g. 'first item is always current') to keep the component stateless and correct across future changes to sort order or filtering. The list is newest-first, so HEAD only appears at index 0 of page 1."
+		},
+		{
+			"id": "10",
+			"description": "[VersionHistoryTypes.ts] — add `isCurrent?: boolean` to `DocHistorySummary`",
+			"status": "completed",
+			"note": null
+		},
+		{
+			"id": "11",
+			"description": "[VersionHistoryItem.tsx] — derive `isLatestVersion = isVaultItem ? item.isCurrent === true : item.version === currentDocVersion`; key the current-badge `data-testid` off `item.sha ?? item.version`",
+			"status": "completed",
+			"note": "The test-id was changed to key off the commit SHA rather than the version integer, preventing collisions when multiple git items share version 0. The current/newest version remains non-clickable, consistent with DB-backed behavior (user did not request making it clickable despite the new diff semantics making it meaningful)."
+		},
+		{
+			"id": "test_dao",
+			"description": "`DocHistoryDao` test — `getPreviousDocHistory` returns the next-lower version and `undefined` for the oldest",
+			"status": "completed",
+			"note": "Integration test with real sqlite covers non-contiguous versions (the predecessor is the largest version below the requested one, not requested-1)."
+		},
+		{
+			"id": "test_router_db",
+			"description": "`DocHistoryRouter` tests — detail returns `previousSnapshot` for a mid-history version (DB), and omits it for the oldest",
+			"status": "completed",
+			"note": null
+		},
+		{
+			"id": "test_router_git",
+			"description": "`DocHistoryRouter` tests — detail returns `previousSnapshot` for a mid-history git-space version, and omits it for the first commit; list marks page 1 newest commit `isCurrent`, page 2 marks none",
+			"status": "completed",
+			"note": "Tests verify the prior-commit lookup via `listCommits` with the `before` cursor and error handling when the file was added in this commit."
+		},
+		{
+			"id": "test_history_panel",
+			"description": "`HistoryPanel.test.tsx` — diff now uses previous-vs-this; restore dispatches `DOC_VERSION_RESTORED_EVENT`",
+			"status": "completed",
+			"note": "Updated test expectations to verify the new behavior: `saveNow` is called with the restored content, the restore event is dispatched with the correct jrn, and the diff title/content reflect the previous-vs-this semantics. Removed assertions about pre-mutation of `brainContent`/`articleContent`."
+		},
+		{
+			"id": "test_version_item",
+			"description": "`VersionHistoryItem.test.tsx` — a git-space item with `isCurrent: true` renders the Current ribbon and is non-clickable; without it, no ribbon",
+			"status": "completed",
+			"note": null
+		},
+		{
+			"id": "test_editor_pane",
+			"description": "`ArticleEditorPane.test.tsx` — `DOC_VERSION_RESTORED_EVENT` for the current jrn triggers `reloadDocInPlace` (findDoc + remount); ignored for a non-matching jrn",
+			"status": "completed",
+			"note": null
+		},
+		{
+			"id": "test_events",
+			"description": "`DocHistoryEvents` test — new dispatch/guard helpers",
+			"status": "completed",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 25931,
+		"outputTokens": 2542,
+		"apiLatencyMs": 27382,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

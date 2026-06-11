@@ -1,0 +1,45 @@
+{
+	"version": 3,
+	"commitHash": "e21e003deed670b9102d8e30570a15ef7282fbbe",
+	"commitMessage": "Part of JOLLI-1437: Fix title-strip regex and replace JolliMemoryIcon with SpaceIcon in switcher",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-09T10:13:23.000Z",
+	"branch": "JOLLI-1437-bug-title-before",
+	"generatedAt": "2026-05-09T11:40:40.157Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"transcriptEntries": 37,
+	"conversationTurns": 19,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 18642,
+		"outputTokens": 391,
+		"apiLatencyMs": 10606,
+		"stopReason": "end_turn"
+	},
+	"stats": {
+		"filesChanged": 2,
+		"insertions": 1,
+		"deletions": 61
+	},
+	"topics": [
+		{
+			"title": "Unify space icon across switcher and collapsed sidebar header",
+			"trigger": "After replacing the generic stacked-cards icon with a per-space colored initial in the space switcher dropdown, a code review revealed that the same space still showed the old stacked-cards icon in the collapsed sidebar header — two different visuals for the same space depending on UI state.",
+			"response": "- Removed the `isJolliMemory` conditional in `renderSpaceLabel()` in `Spaces.tsx`, replacing the branching logic with a single `SpaceIcon` call for all space types\n- Deleted `JolliMemoryIcon.tsx` and its parent `icons/` directory entirely, as the component had no remaining callers after the change\n- Removed the now-unused `JolliMemoryIcon` import from `Spaces.tsx`",
+			"decisions": "- **Remove the conditional entirely rather than keep it**: The stacked-cards icon served as a category marker (\"this is a JM space\"), but the switcher already uses the colored initial for the same space — keeping two visuals for one space in different UI states creates confusing inconsistency with no UX benefit.\n- **Delete the icon component rather than leave it unused**: The component had zero remaining callers after the fix; retaining dead code adds maintenance surface with no upside, and the project convention (per CLAUDE.md) is to remove unused components.",
+			"filesAffected": [
+				"frontend/src/ui/Spaces.tsx",
+				"frontend/src/components/icons/JolliMemoryIcon.tsx"
+			],
+			"category": "ux",
+			"importance": "major"
+		}
+	],
+	"ticketId": "JOLLI-1437",
+	"diffStats": {
+		"filesChanged": 5,
+		"insertions": 178,
+		"deletions": 103
+	}
+}

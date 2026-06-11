@@ -1,0 +1,1036 @@
+{
+	"version": 4,
+	"commitHash": "8e2faf16e4b2a61f3e4d66b8c7b5ef3d5a060c7f",
+	"commitMessage": "Closes JOLLI-1316: Add cross-device Personal Memory Bank vault sync",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-22T02:19:27.000Z",
+	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+	"generatedAt": "2026-05-22T02:34:50.751Z",
+	"commitType": "amend",
+	"commitSource": "plugin",
+	"ticketId": "JOLLI-1316",
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 14095,
+		"outputTokens": 8192,
+		"apiLatencyMs": 197397,
+		"stopReason": "max_tokens",
+		"source": "anthropic-config"
+	},
+	"transcriptEntries": 5,
+	"conversationTurns": 2,
+	"plans": [
+		{
+			"slug": "vscode-plugin-transient-shamir-2aa8f1b8",
+			"title": "Personal Memory Bank — Cross-Device Sync for the VS Code Plugin",
+			"editCount": 278,
+			"addedAt": "2026-05-14T03:53:49.578Z",
+			"updatedAt": "2026-05-19T08:42:03.086Z",
+			"jolliPlanDocUrl": "https://jolli.ai/very/articles?doc=2378",
+			"jolliPlanDocId": 2378
+		},
+		{
+			"slug": "summary-when-the-same-starry-milner-2aa8f1b8",
+			"title": "JOLLI-1519: Per-device auto-generated API keys for VSCode plugin",
+			"editCount": 46,
+			"addedAt": "2026-05-13T09:44:31.634Z",
+			"updatedAt": "2026-05-19T08:42:03.095Z",
+			"jolliPlanDocUrl": "https://jolli.ai/very/articles?doc=2379",
+			"jolliPlanDocId": 2379
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-2aa8f1b8",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 36,
+			"addedAt": "2026-05-15T05:35:17.656Z",
+			"updatedAt": "2026-05-19T08:42:03.106Z",
+			"jolliPlanDocUrl": "https://jolli.ai/very/articles?doc=2380",
+			"jolliPlanDocId": 2380
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-final-plan-2aa8f1b8",
+			"title": "Personal Memory Bank — Implementation Plan (GitHub-Backed)",
+			"editCount": 26,
+			"addedAt": "2026-05-16T09:13:25.511Z",
+			"updatedAt": "2026-05-19T08:42:03.110Z",
+			"jolliPlanDocUrl": "https://jolli.ai/very/articles?doc=2381",
+			"jolliPlanDocId": 2381
+		}
+	],
+	"e2eTestGuide": [
+		{
+			"title": "Personal Memory Bank content visible and editable in the web UI after vault sync",
+			"preconditions": "Have a user account with a Personal Memory Bank space that has been synced at least once via the plugin so vault content exists.",
+			"steps": [
+				"Log in and open the Personal Memory Bank space from the left sidebar.",
+				"Check that documents synced from the plugin are listed in the space — scroll through the document tree to confirm files appear.",
+				"Click on one of the synced documents to open it.",
+				"Verify that an edit button or editable text area is visible (not a read-only banner).",
+				"Make a small change to the document text and save it.",
+				"Refresh the page and reopen the document to confirm the edit was saved and is still visible."
+			],
+			"expectedResults": [
+				"The document tree shows the files that were synced from the plugin.",
+				"Opening a document shows it in an editable state, not locked as read-only.",
+				"After saving and refreshing, the edited text is still present in the document."
+			]
+		},
+		{
+			"title": "Web edits to a vault document are blocked while a plugin sync session is in progress",
+			"preconditions": "Have a Personal Memory Bank space that is vault-connected. Start a plugin sync session from a device so the sync lock is active (the plugin should be mid-sync and not yet finished).",
+			"steps": [
+				"While the plugin sync is actively running on another device, log in to the web UI on a second device or browser tab.",
+				"Open the Personal Memory Bank space and click on any document.",
+				"Try to edit the document and save the change.",
+				"Check the response shown on screen."
+			],
+			"expectedResults": [
+				"The save attempt is rejected and an error message is displayed (such as a \"locked\" or \"sync in progress\" notice).",
+				"The document is not silently overwritten — the edit does not appear as saved.",
+				"Once the plugin sync completes, try saving again; this time the edit should succeed."
+			]
+		},
+		{
+			"title": "Vault migration completion is blocked if the sync lock expired mid-flight",
+			"preconditions": "Have a Personal Memory Bank space that has not yet been migrated to vault storage. Simulate or wait for a scenario where the plugin's migration push takes longer than five minutes (the lock TTL window).",
+			"steps": [
+				"Start a vault migration from the plugin on a device.",
+				"Allow the migration process to run past the five-minute lock window without completing (or simulate the lock expiring).",
+				"Observe the plugin's response when it attempts to complete the migration after the lock has expired.",
+				"Check whether any web edits made during the gap are still visible in the web UI."
+			],
+			"expectedResults": [
+				"The plugin receives an error indicating the migration lock was lost and the migration did not complete.",
+				"The space remains on the old database-backed content — no content switch has occurred.",
+				"Any web edits made during the gap are still visible and have not been lost.",
+				"The plugin can restart the migration from the beginning to try again."
+			]
+		},
+		{
+			"title": "Contributors cannot inject a vault repository binding through space settings",
+			"preconditions": "Have a space where you are a contributor (not the owner). The space should not be a personal vault space.",
+			"steps": [
+				"Log in as a contributor to the space and open the space settings page.",
+				"If a \"vault\" or repository field is visible, try entering a repository name and saving the settings.",
+				"Log out and log back in as the space owner, then open the same space settings page.",
+				"Check whether the vault binding field shows the value the contributor tried to set."
+			],
+			"expectedResults": [
+				"The vault binding field either does not appear for contributors, or any value entered by a contributor is silently ignored on save.",
+				"When the owner inspects the space settings, no vault repository binding has been added by the contributor's action.",
+				"The space continues to serve content from its original source without any change."
+			]
+		},
+		{
+			"title": "Personal vault documents can be edited and deleted without a \"not found\" error",
+			"preconditions": "Have a Personal Memory Bank space with at least one document that was synced via the plugin (a vault-backed document).",
+			"steps": [
+				"Log in and open the Personal Memory Bank space.",
+				"Click on a vault-synced document to open it.",
+				"Edit the document content and click Save.",
+				"Confirm the save succeeds, then right-click or use the document menu to delete the document.",
+				"Confirm the delete succeeds and the document is removed from the list."
+			],
+			"expectedResults": [
+				"Saving the edit completes without any \"not found\" or permission error.",
+				"Deleting the document completes without any \"not found\" error.",
+				"The document no longer appears in the document tree after deletion."
+			]
+		}
+	],
+	"topics": [
+		{
+			"title": "Fix document nodes visually sticking to folder children in file tree",
+			"trigger": "Documents at the root level of a space were appearing visually attached to the bottom of an expanded folder's children, making them look like nested items when they were actually siblings.",
+			"response": "In `GitSpaceIndexer.ts`, introduced a `docSortOffset` equal to the total number of folder rows and applied it to every document's `sortOrder` at assignment time. This ensures all document sort order values are numerically greater than all folder sort order values at every depth level, so folders always sort strictly before documents regardless of tie-breaking behavior in the front end. A regression test was added in `GitSpaceIndexer.test.ts` that constructs a tree with both root-level documents and root-level folders and asserts that the minimum document sort order exceeds the maximum folder sort order.",
+			"decisions": "- **Offset over a separate sort namespace**: Shifting document sort orders by the folder count keeps the existing single-integer sort order field and requires no schema or API changes. Adding a separate row-type sort key or a boolean comparator field would have required front-end changes and risked breaking other consumers of the sort order value; the offset approach is a purely additive, backward-compatible fix confined to the indexer.\n- **Folders-before-documents as the invariant, enforced at the indexer**: The fix encodes the rule that folders always precede documents at the same depth, matching standard file-tree conventions. Letting the front end handle tie-breaking was rejected because the indexer is the authoritative source of sort order, and fixing it there prevents every future consumer from having to re-implement the same rule.",
+			"filesAffected": [
+				"backend/src/services/GitSpaceIndexer.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix vault document edits and deletes failing before reaching the handler",
+			"trigger": "Editing or deleting a vault-backed document always returned a not-found error, even for users with the correct permissions, because the permission middleware could only look up documents in the main database table and vault documents have no database row.",
+			"response": "`PermissionMiddleware.ts` (`resolveSpaceId`): when the database lookup returns no row, the middleware now attempts to extract the space identifier directly from the document's identifier string, which encodes it for vault documents. Non-vault identifier shapes that don't carry an embedded space identifier still fall through to a 404, keeping the fallback strictly additive. The dead-code fallback that had been placed inside the request handler — which could never be reached because the middleware fired first — is superseded by this middleware-level fix.",
+			"decisions": "The fix was placed in the permission middleware rather than restructuring the route to bypass it. Moving the check into the handler would have required duplicating permission enforcement logic or introducing a new middleware variant for vault routes. Extending the existing resolver with a narrow fallback for the known vault identifier shape keeps the change minimal and preserves the existing security model — the space identifier is still resolved and the permission check still runs; only the source of the identifier changes.",
+			"filesAffected": [
+				"backend/src/middleware/PermissionMiddleware.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Personal Memory Bank content visible and editable in the web UI",
+			"trigger": "After plugin sync, the personal Memory Bank space showed no content in the web UI, and even after the read path was fixed, all documents were displayed as read-only with no way to edit them.",
+			"response": "- A missing mirror directory environment variable was confirmed absent from disk despite appearing saved in the editor. Once saved and the backend restarted, the git mirror clone succeeded and the tree endpoint returned content. A routing bug in the document read endpoint was also fixed: vault documents are not indexed in the git space docs table, so the endpoint now falls back to parsing the space ID directly from the document identifier format string when the table lookup returns nothing.\n- The frontend's read-only gate used a single condition — \"is this a git-backed space?\" — that treated personal vault spaces identically to externally-managed git spaces. A new shared helper distinguishes the two cases, and the editor, tree navigation, and sidebar rail all use it so personal vault documents are editable while external git spaces remain read-only.\n- A write routing bug was fixed where web edits to vault documents were silently written to the wrong storage backend. The document update endpoint now has a third fallback that parses the space ID from the document identifier, and the resolved ID is injected back into the update payload so downstream handlers receive it consistently.",
+			"decisions": "- **Read-only gate split by personal flag, not backing type**: Making personal vault spaces editable while keeping other git-backed spaces read-only required a finer-grained check than the existing boolean. A single shared helper was added to the common model layer so both frontend and backend use the same logic, preventing the two sides from drifting apart as new space types are added.\n- **Document identifier parsing as last-resort space ID fallback on the server**: The cleanest fix for the write routing bug would have been to require the client to always send the space ID, but that would require a frontend change and could break existing clients. Parsing the space ID from the document identifier on the server side as a fallback is safe because the identifier format is stable and server-controlled, and keeps the fix entirely server-side without a coordinated frontend deploy.",
+			"filesAffected": [
+				"backend/src/router/DocRouter.ts",
+				"frontend/src/ui/ArticleDraft.tsx",
+				"frontend/src/ui/Spaces.tsx",
+				"common/src/types/Space.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Block web edits to personal spaces during vault migration window",
+			"trigger": "Users could continue editing their personal space through the web interface after a plugin had taken a migration snapshot but before the migration completed, causing those edits to be silently lost once the space switched to reading from the vault.",
+			"response": "- Added a `PersonalDbMigrationGuardedProvider` class that wraps the existing database content provider for personal spaces not yet migrated. Every write operation acquires the vault sync lock as the web owner before touching the database; if a plugin sync session currently holds the lock, the write is rejected with a 423 error.\n- `SpaceContentProviderFactory` now routes personal database-backed spaces through the guarded provider automatically, so the protection applies without changes to any individual write call site.\n- Updated `MemoryBankSyncRouter` so the plugin lock is kept held after the push notification step when the space is still database-backed, and the `/complete-migration` endpoint now requires the original session token to perform an owner-checked lock release after flipping the backing type.",
+			"decisions": "- **Lock held across the full migration window rather than released at push time**: The plugin lock is kept alive from the initial credentials step all the way through the backing-type flip. A watermark or version-check approach was considered but rejected because it provides only a probabilistic guarantee and would require retry logic on the plugin side when concurrent edits are detected. Holding the lock provides a hard guarantee that no web edit can slip through during the window.\n- **Reject writes with a 423 rather than queuing them for replay**: Web edits that arrive while the plugin holds the lock are immediately rejected rather than buffered. The team confirmed there are no legacy plugin versions to accommodate, so a strict contract was preferred over a buffering scheme that would have introduced ordering and consistency risks.\n- **Owner-checked release at migration completion**: The `/complete-migration` endpoint requires the caller to supply the original session token and verifies lock ownership before releasing. This prevents a stale or replayed call from a different session accidentally releasing a lock that belongs to an active migration.",
+			"filesAffected": [
+				"backend/src/services/space-content/PersonalDbMigrationGuardedProvider.ts",
+				"backend/src/services/space-content/SpaceContentProviderFactory.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Fix data loss and ordering bugs in vault debounce flush retry logic",
+			"trigger": "Several related bugs in the vault flush process could silently discard user edits: a race condition dropped writes that arrived during a flush, concurrent autosaves could overwrite each other's queue entries, partial flush failures left already-written files colliding on every retry, and failed retries could be ordered after newer edits and overwrite them.",
+			"response": "- A list-trim primitive was added to the cache abstraction so the flush consumes only the entries it actually processed, leaving any new writes that arrived during the flush intact for the next cycle. The previous full-delete approach removed the entire queue including entries appended after the snapshot was taken.\n- The pending mutation queue was rewritten to use atomic list-append with TTL refresh rather than a read-modify-write cycle against a single key, making each enqueue an O(1) atomic operation safe under concurrent autosave requests from multiple browser tabs.\n- The flush loop was refactored to always drain the full snapshot, then re-enqueue only the mutations that actually failed. Content-aware collision detection was added: when a create operation finds the file already exists at the remote, a local git blob SHA-1 is computed and compared to the remote SHA — a match means the previous attempt succeeded but the trim step failed, so the operation is treated as a no-op rather than a real collision.\n- A `consumeHeadAndPrepend` atomic cache primitive was added via a Redis Lua script so failed mutations are prepended to the head of the queue ahead of any concurrent web writes that arrived during the flush, ensuring the collapse logic's last-writer-wins rule correctly favors the newer edit.\n- The order of operations in the flush was reversed so failed mutations are re-queued before successful ones are trimmed. If the re-queue step itself fails, the original queue remains intact and the full batch retries on the next cycle.",
+			"decisions": "- **Re-queue before trim, not after**: The previous order trimmed first and then re-queued, meaning a storage failure during re-queue would permanently discard mutations. Reversing the order means the worst case is a duplicate retry rather than data loss. The duplicate-retry risk is neutralized by the content-aware collision check, making the combined approach safe in both the success and failure paths.\n- **Redis list over JSON blob for the pending queue**: Storing the queue as a Redis list means each append is a native atomic operation with no read step. The previous JSON blob approach required a read-modify-write cycle that is inherently unsafe under concurrency without an additional lock, and also incurred full deserialization and re-serialization on every append.\n- **Failed items go to the head, not the tail**: Placing retried mutations before concurrent writes means the collapse logic's last-writer-wins rule naturally favors the newer edit. Appending to the tail had the opposite effect, making the older failed mutation appear to be the most recent change. A single atomic Lua script eliminates the window where a concurrent write could land between the trim and the prepend.\n- **Local SHA comparison over a separate API call for collision detection**: Detecting whether a create already landed on a previous attempt could have been done by fetching the remote file's content and comparing it. Using a local SHA-1 computation against the already-known content avoids an extra network round-trip per mutation and keeps the retry path fast even under degraded network conditions.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultWriteFlusher.ts",
+				"backend/src/services/space-content/VaultPendingWritesStore.ts",
+				"backend/src/services/CacheService.ts",
+				"backend/src/services/MemoryStore.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Prevent vault migration completing after lock expiry to avoid silent data loss",
+			"trigger": "If the sync plugin's pull, merge, and push steps took longer than five minutes, the migration lock would expire mid-flight, and web edits made during that gap would be permanently invisible to users once the space switched to reading from the vault.",
+			"response": "- `VaultSyncLockStore.ts` gained a new `extendVaultLockIfOwner` function that performs an atomic check-and-extend on the Redis lock. It confirms the exact session token still owns the lock and refreshes the TTL in one operation, returning false if the lock has been lost or taken over.\n- The `/complete-migration` handler calls `extendVaultLockIfOwner` before stamping the vault binding. If the lock is no longer held, the handler returns a 409 with a `migration_lock_lost` error code and does not write to the database, forcing the plugin to restart the migration so any database writes made during the gap are picked up.\n- The `/notify-push` handler calls `extendVaultLockIfOwner` when a pre-binding migration push arrives, resetting the TTL from the moment the push completes. This gives the subsequent `/complete-migration` call a fresh five-minute window rather than inheriting the remainder of the original window.",
+			"decisions": "- **Abort and restart rather than merge on lock loss**: When the lock is lost, the safest recovery is to force a full restart of the migration rather than attempting to reconcile the database writes that landed during the gap. A restart causes the plugin to re-fetch the current database content, which naturally includes any writes that arrived while the lock was expired. Attempting an in-place merge would require the server to diff two content states it was not designed to track simultaneously.\n- **Extend at notify-push, not on a heartbeat timer**: Resetting the TTL at the point the plugin signals its push is complete ties the extension to a meaningful event rather than a polling interval. The plugin already calls the notify-push endpoint as part of its normal flow, so no new round-trip or background timer is needed on the plugin side. A heartbeat approach would require plugin-side changes and introduce a new failure mode if the heartbeat missed.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultSyncLockStore.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		},
+		{
+			"title": "Security hardening for vault GitHub tokens, authorization, and path validation",
+			"trigger": "Several security gaps were found: the credentials endpoint issued GitHub tokens granting write access to every repository visible to the App installation, the document update route could be exploited to write to another user's vault without ownership verification, the git mirror utility was persisting tokens to disk, and plugin-submitted file paths were not validated against traversal attacks.",
+			"response": "- The token-minting utility was extended with an optional scope parameter. A new vault-scoped token helper always requests a token restricted to the caller's vault repository with contents-write and metadata-read permissions only. All external-facing call sites — the credentials endpoint, the debounce flusher, and the mirror clone path — were switched to this helper. The initial vault-repo creation flow is explicitly left unscoped because it must create a repository that does not yet exist.\n- A new helper in the document router consolidates space-ID resolution and immediately performs a user-scoped access check against the resolved space. A failed check returns a 404 rather than a 403 to avoid confirming resource existence to unauthorized callers.\n- The git mirror utility was updated to pass the GitHub token via an HTTP extra-header flag on each git command rather than embedding it in the clone or remote URL. A set-url call on every refresh scrubs any token that may have been written by a previous version of the code, cleaning up existing installations automatically.\n- A `SafeRelativePathSchema` Zod validator was added that rejects null bytes, absolute paths (Unix and Windows styles), parent-directory traversal segments, and backslashes. Applied to all three path-bearing fields in the manifest schema: entry paths, folder paths, and the files-affected list.",
+			"decisions": "- **Scoped token over backend-proxied git**: Returning a scoped token to the plugin was kept as the architecture rather than proxying all git operations through the backend. Proxying would eliminate token exposure entirely but would require significant new infrastructure and would break the plugin's existing direct-push model. Narrowing the token's scope to one repo and two permissions reduces blast radius to an acceptable level without a large rewrite.\n- **404 instead of 403 on access failure**: Returning 403 would confirm to an attacker that the target space exists, which is itself an information leak for private vaults. A 404 response is standard practice for hiding resource existence from unauthorized callers.\n- **Per-command credential injection over URL embedding**: Embedding the token in the URL is the simplest approach but causes git to persist it in the repository config, creating a disk-based secret with a leak window even though the token itself expires in one hour. Passing it as a per-command HTTP header keeps the credential entirely in process memory and never touches the filesystem.\n- **Single shared path validator applied to all manifest fields**: Defining one shared schema and applying it to all three path-bearing fields ensures the validation logic stays consistent as the manifest schema evolves. Scattering the validation across multiple call sites would rely on callers remembering to invoke it.",
+			"filesAffected": [
+				"backend/src/util/GithubAppUtil.ts",
+				"backend/src/util/JolliVaultTokenUtil.ts",
+				"backend/src/router/DocRouter.ts",
+				"backend/src/util/JolliVaultGitMirror.ts",
+				"backend/src/util/JolliMemoryAggregateValidator.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Block contributors from injecting vault repository bindings via space settings",
+			"trigger": "Any user with edit access to a space could supply a vault repository reference through the standard space settings update, silently rerouting that space's content through an arbitrary repository they did not own.",
+			"response": "- `SpaceRouter.ts` now explicitly strips the vault binding field from any caller-supplied metadata before merging it with the stored record. The existing server-stamped vault binding is preserved by spreading stored metadata first, then the sanitized caller payload on top, so the strip only affects what the caller sends.\n- The `isPersonalVaultSpace` predicate now requires both the vault marker and the personal-space flag to be true. A vault marker on a non-personal space is treated as an inconsistency and the vault provider route is refused.",
+			"decisions": "- **Strip at the write boundary**: Rejecting the field at the point of persistence is the safest enforcement point. Validating only at read time would still allow the bad value to land in the database, leaving a window where a restart or a different read path could act on it before the guard fires.\n- **Require personal-space flag as defense-in-depth**: Even after the strip is in place, a vault marker on a non-personal space is structurally impossible under correct operation. Refusing to route through the vault provider in that case limits blast radius to a routing miss rather than a silent write to an attacker-supplied repository. The cost is near zero and the protection is meaningful if any future code path bypasses the strip.",
+			"filesAffected": [
+				"backend/src/router/SpaceRouter.ts",
+				"common/src/types/Space.ts"
+			],
+			"category": "security",
+			"importance": "major"
+		},
+		{
+			"title": "Redis-cached local git mirror chosen as web UI read path for vault spaces",
+			"trigger": "After the sync endpoints were working, the team questioned whether the existing cached index table used by other git-backed spaces was the right read path for vault content in the web UI, or whether reading directly from the local git mirror would be simpler and more correct.",
+			"response": "- `VaultMirrorContentSource` was introduced as a new content provider for personal git-backed spaces. It reads the file tree directly from the local bare mirror using `git ls-tree` and `git cat-file --batch`, caches the result in Redis under a commit-SHA-versioned key, and falls back to re-reading the mirror on a cache miss. The `SpaceContentProviderFactory` routes personal-plus-git spaces to this provider while leaving all other git-backed spaces on the existing path.\n- The temporary bridge that had been writing vault file metadata into the shared index table was removed from the ingest service, along with its associated database cleanup migration.\n- A pending-mutation overlay was added to both the tree listing and the repo reader used by search, so web edits appear immediately in the UI without waiting for the debounce flush to commit them to git.\n- Two new exported interfaces — `VaultMirrorSnapshot` and `VaultMirrorRepoReader` — define the vault-specific read contract; the `createVaultMirrorRepoReader` factory returns `VaultMirrorRepoReader` instead of the article-git reader type, and `read()` takes no arguments, capturing repo info from `space.metadata.vault.repo` at construction time via closure.",
+			"decisions": "- **Git mirror plus Redis over the shared index table**: The shared index table is a cache of git repo contents maintained by a background reindex job. For vault spaces it introduced a stale-data window and required a rebuild of potentially hundreds of rows on every push. Redis with a commit-SHA key eliminates the stale window entirely — the key changes with every commit — and the write path on push becomes a single cache invalidation rather than a bulk delete-and-reinsert.\n- **Commit-SHA-versioned cache keys over explicit invalidation**: Rather than storing a single key per space and deleting it on push, the cache key embeds the commit SHA. This means old entries expire naturally via TTL without any invalidation logic, and there is no window between a push and a cache delete where a reader could see stale data. The trade-off is slightly higher Redis memory usage from multiple keys per space, which is negligible at personal-space scale.\n- **Separate read path for vault spaces, not a unified refactor**: The existing index-table read path for article spaces was left untouched. Unifying both onto the mirror-plus-Redis approach would have been cleaner long-term but would have required touching a live production feature. The vault-specific provider is isolated behind a routing condition so the two paths coexist without interference.\n- **Vault reader owns its own interface rather than reusing the article-git one**: The article-git reader requires a backing argument on every call, but vault repos are bound at construction time. Forcing vault callers to pass a dummy argument was a type-safety hole and a leaky abstraction. Defining a separate no-argument interface makes the vault path self-contained and prevents future callers from accidentally passing stale or wrong backing config.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultMirrorContentSource.ts",
+				"backend/src/services/space-content/SpaceContentProviderFactory.ts",
+				"backend/src/services/JolliVaultIngestService.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Vault write lock coordinates plugin sync and web editing across devices",
+			"trigger": "There was no mechanism to prevent a plugin sync session from overwriting web edits — or vice versa — when a user edited their personal Memory Bank from both a device and the web UI simultaneously.",
+			"response": "- A Redis-backed mutual exclusion lock keyed by space slug uses atomic set-if-not-exists with TTL. Plugin sessions acquire the lock at the start of a sync via the credentials endpoint and release it on completion via the notify-push endpoint, with a 5-minute TTL as a crash safety net. Each plugin session carries a unique random token so sessions cannot accidentally release each other's locks; older plugin versions that omit the token fall back to TTL expiry for backward compatibility.\n- A pending write store and flush service buffer web mutations and flush them to GitHub via the Contents API on a 5-minute debounce timer. The credentials endpoint force-flushes any pending web mutations before issuing a sync token; if mutations fail to land, it reschedules the debounce timer, releases the plugin lock, and returns a 503 with a retry hint.\n- A write-aware content provider wraps the existing read-only git provider and overrides create, update, and delete operations to enqueue mutations and schedule a flush rather than writing directly, holding the lock across the entire debounce window.\n- Periodic lock renewal was added inside the flush loop, refreshing the lock every ten mutations. If renewal fails — meaning the lock was taken by another writer — the flush aborts immediately, marks remaining mutations as failed, and re-queues them.\n- Dedicated sync-start and sync-end endpoints were initially built then removed; the plugin already calls the credentials endpoint as its first step and the notify-push endpoint as its last, so those are the natural acquire and release points, halving the API surface.",
+			"decisions": "- **Lock key uses space slug over numeric ID**: Redis is shared across all tenants, and numeric space IDs are only unique within a single tenant's database schema. Two tenants could have a space with the same numeric ID, causing locks and pending queues to collide. Using the randomly-suffixed slug guarantees global uniqueness at no operational cost.\n- **Per-session random token for plugins, idempotent extend for web**: The original design stored only the owner type as the lock value, which allowed any plugin session to release any other plugin session's lock. Splitting the behavior — web uses idempotent extend, plugin uses exclusive acquire with a unique token — handles both cases correctly. Each plugin sync session is independent and must be exclusive; multiple autosave requests from one web session should all extend the same lock.\n- **Hard refusal on flush failure over best-effort handoff**: An alternative would have been to hand the sync token to the plugin even when pending web edits failed to reach GitHub, accepting that the plugin might overwrite them. This was rejected because the vault is the user's primary note store — silently losing edits is a data-integrity failure, not an acceptable degradation. A 503 with a retry interval is recoverable; lost notes are not.\n- **Sync endpoints merged into existing credentials and notify-push**: A dedicated sync-start and sync-end endpoint pair was initially proposed and built, then removed. The plugin already calls credentials as its first step and notify-push as its last, so those are the natural acquire and release points. Eliminating the dedicated endpoints halved the API surface and removed a class of bugs where the plugin could forget to call the extra endpoints.\n- **Renew every ten mutations rather than on a fixed time interval**: A time-based interval requires tracking wall-clock time inside the loop and adds complexity. A count-based interval is simpler and predictable; at typical API latency, ten mutations comfortably fits within the lock's timeout window. When renewal reveals the lock is gone, the flush aborts rather than continuing to write, keeping the repository's write ordering consistent with the locking contract.",
+			"todo": "- Unit tests for the write-aware provider were partially addressed but coverage of all mutation methods should be verified for gaps.",
+			"filesAffected": [
+				"backend/src/services/space-content/VaultSyncLockStore.ts",
+				"backend/src/services/space-content/VaultWriteAwareContentProvider.ts",
+				"backend/src/services/space-content/VaultWriteFlusher.ts",
+				"backend/src/router/MemoryBankSyncRouter.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Sync API endpoints for Personal Memory Bank vault provisioning and migration",
+			"trigger": "The plugin needed a set of backend endpoints to provision a private GitHub repository per user, exchange credentials, push memory content, and complete a one-time migration from the old database-backed personal space to the new git-backed vault.",
+			"response": "- `MemoryBankSyncRouter` was created with four endpoints: `POST /credentials` (provisions the vault repo via the Vault GitHub App and mints an installation token), `POST /notify-push` (triggers mirror pull and validates the four aggregated memory JSON files), `GET /legacy-content` (returns all non-deleted docs from the database-backed personal space so the plugin can seed the vault), and `POST /complete-migration` (stamps the space's vault metadata atomically). The router is mounted at `/api/mb-sync` in `AppFactory` behind the existing API key middleware.\n- `JolliVaultProvisioningService` implements idempotent repo-creation logic: it calls `GET /repos/{org}/{repo}` first and only issues `POST /orgs/{org}/repos` on a 404, with a 422 race-condition guard that re-checks existence before throwing.\n- The `/complete-migration` endpoint requires a commit SHA field in the request body. The handler forces a mirror refresh, resolves the branch HEAD, and checks that it starts with the claimed SHA before stamping the vault binding. Error responses cover malformed body, missing backing row, mirror refresh failure, and SHA mismatch. The success response includes the verified HEAD commit SHA.\n- A new `MEMORY_BANK_SYNC` API key scope was added and included in the default scope set, and five new environment variables (`JM_VAULT_SYNC_ENABLED`, `JM_VAULT_GITHUB_APP_INFO`, `JM_VAULT_INSTALLATION_ID`, `JM_VAULT_ORG`, `JM_VAULT_MIRROR_DIR`) were added to the config schema with a master feature-flag switch that returns 503 on all endpoints when disabled.",
+			"decisions": "- **Idempotent provisioning over stateful tracking**: Every call to the credentials endpoint re-checks GitHub for repo existence rather than storing a \"provisioned\" flag in the database. This means the endpoint self-heals if a repo is manually deleted, at the cost of one extra GitHub API call per credential mint. A dedicated migration-state table was explicitly rejected as unnecessary complexity since the space's vault metadata already encodes the authoritative state.\n- **Plugin-driven migration flow**: The backend exposes raw primitives (export legacy content, flip backing type) and lets the plugin orchestrate the migration sequence rather than having the backend run a background job. This keeps the migration observable and resumable from the client side, avoids background-job complexity on the server, and means a failed mid-migration state is recoverable simply by re-running the plugin sync.\n- **Prefix-match rather than exact SHA match for migration verification**: The handler accepts a short SHA (minimum 7 characters) that prefixes the actual HEAD, matching Git's own convention for abbreviated commits. This avoids forcing plugin clients to always send a full 40-character SHA while still providing meaningful verification that the right commit landed.\n- **Mirror refresh before verification**: The handler forces a mirror refresh before resolving the branch HEAD rather than trusting whatever the mirror last cached. The plugin may call the endpoint immediately after pushing, before any webhook or notify-push event has triggered a refresh, so a stale cache would produce false negatives. The trade-off is a small latency increase on this endpoint, which is called at most once per migration.\n- **Scope limited strictly to personal spaces**: All new code includes explicit guards that reject non-personal spaces. This was a deliberate scope decision to avoid accidentally affecting the existing git-backed article space feature, which shares some of the same infrastructure.",
+			"todo": "- Remove the sync scope from the default API key scope set so new keys must explicitly opt in — tracked as JOLLI-1349.\n- Web UI editing of git-backed personal spaces (creating, updating, deleting notes from the browser) requires a new write path from the web UI through the backend into the vault repository. This was deferred as a separate ticket (referenced in the plan as O5) and is estimated at one to two weeks of work.",
+			"filesAffected": [
+				"backend/src/router/MemoryBankSyncRouter.ts",
+				"backend/src/services/JolliVaultProvisioningService.ts",
+				"backend/src/dao/SpaceDao.ts",
+				"backend/src/config/Config.ts",
+				"backend/src/middleware/ApiKeyScopes.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Vault storage binding moved from backing type field to space metadata",
+			"trigger": "Marking a personal Memory Bank space as vault-connected by changing its backing type was colliding with a separate feature that uses the same backing type value for read-only article spaces, and the two paths needed clean separation so changes to one could never accidentally affect the other.",
+			"response": "- `common/src/types/Space.ts` gained a new `SpaceVaultMetadata` type (`{ repo: string }`) and the `isPersonalVaultSpace` helper was rewritten to check `space.metadata?.vault != null` instead of inspecting the backing-type column; the predicate now also requires the personal-space flag so a vault marker on a non-personal space is treated as an inconsistency and the vault provider route is refused.\n- `MemoryBankSyncRouter.ts` was updated throughout to replace all checks against the raw backing type string with calls to the shared helper; the `/credentials` response field was renamed from `personalSpaceBacking` (a `\"db\"|\"git\"` string) to `alreadyVaultBound` (a boolean), and the `/legacy-content` and `/complete-migration` responses no longer include a `backingType` field.\n- The `/complete-migration` handler was changed to stamp `spaces.metadata.vault = { repo }` via `spaceDao.updateSpace` rather than calling `spaceDao.setBackingType`; the repo name is derived at runtime from the vault org config and the space slug, eliminating the dependency on the `space_content_backings` table for the migration flip path.\n- `JolliVaultProvisioningService` was stripped of all `space_content_backings` writes and backing-type mutations; vault provisioning now only ensures the GitHub repo exists and mints an installation token, and the `metadata.vault` field is stamped by the `/complete-migration` endpoint.\n- `SpaceContentProviderFactory` routing priority was updated so that presence of `metadata.vault` routes to the vault provider first; the `backingType === 'git'` branch is now reached only by article spaces, leaving their behavior completely unchanged.",
+			"decisions": "- **Metadata over backing type**: Storing vault state in `metadata.vault` rather than in `backing_type` keeps the \"git\" backing type exclusively reserved for the article-space read path. Personal vault spaces keep `backing_type='db'` permanently; the discriminator that routes them to vault-aware logic is the presence of `metadata.vault`. This avoids a shared enum value carrying two incompatible meanings and prevents future changes to either path from silently breaking the other.\n- **No separate backing row for migration**: The earlier design read the vault repo name from a `space_content_backings` row during migration completion. That row is now bypassed entirely — the repo name is derived from the vault org constant and the space slug at call time. This removes a failure mode where the migration flip could be blocked by a missing or stale backing row, and keeps the vault binding self-contained in a single JSONB field on the space record.\n- **Derived state, not stored state**: Migration status is expressed entirely by whether `metadata.vault` is present or absent — there is no separate migration-phase table"
+		}
+	],
+	"diffStats": {
+		"filesChanged": 81,
+		"insertions": 10524,
+		"deletions": 87
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "2817f0b18ba019ca29e621b390315047f6c00183",
+			"commitMessage": "Closes JOLLI-1316: Add cross-device Personal Memory Bank vault sync",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-22T10:19:27+08:00",
+			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+			"generatedAt": "2026-05-22T02:22:44.354Z",
+			"commitType": "squash",
+			"commitSource": "plugin",
+			"ticketId": "JOLLI-1316",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 17940,
+				"outputTokens": 8192,
+				"apiLatencyMs": 196451,
+				"stopReason": "max_tokens",
+				"source": "anthropic-config"
+			},
+			"diffStats": {
+				"filesChanged": 79,
+				"insertions": 10493,
+				"deletions": 86
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "2f7db7adfd03bb4a6f02d4f018bbf20398060b43",
+					"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-21T11:39:32.000Z",
+					"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+					"generatedAt": "2026-05-22T02:16:32.468Z",
+					"commitType": "amend",
+					"commitSource": "plugin",
+					"ticketId": "JOLLI-1316",
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 10242,
+						"outputTokens": 4632,
+						"apiLatencyMs": 111252,
+						"stopReason": "end_turn",
+						"source": "anthropic-config"
+					},
+					"transcriptEntries": 32,
+					"conversationTurns": 16,
+					"diffStats": {
+						"filesChanged": 34,
+						"insertions": 1608,
+						"deletions": 730
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "22316c2b6f9545bd2dfbf1fa86d291e2492c603a",
+							"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-21T11:39:32.000Z",
+							"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+							"generatedAt": "2026-05-21T16:05:16.504Z",
+							"commitType": "amend",
+							"commitSource": "plugin",
+							"ticketId": "JOLLI-1316",
+							"llm": {
+								"model": "claude-sonnet-4-6",
+								"inputTokens": 9839,
+								"outputTokens": 4121,
+								"apiLatencyMs": 108667,
+								"stopReason": "end_turn",
+								"source": "anthropic-config"
+							},
+							"transcriptEntries": 18,
+							"conversationTurns": 9,
+							"diffStats": {
+								"filesChanged": 32,
+								"insertions": 1585,
+								"deletions": 728
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "6cede977cdf2b53d392d278a459de32c3843d58c",
+									"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-21T11:39:32.000Z",
+									"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+									"generatedAt": "2026-05-21T14:30:48.030Z",
+									"commitType": "amend",
+									"commitSource": "plugin",
+									"ticketId": "JOLLI-1316",
+									"llm": {
+										"model": "claude-sonnet-4-6",
+										"inputTokens": 8373,
+										"outputTokens": 2299,
+										"apiLatencyMs": 58845,
+										"stopReason": "end_turn",
+										"source": "anthropic-config"
+									},
+									"transcriptEntries": 38,
+									"conversationTurns": 19,
+									"diffStats": {
+										"filesChanged": 28,
+										"insertions": 1319,
+										"deletions": 712
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "b7070569f59cafe20586e67850fc57366f6593c9",
+											"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-21T11:39:32.000Z",
+											"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+											"generatedAt": "2026-05-21T11:42:44.554Z",
+											"commitType": "commit",
+											"commitSource": "plugin",
+											"transcriptEntries": 7,
+											"conversationTurns": 3,
+											"llm": {
+												"model": "claude-sonnet-4-6",
+												"inputTokens": 23823,
+												"outputTokens": 1149,
+												"apiLatencyMs": 165939,
+												"stopReason": "end_turn",
+												"source": "anthropic-config"
+											},
+											"stats": {
+												"filesChanged": 23,
+												"insertions": 805,
+												"deletions": 688
+											},
+											"ticketId": "JOLLI-1316",
+											"diffStats": {
+												"filesChanged": 23,
+												"insertions": 805,
+												"deletions": 688
+											}
+										}
+									]
+								}
+							]
+						}
+					]
+				},
+				{
+					"version": 4,
+					"commitHash": "093db4f423fb86175a423de33b5a5d431afecb09",
+					"commitMessage": "Closes JOLLI-1316: Add Personal Memory Bank cross-device vault sync",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-21T09:36:43.000Z",
+					"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+					"generatedAt": "2026-05-21T11:25:06.891Z",
+					"commitType": "amend",
+					"commitSource": "cli",
+					"ticketId": "JOLLI-1316",
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 15179,
+						"outputTokens": 8192,
+						"apiLatencyMs": 195969,
+						"stopReason": "max_tokens",
+						"source": "anthropic-config"
+					},
+					"transcriptEntries": 30,
+					"conversationTurns": 15,
+					"diffStats": {
+						"filesChanged": 71,
+						"insertions": 9583,
+						"deletions": 54
+					},
+					"children": [
+						{
+							"version": 4,
+							"commitHash": "bc8dd022b2fffd163fbd9170d71e822876d5d098",
+							"commitMessage": "Closes JOLLI-1316: Add Personal Memory Bank cross-device vault sync",
+							"commitAuthor": "foster.han",
+							"commitDate": "2026-05-21T17:36:43+08:00",
+							"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+							"generatedAt": "2026-05-21T09:55:22.681Z",
+							"commitType": "rebase",
+							"commitSource": "cli",
+							"ticketId": "JOLLI-1316",
+							"diffStats": {
+								"filesChanged": 72,
+								"insertions": 93651,
+								"deletions": 54
+							},
+							"children": [
+								{
+									"version": 4,
+									"commitHash": "7d6a5777bfd30ed92f7433f209264364f38cf4a3",
+									"commitMessage": "Closes JOLLI-1316: Add Personal Memory Bank cross-device vault sync",
+									"commitAuthor": "foster.han",
+									"commitDate": "2026-05-21T17:36:43+08:00",
+									"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+									"generatedAt": "2026-05-21T09:40:01.799Z",
+									"commitType": "squash",
+									"commitSource": "plugin",
+									"ticketId": "JOLLI-1316",
+									"llm": {
+										"model": "claude-sonnet-4-6",
+										"inputTokens": 23438,
+										"outputTokens": 8192,
+										"apiLatencyMs": 197999,
+										"stopReason": "max_tokens",
+										"source": "anthropic-config"
+									},
+									"diffStats": {
+										"filesChanged": 72,
+										"insertions": 93670,
+										"deletions": 74
+									},
+									"children": [
+										{
+											"version": 4,
+											"commitHash": "10f59d7cdeac1ad70541076727d07e0d2f83d545",
+											"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-20T07:58:38.000Z",
+											"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+											"generatedAt": "2026-05-21T06:20:09.071Z",
+											"commitType": "amend",
+											"commitSource": "plugin",
+											"ticketId": "JOLLI-1316",
+											"llm": {
+												"model": "claude-sonnet-4-6",
+												"inputTokens": 14106,
+												"outputTokens": 8192,
+												"apiLatencyMs": 189456,
+												"stopReason": "max_tokens",
+												"source": "anthropic-config"
+											},
+											"transcriptEntries": 22,
+											"conversationTurns": 11,
+											"diffStats": {
+												"filesChanged": 45,
+												"insertions": 87421,
+												"deletions": 491
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "ab89afff278a5e3db3ca0a1d23556180018fa333",
+													"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-20T07:58:38.000Z",
+													"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+													"generatedAt": "2026-05-21T03:28:28.860Z",
+													"commitType": "amend",
+													"commitSource": "plugin",
+													"ticketId": "JOLLI-1316",
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 13976,
+														"outputTokens": 8192,
+														"apiLatencyMs": 188667,
+														"stopReason": "max_tokens",
+														"source": "anthropic-config"
+													},
+													"transcriptEntries": 10,
+													"conversationTurns": 5,
+													"diffStats": {
+														"filesChanged": 45,
+														"insertions": 87416,
+														"deletions": 490
+													},
+													"children": [
+														{
+															"version": 4,
+															"commitHash": "92f3aa240460eb719e406efdb9ab113ff763810b",
+															"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-20T07:58:38.000Z",
+															"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+															"generatedAt": "2026-05-20T14:57:05.266Z",
+															"commitType": "amend",
+															"commitSource": "plugin",
+															"ticketId": "JOLLI-1316",
+															"llm": {
+																"model": "claude-sonnet-4-6",
+																"inputTokens": 15805,
+																"outputTokens": 8192,
+																"apiLatencyMs": 188762,
+																"stopReason": "max_tokens",
+																"source": "anthropic-config"
+															},
+															"transcriptEntries": 8,
+															"conversationTurns": 4,
+															"diffStats": {
+																"filesChanged": 43,
+																"insertions": 87360,
+																"deletions": 490
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "80b1ed411c8c9f6b4f6b2a7c71255d8b3ba9267b",
+																	"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-20T07:58:38.000Z",
+																	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																	"generatedAt": "2026-05-20T12:37:46.348Z",
+																	"commitType": "amend",
+																	"commitSource": "plugin",
+																	"ticketId": "JOLLI-1316",
+																	"llm": {
+																		"model": "claude-sonnet-4-6",
+																		"inputTokens": 13805,
+																		"outputTokens": 8192,
+																		"apiLatencyMs": 189772,
+																		"stopReason": "max_tokens",
+																		"source": "anthropic-config"
+																	},
+																	"transcriptEntries": 6,
+																	"conversationTurns": 3,
+																	"diffStats": {
+																		"filesChanged": 42,
+																		"insertions": 86850,
+																		"deletions": 485
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "8da53dd59d3c53fd99e5de19373f3d8b65f0ee52",
+																			"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-20T07:58:38.000Z",
+																			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																			"generatedAt": "2026-05-20T12:32:30.196Z",
+																			"commitType": "amend",
+																			"commitSource": "plugin",
+																			"ticketId": "JOLLI-1316",
+																			"llm": {
+																				"model": "claude-sonnet-4-6",
+																				"inputTokens": 15080,
+																				"outputTokens": 8192,
+																				"apiLatencyMs": 187974,
+																				"stopReason": "max_tokens",
+																				"source": "anthropic-config"
+																			},
+																			"transcriptEntries": 19,
+																			"conversationTurns": 10,
+																			"diffStats": {
+																				"filesChanged": 42,
+																				"insertions": 86837,
+																				"deletions": 485
+																			},
+																			"children": [
+																				{
+																					"version": 4,
+																					"commitHash": "f14a4c41baf97f19a70341c1daa3313289f4fff1",
+																					"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																					"commitAuthor": "foster.han",
+																					"commitDate": "2026-05-20T07:58:38.000Z",
+																					"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																					"generatedAt": "2026-05-20T10:56:12.505Z",
+																					"commitType": "amend",
+																					"commitSource": "plugin",
+																					"ticketId": "JOLLI-1316",
+																					"llm": {
+																						"model": "claude-sonnet-4-6",
+																						"inputTokens": 13242,
+																						"outputTokens": 7534,
+																						"apiLatencyMs": 174519,
+																						"stopReason": "end_turn",
+																						"source": "anthropic-config"
+																					},
+																					"transcriptEntries": 21,
+																					"conversationTurns": 11,
+																					"diffStats": {
+																						"filesChanged": 36,
+																						"insertions": 85844,
+																						"deletions": 474
+																					},
+																					"children": [
+																						{
+																							"version": 4,
+																							"commitHash": "9a72e197227adb65b3ac4088d9fc9f0c3351edfa",
+																							"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																							"commitAuthor": "foster.han",
+																							"commitDate": "2026-05-20T07:58:38.000Z",
+																							"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																							"generatedAt": "2026-05-20T09:56:28.366Z",
+																							"commitType": "amend",
+																							"commitSource": "plugin",
+																							"ticketId": "JOLLI-1316",
+																							"llm": {
+																								"model": "claude-sonnet-4-6",
+																								"inputTokens": 12146,
+																								"outputTokens": 6147,
+																								"apiLatencyMs": 142919,
+																								"stopReason": "end_turn",
+																								"source": "anthropic-config"
+																							},
+																							"transcriptEntries": 3,
+																							"conversationTurns": 1,
+																							"diffStats": {
+																								"filesChanged": 29,
+																								"insertions": 1250,
+																								"deletions": 157
+																							},
+																							"children": [
+																								{
+																									"version": 4,
+																									"commitHash": "1c70b35496594454c7c5e3c1842980c9ef51064a",
+																									"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																									"commitAuthor": "foster.han",
+																									"commitDate": "2026-05-20T07:58:38.000Z",
+																									"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																									"generatedAt": "2026-05-20T09:49:26.655Z",
+																									"commitType": "amend",
+																									"commitSource": "plugin",
+																									"ticketId": "JOLLI-1316",
+																									"llm": {
+																										"model": "claude-sonnet-4-6",
+																										"inputTokens": 10923,
+																										"outputTokens": 5577,
+																										"apiLatencyMs": 127786,
+																										"stopReason": "end_turn",
+																										"source": "anthropic-config"
+																									},
+																									"transcriptEntries": 19,
+																									"conversationTurns": 10,
+																									"diffStats": {
+																										"filesChanged": 29,
+																										"insertions": 1190,
+																										"deletions": 156
+																									},
+																									"children": [
+																										{
+																											"version": 4,
+																											"commitHash": "6ce088c637fefbb461992a70f2b24801cc0cd4f7",
+																											"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																											"commitAuthor": "foster.han",
+																											"commitDate": "2026-05-20T07:58:38.000Z",
+																											"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																											"generatedAt": "2026-05-20T09:14:02.983Z",
+																											"commitType": "amend",
+																											"commitSource": "plugin",
+																											"ticketId": "JOLLI-1316",
+																											"llm": {
+																												"model": "claude-sonnet-4-6",
+																												"inputTokens": 10038,
+																												"outputTokens": 4368,
+																												"apiLatencyMs": 100857,
+																												"stopReason": "end_turn",
+																												"source": "anthropic-config"
+																											},
+																											"transcriptEntries": 26,
+																											"conversationTurns": 13,
+																											"diffStats": {
+																												"filesChanged": 26,
+																												"insertions": 847,
+																												"deletions": 136
+																											},
+																											"children": [
+																												{
+																													"version": 4,
+																													"commitHash": "8bfd147f68db4e1e560f3a6c244fc0367005177e",
+																													"commitMessage": "Part of JOLLI-1316: Add isPersonalVaultSpace helper and fix vault flush retry logic",
+																													"commitAuthor": "foster.han",
+																													"commitDate": "2026-05-20T07:58:38.000Z",
+																													"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																													"generatedAt": "2026-05-20T07:59:26.786Z",
+																													"commitType": "commit",
+																													"commitSource": "plugin",
+																													"transcriptEntries": 12,
+																													"conversationTurns": 6,
+																													"llm": {
+																														"model": "claude-sonnet-4-6",
+																														"inputTokens": 28585,
+																														"outputTokens": 1610,
+																														"apiLatencyMs": 47849,
+																														"stopReason": "end_turn",
+																														"source": "anthropic-config"
+																													},
+																													"stats": {
+																														"filesChanged": 9,
+																														"insertions": 110,
+																														"deletions": 23
+																													},
+																													"ticketId": "JOLLI-1316",
+																													"diffStats": {
+																														"filesChanged": 9,
+																														"insertions": 110,
+																														"deletions": 23
+																													}
+																												}
+																											]
+																										}
+																									]
+																								}
+																							]
+																						}
+																					]
+																				}
+																			]
+																		}
+																	]
+																}
+															]
+														}
+													]
+												}
+											]
+										},
+										{
+											"version": 4,
+											"commitHash": "aba2f9f5da75ddf0ab50acdb3e0d73b247b5075c",
+											"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-20T11:34:49+08:00",
+											"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+											"generatedAt": "2026-05-20T07:55:01.942Z",
+											"commitType": "rebase",
+											"commitSource": "cli",
+											"ticketId": "JOLLI-1316",
+											"diffStats": {
+												"filesChanged": 45,
+												"insertions": 3080,
+												"deletions": 164
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "7c9a42c6afce6460888168f78bf8ff3ec5878a62",
+													"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-20T03:34:49.000Z",
+													"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+													"generatedAt": "2026-05-20T07:21:07.882Z",
+													"commitType": "amend",
+													"commitSource": "plugin",
+													"ticketId": "JOLLI-1316",
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 15710,
+														"outputTokens": 8192,
+														"apiLatencyMs": 195863,
+														"stopReason": "max_tokens",
+														"source": "anthropic-config"
+													},
+													"transcriptEntries": 20,
+													"conversationTurns": 10,
+													"diffStats": {
+														"filesChanged": 45,
+														"insertions": 3080,
+														"deletions": 164
+													},
+													"children": [
+														{
+															"version": 4,
+															"commitHash": "e6bde5adc421cea348dafa8386675b186ef5be30",
+															"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+															"commitAuthor": "foster.han",
+															"commitDate": "2026-05-20T03:34:49.000Z",
+															"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+															"generatedAt": "2026-05-20T06:13:28.664Z",
+															"commitType": "amend",
+															"commitSource": "plugin",
+															"ticketId": "JOLLI-1316",
+															"llm": {
+																"model": "claude-sonnet-4-6",
+																"inputTokens": 13615,
+																"outputTokens": 7961,
+																"apiLatencyMs": 198119,
+																"stopReason": "end_turn",
+																"source": "anthropic-config"
+															},
+															"transcriptEntries": 16,
+															"conversationTurns": 8,
+															"diffStats": {
+																"filesChanged": 37,
+																"insertions": 2667,
+																"deletions": 148
+															},
+															"children": [
+																{
+																	"version": 4,
+																	"commitHash": "8f664533234529d6a47bcb586c08a2e3ab2519d7",
+																	"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+																	"commitAuthor": "foster.han",
+																	"commitDate": "2026-05-20T03:34:49.000Z",
+																	"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																	"generatedAt": "2026-05-20T05:41:53.665Z",
+																	"commitType": "amend",
+																	"commitSource": "plugin",
+																	"ticketId": "JOLLI-1316",
+																	"llm": {
+																		"model": "claude-sonnet-4-6",
+																		"inputTokens": 12179,
+																		"outputTokens": 6513,
+																		"apiLatencyMs": 157349,
+																		"stopReason": "end_turn",
+																		"source": "anthropic-config"
+																	},
+																	"transcriptEntries": 8,
+																	"conversationTurns": 4,
+																	"diffStats": {
+																		"filesChanged": 31,
+																		"insertions": 2242,
+																		"deletions": 141
+																	},
+																	"children": [
+																		{
+																			"version": 4,
+																			"commitHash": "91e1629f0f83b436b71829f5da3a1b7a4da3c8ef",
+																			"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+																			"commitAuthor": "foster.han",
+																			"commitDate": "2026-05-20T03:34:49.000Z",
+																			"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																			"generatedAt": "2026-05-20T04:59:14.169Z",
+																			"commitType": "amend",
+																			"commitSource": "plugin",
+																			"ticketId": "JOLLI-1316",
+																			"llm": {
+																				"model": "claude-sonnet-4-6",
+																				"inputTokens": 10462,
+																				"outputTokens": 4271,
+																				"apiLatencyMs": 103167,
+																				"stopReason": "end_turn",
+																				"source": "anthropic-config"
+																			},
+																			"transcriptEntries": 8,
+																			"conversationTurns": 4,
+																			"diffStats": {
+																				"filesChanged": 29,
+																				"insertions": 1871,
+																				"deletions": 107
+																			},
+																			"children": [
+																				{
+																					"version": 4,
+																					"commitHash": "3de7f42f9f01df819aa17e84badacb499a7f698b",
+																					"commitMessage": "Part of JOLLI-1316: Add vault write lock, pending queue, and debounce flush for device-to-device sync",
+																					"commitAuthor": "foster.han",
+																					"commitDate": "2026-05-20T03:34:49.000Z",
+																					"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+																					"generatedAt": "2026-05-20T03:35:52.147Z",
+																					"commitType": "commit",
+																					"commitSource": "plugin",
+																					"transcriptEntries": 56,
+																					"conversationTurns": 28,
+																					"llm": {
+																						"model": "claude-sonnet-4-6",
+																						"inputTokens": 36354,
+																						"outputTokens": 2597,
+																						"apiLatencyMs": 62242,
+																						"stopReason": null,
+																						"source": "jolli-proxy"
+																					},
+																					"stats": {
+																						"filesChanged": 23,
+																						"insertions": 1436,
+																						"deletions": 54
+																					},
+																					"ticketId": "JOLLI-1316",
+																					"diffStats": {
+																						"filesChanged": 23,
+																						"insertions": 1436,
+																						"deletions": 54
+																					}
+																				}
+																			]
+																		}
+																	]
+																}
+															]
+														}
+													]
+												}
+											]
+										},
+										{
+											"version": 4,
+											"commitHash": "bfbf1eb713c43e1d1bbe6e2c3093cb572d0b0249",
+											"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+											"commitAuthor": "foster.han",
+											"commitDate": "2026-05-19T16:41:10+08:00",
+											"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+											"generatedAt": "2026-05-20T07:55:01.745Z",
+											"commitType": "rebase",
+											"commitSource": "cli",
+											"ticketId": "JOLLI-1316",
+											"diffStats": {
+												"filesChanged": 26,
+												"insertions": 3753,
+												"deletions": 3
+											},
+											"children": [
+												{
+													"version": 4,
+													"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+													"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+													"commitAuthor": "foster.han",
+													"commitDate": "2026-05-19T08:41:10.000Z",
+													"branch": "JOLLI-1316-device-to-device-sync-memory-bank",
+													"generatedAt": "2026-05-19T08:43:49.124Z",
+													"commitType": "commit",
+													"commitSource": "plugin",
+													"transcriptEntries": 214,
+													"conversationTurns": 107,
+													"llm": {
+														"model": "claude-sonnet-4-6",
+														"inputTokens": 39933,
+														"outputTokens": 2147,
+														"apiLatencyMs": 52766,
+														"stopReason": null,
+														"source": "jolli-proxy"
+													},
+													"stats": {
+														"filesChanged": 26,
+														"insertions": 3753,
+														"deletions": 3
+													},
+													"ticketId": "JOLLI-1316",
+													"diffStats": {
+														"filesChanged": 26,
+														"insertions": 3753,
+														"deletions": 3
+													}
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"jolliDocUrl": "https://jolli.ai/very/articles?doc=2382",
+	"jolliDocId": 2382
+}

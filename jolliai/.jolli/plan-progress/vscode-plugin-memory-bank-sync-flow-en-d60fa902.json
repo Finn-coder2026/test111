@@ -1,0 +1,163 @@
+{
+	"version": 1,
+	"commitHash": "d60fa9027320118e20f228f8501413c5fe5eff05",
+	"commitMessage": "Add device-to-device sync engine with vault mirror, conflict resolver, and VS Code orchestrator",
+	"commitDate": "2026-05-19T10:38:18.000Z",
+	"planSlug": "vscode-plugin-memory-bank-sync-flow-en-d60fa902",
+	"originalSlug": "vscode-plugin-memory-bank-sync-flow-en",
+	"summary": "The developer worked on the client-side sync engine for Personal Memory Bank, implementing per-round credential minting (replacing cross-round token caching), step-level retry logic with failure classification, vault locking protocol with backoff, Settings UI restructuring to separate auto-sync from manual sync, a shared lock primitives module, and a repo folder naming registry. They also refined status bar UX to avoid misleading 'Offline' indicators.",
+	"steps": [
+		{
+			"id": "phase0",
+			"description": "Phase 0: One-Time Team Setup (GitHub org, App registration, installation, SSM secrets, backend schema, endpoints)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase1",
+			"description": "Phase 1: User First Login + Repo Provisioning (device key, POST /credentials, slug generation, repo creation, token mint, git clone, initial push, notify-push)",
+			"status": "in_progress",
+			"note": "The per-round mint refactor directly addresses the bug where a cached token prevented repo re-provisioning after manual deletion and backing_type change. The decision to mint fresh credentials every round (rather than cache-invalidate on 404) was chosen because it eliminates the entire category of stale-credential bugs with negligible performance cost at the 90-minute default poll interval. The alternative — detecting 404 and clearing cache — was rejected due to complexity of matching GitHub error message variants."
+		},
+		{
+			"id": "phase2",
+			"description": "Phase 2: Regular Sync Round (token cache check, POST /credentials renewal, git fetch, merge, commit+push, notify-push, webhook dual-trigger)",
+			"status": "in_progress",
+			"note": "The cross-round token cache (TokenCache.ts) was deleted and replaced with per-round minting in SyncEngine. Step-level retries (max 3 attempts per step) were chosen over whole-round retries to avoid re-running the expensive vault mirror operation on every attempt. A hard invariant of at most one recovery re-mint per round was enforced to prevent duplicate repo creation. The notify-push body was updated to use { commitSha, branch } per the updated backend contract noted in the plan header."
+		},
+		{
+			"id": "phase3",
+			"description": "Phase 3: Multi-Device Login (device key B, POST /credentials with existing slug, clone same repo, concurrent push handling)",
+			"status": "in_progress",
+			"note": "The vault locking protocol (423 vault_locked response) was implemented to serialize sync rounds across devices. The backoff schedule was changed from 6×5s (30s total) to 3 retries at 1m/3m/5m (9 minutes total) after recognizing that a sync round on another device typically takes longer than 30 seconds. Lock ownership is entirely server-side identified by jolliApiKey — an earlier design with a client-visible lockOwnerToken was removed as unnecessary complexity."
+		},
+		{
+			"id": "phase4",
+			"description": "Phase 4: Revoke a Device (DELETE /v1/devices/B, natural token expiry within 1h, emergency uninstall option)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase5",
+			"description": "Phase 5: Token Renewal (cache strategy, mid-round 401/404 detection, at-most-one re-mint, step-level retry)",
+			"status": "completed",
+			"note": "This phase was superseded by the per-round mint design (plan §0.6). The cache was eliminated entirely; mid-round 401/404 triggers at-most-one recovery re-mint with step-level retry up to 3 attempts. The plan was updated with a revision note marking D6 as superseded. The motivation cited was correctness over latency: the cache masked GitHub repo state changes (deleted repo, backing type flipped) until expiry, producing silent offline rounds."
+		},
+		{
+			"id": "phase6",
+			"description": "Phase 6: S3 Cold Backup (daily cron, per-repo token mint, git clone --mirror, tar.gz+encrypt, S3 upload, backup_log)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase7",
+			"description": "Phase 7: Disaster Recovery / Migrate to Self-Hosted Gitea (migration job, gitBackend routing, plugin transparency)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "setup1",
+			"description": "Phase 0 step ①: Create GitHub org jolli-vaults",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "setup2",
+			"description": "Phase 0 step ②: Register GitHub App 'Jolli Vault Sync' with permissions and webhook",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "setup3",
+			"description": "Phase 0 step ③: Install the App onto jolli-vaults org, obtain installation_id",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "setup4",
+			"description": "Phase 0 step ④: Store private key + installation_id + webhook secret in AWS Parameter Store",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "setup5",
+			"description": "Phase 0 step ⑤: Backend schema additions on personal_spaces table (gitBackend, gitRepoSlug, gitRepoUrl, latestCommitSha)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "setup6",
+			"description": "Phase 0 step ⑥: Deploy backend with POST /api/mb-sync/credentials and POST /v1/webhooks/github endpoints",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "config1",
+			"description": "Backend Config.ts additions for GitHub App credentials (privateKey, appId, installationId, webhookSecret, orgName)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "plugin1",
+			"description": "Plugin-side GitClient interface implementation using system git CLI via child_process, with GIT_ASKPASS credential passing",
+			"status": "in_progress",
+			"note": "The GitVaultClient was extended with isRepoMissingMessage helper and repoMissing field on PushResult to classify GitHub 404 errors distinctly from 401. The shared LockPrimitives.ts module was extracted from Locks.ts to avoid duplication between worker lock and the new sync lock, with the known stale-reclaim race documented explicitly rather than half-fixed."
+		},
+		{
+			"id": "sync1",
+			"description": "Three-layer fetch triggering: plugin proactive notify-push (primary), GitHub webhook (backup), reconciler fallback (hourly cron)",
+			"status": "in_progress",
+			"note": "The notify-push body contract was updated to { commitSha, branch } per the backend contract revision noted in the plan header. The client-side implementation of the primary notify-push path is present; the webhook handler and reconciler are backend concerns not reflected in this diff."
+		},
+		{
+			"id": "ui1",
+			"description": "Status bar UX: sync state indicators without misleading 'Offline' label",
+			"status": "completed",
+			"note": "The 'Offline' label was removed in favor of a silent neutral state for transient/network failures, matching the principle that background services should not interrupt users unless action is required. vault_locked gets a distinct yellow 'Personal Space busy' indicator (recoverable) while other terminal failures show red 'Sync failed'. The developer considered 'Unsynced' and 'Sync offline' labels but rejected both as potentially misread as permanent states requiring user action."
+		},
+		{
+			"id": "settings1",
+			"description": "Settings panel: separate auto-sync scheduling from manual sync, always-available Sync Now button",
+			"status": "completed",
+			"note": "The single syncEnabled total toggle was replaced with a model where manual sync is always available (gated only on jolliApiKey) and auto-sync is a separate opt-in toggle with interval input. The 90-minute minimum poll interval is enforced at all three entry points: Settings UI (min=90 attribute), CLI configure command (floor at 5400), and StatusOrchestrator (MIN_POLL_SEC). The syncEnabled/syncTranscripts/syncPollIntervalSec fields were added to JolliMemoryConfig and ConfigureCommand."
+		},
+		{
+			"id": "toolbar1",
+			"description": "Memory Bank sidebar toolbar: Sync to Personal Space Now button",
+			"status": "completed",
+			"note": "Added cloud-upload icon button to the Memory Bank sidebar toolbar triggering jollimemory.syncNow, surfacing the sync action without requiring navigation to the Settings webview. This was requested because the Settings-only placement was considered too deep for a frequently-used action."
+		},
+		{
+			"id": "mapping1",
+			"description": "Vault repo folder naming: registry file (repos.json) mapping repo URLs to human-readable folder names, with Tier 1.5 automatic conflict resolution",
+			"status": "completed",
+			"note": "A registry file approach was chosen over purely deterministic naming to handle slug collisions across organizations. The repos.json conflict is handled automatically in ConflictResolver as a Tier 1.5 aggregate merge (union with deterministic tiebreak) rather than requiring manual resolution. Two follow-up items were flagged: old hash-prefixed vault directories (e.g. 00042dc8-jolli) are not automatically pruned at the vault root level, and the transcripts prune bug (files remain after toggle-off) should be fixed together with the vault root prune extension."
+		},
+		{
+			"id": "lockprimitives1",
+			"description": "Extract file-lock primitives into shared LockPrimitives.ts module",
+			"status": "completed",
+			"note": "Lock acquisition, release, staleness checking, and mtime refresh were extracted from Locks.ts into a new LockPrimitives.ts module shared by both the worker lock system and the new sync lock. The known stale-reclaim race (not fully closed — requires atomic rm-iff-mtime-unchanged) is explicitly documented in the module rather than silently present in two copies. LOCK_TIMEOUT_MS is re-exported from Locks.ts for backward compatibility."
+		},
+		{
+			"id": "clientheader1",
+			"description": "Extract JOLLI_CLIENT_HEADER constant into shared ClientHeader.ts module",
+			"status": "completed",
+			"note": "The x-jolli-client header value was extracted from LlmClient.ts into a dedicated ClientHeader.ts so both LlmClient and the new sync BackendClient share one source of truth, minimizing import surface coupling."
+		},
+		{
+			"id": "acceptance1",
+			"description": "Acceptance test configuration (vitest.acceptance.config.ts)",
+			"status": "completed",
+			"note": "A test:acceptance script was added to cli/package.json pointing to vitest.acceptance.config.ts, enabling the 7 acceptance tests to be run separately from the unit test suite."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 55670,
+		"outputTokens": 2828,
+		"apiLatencyMs": 62240,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

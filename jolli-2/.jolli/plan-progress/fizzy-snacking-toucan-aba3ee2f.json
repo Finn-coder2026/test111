@@ -1,0 +1,49 @@
+{
+	"version": 1,
+	"commitHash": "aba3ee2f93462d17b2073eae18e9abb7031cdda9",
+	"commitMessage": "Part of JOLLI-1576: Refactor git CLI into GitExec, GitRepo, and GitClone modules",
+	"commitDate": "2026-06-01T07:14:06.000Z",
+	"planSlug": "fizzy-snacking-toucan-aba3ee2f",
+	"originalSlug": "fizzy-snacking-toucan",
+	"summary": "The developer completed all three phases of the backend git-CLI unification refactor (GitExec, GitRepo, GitClone layers), then performed a rename of PublicGitClone.ts to GitClone.ts and closed coverage gaps identified during a final review pass.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Create backend/src/util/GitExec.ts (no behavior change)",
+			"status": "completed",
+			"note": "GitExec.ts was created with runGit, authHeaderArg, validateGitRef, gitExecEnv, and NO_CREDENTIAL_PROMPT_ENV centralized. The decision to NOT port cli-pro hardening flags was explicitly confirmed to avoid regression risk. Phase 2 extended GitExec with optional env merge and runGitWithStdin (spawn-based). Phase 3 added validateGitPathArg, folding in JolliVaultGitMirror's stricter assertGitRef rules."
+		},
+		{
+			"id": "2",
+			"description": "Refactor PublicGitClone.ts to use GitExec (signatures unchanged for callers)",
+			"status": "completed",
+			"note": "PublicGitClone was refactored through GitExec and later renamed to GitClone.ts (Phase 3 + rename). The blobful-vs-blobless decision for authenticated clones was explicitly justified: blobless authed clones cause lazy git show to re-fetch blobs without persisted creds. resolveLocalRef was added then removed in favor of option (a) — authed ls-remote for sha resolution — which the plan flagged as more robust than stderr parsing. getOrClone now returns a GitRepo handle rather than a directory string."
+		},
+		{
+			"id": "3",
+			"description": "Rewrite only readPrivateGithubRepo in GitSpaceIndexer.ts",
+			"status": "completed",
+			"note": "readPrivateGithubRepo was rewritten to use authenticated clone + local reads, reducing REST calls from 1+N to 0. A shared readViaClone helper was factored out for both public and private paths. The plan's option (a) for branch resolution (authed ls-remote rather than clone-then-rev-parse stderr matching) was chosen for robustness. The 'bytes transferred' tradeoff for monorepos with small docs/ subtrees was acknowledged as a known risk, deferred to Phase 2 with a partial-clone escape hatch."
+		},
+		{
+			"id": "4",
+			"description": "Leave REST paths untouched (conscious Phase-1 boundary)",
+			"status": "completed",
+			"note": "readGithubRepoFile, readGithubBlobFile, getLatestCommitSha, and githubApi fetch helper were deliberately left on REST. The two githubApi 502/503 error-surface tests were re-pointed from reader.read() to reader.readFile() to preserve coverage of the non-404 + statusText-fallback branches after the bulk path stopped calling githubApi — this was a non-trivial test migration flagged during the review."
+		},
+		{
+			"id": "5",
+			"description": "Optional single-line dedup: have JolliVaultGitMirror.ts import authHeaderArg from GitExec",
+			"status": "completed",
+			"note": "Rather than the minimal single-line dedup, the user chose full Phase 2 scope: all git invocations in JolliVaultGitMirror (including the vault write path) were migrated onto GitExec. The local authHeaderArg, execFileAsync, and runGitWithStdin were deleted. A latent hang risk was fixed as a side effect: mirror network fetches now have credential-prompt suppression they previously lacked."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 42047,
+		"outputTokens": 930,
+		"apiLatencyMs": 23610,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

@@ -1,0 +1,139 @@
+{
+	"version": 1,
+	"commitHash": "b7070569f59cafe20586e67850fc57366f6593c9",
+	"commitMessage": "Part of JOLLI-1316: Decouple vault binding from backing_type, store in metadata.vault",
+	"commitDate": "2026-05-21T11:39:32.000Z",
+	"planSlug": "jolli-1316-aggregate-merge-design-b7070569",
+	"originalSlug": "jolli-1316-aggregate-merge-design",
+	"summary": "Developer refactored the vault binding mechanism from using `backing_type='git'` to storing vault state in `space.metadata.vault`, decoupling personal vault spaces from article-space git backing. Also extracted a helper function to resolve linter complexity issues in the document reordering route.",
+	"steps": [
+		{
+			"id": "1",
+			"description": "Scope: Strictly scoped to user personal spaces (`spaces.is_personal = true`). No change to Jolli Memory spaces, regular spaces, or article spaces.",
+			"status": "in_progress",
+			"note": "The diff adds vault binding validation to `Space.ts` schema and routes vault logic through `isPersonalVaultSpace(space)` checks, but the scope enforcement at route boundary via `spaceDao.getPersonalSpace(userId)` is not visible in this diff. The routing discriminator has shifted from `backingType === 'git'` to `metadata?.vault != null`, which correctly isolates personal vaults from article spaces (which use `backing_type='git'`)."
+		},
+		{
+			"id": "2",
+			"description": "Schemas (verified against real sample 2026-05-18): manifest.json, index.json, branches.json, catalog.json, summaries/<commitHash>.json",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3",
+			"description": "Merge rules (client-side): mergeManifest, mergeIndex, mergeBranches, mergeCatalog deterministic functions",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4",
+			"description": ".transcripts/ opt-in: Default `syncTranscripts: false`, allow-list on enable",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5",
+			"description": "Backend validation (this repo's deliverable): Well-formedness checks for manifest.json, index.json, branches.json, catalog.json, summaries/<hash>.json",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "6",
+			"description": "Implementation strategy: Backend validator in jolli-338, client merge in VSCode plugin and CLI repos (independent implementations)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "7",
+			"description": "Testing strategy: Unit tests for each file validation, branches.json canonical folder check, summaries hash validation",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.1",
+			"description": "Pre-vault → vault-bound migration step-by-step: POST /credentials, GET /legacy-content, git push, POST /complete-migration, stamp metadata.vault",
+			"status": "in_progress",
+			"note": "The diff implements the core migration flow: `/credentials` now returns `alreadyVaultBound: boolean` instead of `personalSpaceBacking`; `/legacy-content` checks `isPersonalVaultSpace(space)` to determine if already migrated; `/complete-migration` now stamps `metadata.vault = { repo }` via `spaceDao.updateSpace()` instead of calling `setBackingType()`. The schema decision to store vault state in metadata rather than backing_type is fully realized. However, the diff does not show the actual `/legacy-content` implementation that dumps docs from the DB — only the response shape changed."
+		},
+		{
+			"id": "8.2",
+			"description": "Migration state — derived, not stored: No separate migration table; state expressed by `spaces.metadata.vault` presence",
+			"status": "completed",
+			"note": "The diff removes all references to a separate migration-phase table and instead uses `metadata.vault` as the sole discriminator. The idempotency logic is now trivial: if `isPersonalVaultSpace(space)` returns true, the space is already bound and the endpoint returns `alreadyMigrated: true`. This aligns with the design decision to avoid persisting derived state."
+		},
+		{
+			"id": "8.3",
+			"description": "What stays in `docs` after migration: Old rows intentionally left in place for cheap rollback",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.4",
+			"description": "Web UI read path — Redis-cached direct mirror read for vault spaces; no git_space_docs reindex for personal vaults",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "8.5",
+			"description": "Web UI editing of git-backed personal spaces: Out of scope for JOLLI-1316, separate ticket",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O1",
+			"description": "Outstanding: Define `canonical(branch)` algorithm precisely — plugin/CLI/backend all need to agree",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O2",
+			"description": "Outstanding: Decide whether backend performs self-heal merge or strictly rejects malformed pushes",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O3",
+			"description": "Outstanding: Decide validator hook point in backend (PushRouter vs new sync route vs webhook handler)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O4",
+			"description": "Outstanding: Cross-file consistency checks (deferred) — future work or in scope?",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O5",
+			"description": "Outstanding: Web UI write path for git-backed personal spaces — separate ticket",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O6",
+			"description": "Outstanding: `docs` table garbage collection after migration is fully bedded in",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O7",
+			"description": "Outstanding: Should backend verify the plugin actually pushed before flipping? Defer until we see flips arriving without content.",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "O8",
+			"description": "Outstanding: Redis-cached direct mirror read for vault spaces — landed in this PR",
+			"status": "not_started",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 18824,
+		"outputTokens": 1659,
+		"apiLatencyMs": 24711,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

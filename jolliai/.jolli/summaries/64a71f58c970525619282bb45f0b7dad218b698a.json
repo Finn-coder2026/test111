@@ -1,0 +1,66 @@
+{
+	"version": 5,
+	"commitHash": "64a71f58c970525619282bb45f0b7dad218b698a",
+	"commitMessage": "Add `jolli sync-memory-bank` command for manual Memory Bank sync",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-21T10:48:14.000Z",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-21T10:48:49.005Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 16,
+	"conversationTurns": 8,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 16960,
+		"outputTokens": 1394,
+		"apiLatencyMs": 34067,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	},
+	"stats": {
+		"filesChanged": 10,
+		"insertions": 326,
+		"deletions": 7
+	},
+	"topics": [
+		{
+			"title": "New terminal command to manually trigger Memory Bank sync",
+			"trigger": "The CLI had no way to manually trigger a Memory Bank sync from the terminal — only the IDE plugin exposed a sync action. Users without the IDE open, or in scripted environments, had no path to sync.",
+			"response": "- Added `cli/src/commands/SyncCommand.ts` implementing the `jolli sync-memory-bank` command. It loads the user's config, builds the sync engine via the existing `buildSyncEngine` bootstrap, runs one sync round with `reason: \"manual\"`, and maps the four possible engine states (synced, syncing, conflicts, offline) to appropriate console output and exit codes. Conflicts are reported as exit 0 with guidance to resolve in the IDE panel; offline failures exit 1 with the engine's error code and message.\n- Registered the command in `cli/src/Cli.ts` under the Memory command group, and updated the header docstring to list it alongside the other memory commands.\n- Corrected a stale misleading hint in `cli/src/commands/ConfigureCommand.ts` and a comment in `cli/src/Types.ts` that both referenced a non-existent `jolli configure --sync-now` flag, replacing them with the correct `jolli sync-memory-bank` invocation.",
+			"decisions": "- **Top-level command over a configure flag**: Placing sync as a standalone top-level verb (`jolli sync-memory-bank`) rather than a flag on the configure command keeps action and configuration cleanly separated. A flag like `--sync-now` implies it modifies a setting rather than performing an action, and burying an imperative operation inside a configuration command makes it harder to discover and document independently.\n- **Command name `sync-memory-bank` over `sync`**: The CLI manages both Memory Bank operations and site-generation workflows, so a bare `sync` would be ambiguous. The longer, explicit name matches the existing naming style of other commands in the codebase and makes the scope of the operation unambiguous in scripts and documentation.\n- **Conflicts exit 0, offline exits 1**: Conflicts are a normal, recoverable state that the IDE panel is designed to handle — treating them as a failure would break scripts that run sync as a routine step. Network or auth failures are genuinely unrecoverable from the terminal and warrant a non-zero exit so CI pipelines can detect them.",
+			"filesAffected": [
+				"cli/src/commands/SyncCommand.ts",
+				"cli/src/Cli.ts",
+				"cli/src/commands/ConfigureCommand.ts",
+				"cli/src/Types.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Fix pre-existing type errors across CLI and VS Code extension",
+			"trigger": "The branch had accumulated several TypeScript type errors that were blocking a clean `npm run typecheck` pass. These were not introduced by the sync command work but needed to be resolved to confirm the new code was clean.",
+			"response": "- Fixed `cli/src/core/StaleChildMarkdownCleanup.ts`: widened the `prunePotentiallyEmptyMappings` parameter to accept `string | null | undefined` (matching the actual type of legacy index entries), and corrected a comparison from strict `=== null` to loose `== null` so that legacy entries with `undefined` are correctly treated as branch roots rather than being silently pruned.\n- Fixed `cli/src/site/ContentMirror.ts`: replaced `.filter(Boolean)` with a typed predicate `.filter((n): n is string => Boolean(n))` so TypeScript recognises the array element type as narrowed to `string` after filtering, resolving downstream argument type errors.\n- Fixed `vscode/src/views/SidebarWebviewProvider.ts`: corrected a field name from `isCurrentRepo` to `isCurrent` on the `RepoChoice` type, which also resolved a silent runtime bug where the sidebar always fell back to the first repo in the list rather than the actual current workspace repo.",
+			"decisions": "- **Fix the semantic bug alongside the type fix in cleanup**: The `=== null` to `== null` change was not purely cosmetic — the strict comparison was silently skipping legacy entries, contradicting documented backward-compatibility intent. Widening the type without fixing the comparison would have introduced a regression, so both changes were made as an atomic pair.\n- **Typed predicate over casting for the filter fix**: Using a type predicate in the filter callback is the idiomatic TypeScript solution and carries no runtime cost or behavior change. A type assertion (`as string[]`) would have achieved the same compiler result but would be less safe if the upstream type ever changed.",
+			"todo": "Branch coverage remains at 95.1% (below the 96% threshold) due to gaps in the sync engine files that predate this work. Closing that gap requires adding targeted test cases across several sync engine files and was explicitly deferred.",
+			"filesAffected": [
+				"cli/src/core/StaleChildMarkdownCleanup.ts",
+				"cli/src/site/ContentMirror.ts",
+				"vscode/src/views/SidebarWebviewProvider.ts",
+				"cli/src/hooks/QueueWorker.test.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "A new terminal command, `jolli sync-memory-bank`, was added to the CLI so developers can trigger a Memory Bank sync without the IDE open. The command works in scripted and CI environments, reports sync outcomes with appropriate exit codes, and directs users to the IDE's Conflicts panel when there are unresolved conflicts to handle. Previously, manual sync was only accessible through the IDE plugin's UI action.\n\nAlongside the new command, several pre-existing type errors were resolved across the codebase. One of these fixes also corrected a silent runtime bug in the VS Code sidebar: the panel had been falling back to the first repository in the workspace list rather than correctly identifying the active one, meaning users with multiple repositories open could see branch information from the wrong project.",
+	"diffStats": {
+		"filesChanged": 10,
+		"insertions": 326,
+		"deletions": 7
+	},
+	"transcripts": [
+		"64a71f58c970525619282bb45f0b7dad218b698a"
+	]
+}

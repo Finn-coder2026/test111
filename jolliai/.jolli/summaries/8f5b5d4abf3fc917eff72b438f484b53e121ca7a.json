@@ -1,0 +1,61 @@
+{
+	"version": 5,
+	"commitHash": "8f5b5d4abf3fc917eff72b438f484b53e121ca7a",
+	"commitMessage": "Add sync phase indicators and self-healing rebase/lock-file logic",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-26T09:16:03+08:00",
+	"branch": "show-sync-status-in-the-same-UI",
+	"generatedAt": "2026-05-26T01:16:03.641Z",
+	"commitType": "squash",
+	"commitSource": "plugin",
+	"plans": [
+		{
+			"slug": "problem-today-jolli-memory-fuzzy-stallman-01de9f4d",
+			"title": "Unify \"Jolli Memory is busy\" UI into the Branch-tab toolbar",
+			"editCount": 9,
+			"addedAt": "2026-05-25T10:14:37.127Z",
+			"updatedAt": "2026-05-26T01:14:08.865Z"
+		}
+	],
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 36,
+		"insertions": 1885,
+		"deletions": 319
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "01de9f4d84d3fe09e2a11dea3d5aa5d4bda36515",
+			"commitMessage": "Remove eager sync round on StatusOrchestrator.start()",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-26T01:14:05.000Z",
+			"branch": "show-sync-status-in-the-same-UI",
+			"generatedAt": "2026-05-26T01:14:09.066Z",
+			"commitType": "commit",
+			"commitSource": "plugin",
+			"transcriptEntries": 14,
+			"conversationTurns": 7,
+			"llm": {
+				"model": "unknown",
+				"inputTokens": 0,
+				"outputTokens": 0,
+				"apiLatencyMs": 0,
+				"stopReason": "error"
+			},
+			"stats": {
+				"filesChanged": 2,
+				"insertions": 43,
+				"deletions": 31
+			},
+			"diffStats": {
+				"filesChanged": 2,
+				"insertions": 43,
+				"deletions": 31
+			}
+		}
+	],
+	"transcripts": [
+		"01de9f4d84d3fe09e2a11dea3d5aa5d4bda36515"
+	]
+}

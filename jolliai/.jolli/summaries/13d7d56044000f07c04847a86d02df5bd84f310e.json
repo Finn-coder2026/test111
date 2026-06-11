@@ -1,0 +1,43 @@
+{
+	"version": 5,
+	"commitHash": "13d7d56044000f07c04847a86d02df5bd84f310e",
+	"commitMessage": "Fix stageVault data-loss: replace unstagePaths with resetPathsToHead for unowned paths",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-27T08:26:06.000Z",
+	"branch": "release-personal-space-write-lock-on-sync",
+	"generatedAt": "2026-05-27T08:26:11.705Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 22,
+	"conversationTurns": 11,
+	"llm": {
+		"model": "unknown",
+		"inputTokens": 0,
+		"outputTokens": 0,
+		"apiLatencyMs": 0,
+		"stopReason": "error"
+	},
+	"stats": {
+		"filesChanged": 3,
+		"insertions": 133,
+		"deletions": 62
+	},
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 3,
+		"insertions": 133,
+		"deletions": 62
+	},
+	"plans": [
+		{
+			"slug": "eager-forging-bonbon-13d7d560",
+			"title": "JOLLI-1577 — Release Personal Space write-lock on every sync round outcome",
+			"editCount": 2,
+			"addedAt": "2026-05-27T08:09:29.368Z",
+			"updatedAt": "2026-05-27T08:26:11.454Z"
+		}
+	],
+	"transcripts": [
+		"13d7d56044000f07c04847a86d02df5bd84f310e"
+	]
+}

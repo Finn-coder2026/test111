@@ -1,0 +1,289 @@
+{
+	"version": 1,
+	"commitHash": "2aa8f1b8d480fba159ec0b248880c0499e97abb9",
+	"commitMessage": "Part of JOLLI-1316: Add Personal Memory Bank cross-device sync backend (vault provisioning, git mirror, ingest, and migration endpoints)",
+	"commitDate": "2026-05-19T08:41:10.000Z",
+	"planSlug": "vscode-plugin-transient-shamir-2aa8f1b8",
+	"originalSlug": "vscode-plugin-transient-shamir",
+	"summary": "The developer built and debugged the backend sync API surface for Personal Memory Bank vault provisioning (Phase 2 of the plan), including GitHub App configuration, credential minting, vault repo creation, legacy content migration endpoints, and a Redis-cached direct mirror read path for the web UI. The session also involved extensive debugging of GitHub App installation/permission issues that prevented vault repo creation.",
+	"steps": [
+		{
+			"id": "1.1",
+			"description": "Cross-device sync works without leaking to teammates",
+			"status": "in_progress",
+			"note": "The vault provisioning infrastructure (private GitHub repos per user) is the mechanism for isolation. The credentials endpoint and personal space scoping are implemented, but the full sync engine (Caps 1-7) is not yet built."
+		},
+		{
+			"id": "1.2",
+			"description": "The user never merges text by hand",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "1.3",
+			"description": "External sync tools remain a first-class fallback",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "1.4",
+			"description": "The legacy JM push API keeps working for older plugin versions",
+			"status": "completed",
+			"note": "The new sync router is mounted at /api/mb-sync, physically separate from /api/push, with no shared mutation paths. The transcript confirms this separation was deliberate to avoid regressing legacy clients."
+		},
+		{
+			"id": "1.5",
+			"description": "Personal-scale only",
+			"status": "in_progress",
+			"note": "Explicit personal-space-only guards were added to JolliVaultIngestService and the provisioning service after the developer noted the scope must be strictly limited to is_personal=true spaces to avoid affecting JOLLI-1398 article spaces."
+		},
+		{
+			"id": "2.1",
+			"description": "The model: Personal Space is the cloud-side KB store",
+			"status": "in_progress",
+			"note": "The implementation diverged from the plan here: instead of using the existing Personal Space Doc table directly, the session built a GitHub-backed vault repo per user as the true storage, with the personal space's backing_type flipped to 'git'. This is a significant architectural deviation from the plan's §2.1 model."
+		},
+		{
+			"id": "2.2",
+			"description": "Vocabulary: repoIdentity, repoFolderName, branchFolderName, baseFingerprint, clientManifest",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.3",
+			"description": "Cloud-side layout",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.4",
+			"description": "Disk-side layout",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.5",
+			"description": "The .memory-bank/ storage model",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.5.1",
+			"description": "Per-Personal-Space sync presence beacon",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.5.2",
+			"description": ".jolli/*.json conflict resolution",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.5.3",
+			"description": "Transcripts sync — user-controlled opt-in",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.5.4",
+			"description": "Manifest as the diff baseline for sync",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.5.5",
+			"description": "The migrate operation — producer of manifest.json",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.6",
+			"description": "The conflict pyramid (concept)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.7",
+			"description": "Four sync states",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "2.8",
+			"description": "Role split: plugin and CLI are sync peers",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.1",
+			"description": "First-time setup flow",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.2",
+			"description": "The sync cycle",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.3",
+			"description": "Conflict resolution",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.4",
+			"description": "Structural edge cases",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.5",
+			"description": "CLI write + sync flow",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "3.6",
+			"description": "Startup discovery scan",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1",
+			"description": "The eight sync capabilities (API contract)",
+			"status": "in_progress",
+			"note": "The session implemented a different API surface than the plan's Cap 0-7 design: /credentials (vault provisioning + token mint), /notify-push (ingest), /ai-merge (stub returning 501), /legacy-content, and /complete-migration. Cap 0 (presence beacon) and Caps 1-6 (manifest diff, fetch, upload, delete, move, snapshot) are not yet implemented."
+		},
+		{
+			"id": "4.1.0",
+			"description": "Capability 0 — Sync presence (acquire / heartbeat / release)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1.1",
+			"description": "Capability 1 — Diff against client manifest",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1.2",
+			"description": "Capability 2 — Fetch one file's body",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1.3",
+			"description": "Capability 3 — Upload one file",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1.4",
+			"description": "Capability 4 — Delete one file",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1.5",
+			"description": "Capability 5 — Move/rename one file",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1.6",
+			"description": "Capability 6 — Manifest snapshot",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.1.7",
+			"description": "Capability 7 — AI merge (proxy only)",
+			"status": "in_progress",
+			"note": "The /ai-merge endpoint exists and validates the request body, but returns 501 'ai_merge_not_implemented'. The stub is intentional scaffolding, not a completed implementation."
+		},
+		{
+			"id": "4.2",
+			"description": "Client-side modules (plugin)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.3",
+			"description": "Backend modules: MemoryBankMeta, MemoryBankMetaDao, MemoryBankSyncDao, SyncPresenceUtil, provisioning helpers",
+			"status": "in_progress",
+			"note": "The session built a different backend architecture than the plan specifies: JolliVaultProvisioningService (GitHub repo creation), JolliVaultIngestService (mirror pull + .jolli/ validation), VaultMirrorContentSource (Redis-cached direct mirror read), and SpaceDao.setBackingType. The plan's MemoryBankMeta table, SyncPresenceUtil, and MemoryBankSyncDao were not implemented. The developer explicitly chose idempotent provisioning over a migration-state table, and chose Redis-cached git mirror over git_space_docs after a detailed performance discussion."
+		},
+		{
+			"id": "4.4",
+			"description": "Alternative backends",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "4.5",
+			"description": "Design references",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.1",
+			"description": "Backend files: SyncRouter, SyncPresenceUtil, MemoryBankMeta, MemoryBankMetaDao, MemoryBankSyncDao, JolliMetaMergeUtil, SpaceDao edits, DocDao edits",
+			"status": "in_progress",
+			"note": "MemoryBankSyncRouter.ts, SpaceDao.setBackingType, and ApiKeyScopes.MEMORY_BANK_SYNC were created. SyncPresenceUtil, MemoryBankMeta model, MemoryBankMetaDao, and MemoryBankSyncDao were not implemented. Config.ts was extended with JM_VAULT_* env vars and GitHubApp.ts gained getVaultGithubApp(). The developer deferred web UI editing (O5) as a separate ticket estimated at 1-2 weeks."
+		},
+		{
+			"id": "5.2",
+			"description": "Backend tests",
+			"status": "in_progress",
+			"note": "MemoryBankSyncRouter.test.ts was created with comprehensive coverage of the implemented endpoints (credentials, notify-push, ai-merge, legacy-content, complete-migration, missing user context). Tests for SyncPresenceUtil, MemoryBankMetaDao, JolliMetaMergeUtil, and the Cap 0-7 capabilities are not yet written since those modules don't exist yet."
+		},
+		{
+			"id": "5.3",
+			"description": "Client files (plugin team owns)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.4",
+			"description": "Client tests",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "5.5",
+			"description": "Verification scenarios (end-to-end)",
+			"status": "in_progress",
+			"note": "Scenarios 1 (first-time opt-in), 9 (cross-user isolation), and 18-20 (beacon handoff) were partially addressed by the provisioning infrastructure, but most scenarios depend on the full Cap 0-7 sync engine which is not yet built. The developer manually verified the end-to-end sync flow worked after fixing GitHub App configuration issues."
+		},
+		{
+			"id": "phase1",
+			"description": "Phase 1 — Client-side .jolli/ relocation (client team owns, no backend dependency)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "phase2",
+			"description": "Phase 2 — Backend sync API surface (this repo)",
+			"status": "in_progress",
+			"note": "The session built a vault-provisioning-focused backend rather than the Cap 0-7 manifest-diff API described in Phase 2. The developer built GitHub repo provisioning, credential minting, ingest/validation, Redis-cached mirror reads, and migration endpoints. The plan's core sync capabilities (presence beacon, manifest diff, upload/delete/move) remain unimplemented. The developer flagged web UI editing as deferred (O5) and noted the Redis-cached direct mirror approach was chosen over git_space_docs after explicit performance analysis."
+		},
+		{
+			"id": "phase3",
+			"description": "Phase 3 — Client sync engine (client team owns, depends on Phase 2)",
+			"status": "not_started",
+			"note": null
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 106215,
+		"outputTokens": 3239,
+		"apiLatencyMs": 52736,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	}
+}

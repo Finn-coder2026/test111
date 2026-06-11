@@ -1,0 +1,147 @@
+{
+	"version": 5,
+	"commitHash": "75c9a6af730e36959ea79c561bff58253841e447",
+	"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-22T14:08:14+08:00",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-22T06:48:49.799Z",
+	"commitType": "rebase",
+	"commitSource": "cli",
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-a4aa3718",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 11,
+			"addedAt": "2026-05-20T03:19:59.600Z",
+			"updatedAt": "2026-05-22T06:08:52.763Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-final-plan-a4aa3718",
+			"title": "Personal Memory Bank — 落地执行 Plan(GitHub-Backed)",
+			"editCount": 4,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-22T06:08:52.769Z"
+		},
+		{
+			"slug": "vscode-plugin-memory-bank-sync-flow-en-a4aa3718",
+			"title": "Personal Memory Bank Sync — Complete Flow",
+			"editCount": 9,
+			"addedAt": "2026-05-18T08:39:31.291Z",
+			"updatedAt": "2026-05-22T06:08:52.771Z"
+		}
+	],
+	"topics": [
+		{
+			"title": "Lock ownership token now forwarded with every push notification",
+			"trigger": "The server needed proof that the client sending a push notification was the same one that acquired the write lock during credential fetch. Without this verification, any caller could release another session's lock.",
+			"response": "- `BackendClient.ts` `notifyPush` now accepts and forwards `lockOwnerToken` as a required field in the request body. The docstring was updated to clarify that a 400 response signals a client-side programming error rather than a recoverable runtime condition.\n- `SyncEngine.ts` was updated at both call sites — the steady-state push path and the first-bind migration push path — to pass `state.creds.lockOwnerToken` into `notifyPush`. The `GitCredentials` type already carried this field; it was simply not being forwarded.",
+			"decisions": "- **Thread existing field rather than introduce a new type**: Rather than creating a new session wrapper type or changing the credential storage shape, the fix threads the already-present token from the existing credentials object through to the one function that calls the notify endpoint. This kept the change minimal and avoided ripple effects across the VS Code and IntelliJ surfaces that bundle the same sync engine.\n- **400 treated as a client bug, not a retry trigger**: A missing or malformed token is rejected by the server with a 400 status. The team explicitly chose not to add retry logic for this case — if it occurs it means the token was never threaded correctly, which is a programming error that should surface loudly in logs rather than be silently retried. This keeps the error-handling contract simple and makes regressions immediately visible.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.ts",
+				"cli/src/sync/SyncEngine.ts"
+			],
+			"category": "feature",
+			"importance": "major"
+		},
+		{
+			"title": "Self-locked sync detection and shorter wait after failed sync",
+			"trigger": "When a sync attempt failed partway through, the backend lock it had acquired was never released. The next sync attempt would show a misleading \"Personal Space is being synced by another device\" message and force the user to wait up to nine minutes, even though the lock was left by their own previous failed attempt on the same machine.",
+			"response": "- Added a `selfLocked` detection path in `SyncEngine.ts` that records when the current device's own previous sync left a dangling lock. The orchestrator now persists a `previousTerminalFailure` field so the next sync attempt can distinguish \"blocked by another device\" from \"blocked by my own last failure,\" and the VS Code status bar shows a more accurate message in the self-locked case.\n- Tightened the retry backoff schedule so the maximum wait after a self-locked state is six minutes instead of nine, reducing the time a user is stuck waiting after a failed sync on their own machine.",
+			"decisions": "- **Self-release ruled out as unsafe**: The conversation explored having the client proactively release the lock when it detected the lock was its own. This was rejected because the backend lock has no per-token epoch — a \"release this user's lock\" call cannot distinguish between the current device's lock and a lock that has since expired and been claimed by a different device on the same account. Releasing blindly could interrupt an active sync on another machine, potentially causing data corruption or lost writes.\n- **UI message fix over root-cause fix**: A backend endpoint that accepts a lock token and releases only the matching lock would be the correct long-term fix, but that requires a coordinated backend change. The client-side improvement — shorter wait and accurate \"your own last sync failed\" messaging — was shipped as a meaningful user experience improvement that carries zero risk of cross-device interference.",
+			"todo": "Backend team needs to add a lock-release endpoint that accepts a per-mint token so the client can safely release its own dangling lock without risking releasing another device's active lock. This was explicitly deferred during the session.",
+			"filesAffected": [
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/BackendClient.ts"
+			],
+			"category": "ux",
+			"importance": "major"
+		},
+		{
+			"title": "Test coverage expanded for sync engine, push notification, and core utilities",
+			"trigger": "CI was failing because branch coverage for the sync module and overall project fell below the required threshold after new code was added. The goal was to bring coverage up by writing tests specifically for the new code paths introduced in this batch of work, without modifying existing production code to artificially inflate the numbers.",
+			"response": "- Added `LockPrimitives.test.ts` covering all branches of the process-liveness check: invalid PIDs, the self-PID fast path, successful signal delivery, and the three distinct error codes (process-not-found, permission-denied, and unknown errors).\n- Extended `GitClient.test.ts` with roughly a dozen new cases targeting error-classification branches inside the git subprocess wrapper: missing executable, numeric exit codes, empty stderr fallback, timeout-killed processes with and without a signal name, and malformed-output paths in the unmerged-paths parser.\n- Extended `ConflictResolver.test.ts` and `ConfigureCommand.test.ts` with targeted cases for the newly introduced aggregate file merge paths (including the repos-mapping merge branch) and configuration validation rules for poll interval, token limits, and boolean flag parsing.\n- Updated `BackendClient.test.ts` to assert that `lockOwnerToken` is included in the push notification request body, and added a new test case confirming that a 400 `invalid_request` response surfaces as a typed error rather than being swallowed. Updated `SyncEngine.test.ts` at both `notifyPush` call assertions (steady-state and migration paths) to include the lock ownership token, keeping them aligned with the updated function signature.",
+			"decisions": "- **No production code changes to chase coverage numbers**: Early in the session several source-code changes were made — swapping in locale-aware string sorting, replacing conditional chains with a lookup table, and removing defensive fallback values — purely to reduce branch count and make coverage easier to reach. All were reverted after review identified concrete correctness risks: the sorting change would have broken byte-stable JSON output across devices causing permanent merge conflicts, and the lookup table introduced a prototype-chain vulnerability. The final approach was to write tests that exercise real branches and accept that genuinely untestable defensive paths remain uncovered.\n- **Defensive branches annotated rather than removed**: For branches that cannot be reliably triggered in tests (filesystem race conditions, permission errors on exotic mounts, default factory functions never called in practice), inline ignore annotations were added with explanatory comments. This preserves an honest coverage signal — a reader seeing a gap knows it is intentional and documented — rather than hiding it by deleting the defensive code.\n- **400 case given a dedicated test rather than folded into 5xx coverage**: The 400 response for a missing or malformed token carries different semantic weight than a transient 5xx server error. A dedicated test makes the distinction visible and prevents future refactors from accidentally collapsing the two into the same handling path.",
+			"filesAffected": [
+				"cli/src/sync/BackendClient.test.ts",
+				"cli/src/sync/SyncEngine.test.ts",
+				"cli/src/core/LockPrimitives.test.ts",
+				"cli/src/sync/GitClient.test.ts",
+				"cli/src/sync/ConflictResolver.test.ts"
+			],
+			"category": "test",
+			"importance": "major"
+		}
+	],
+	"recap": "When a sync attempt failed partway through, the backend lock it had acquired was left dangling. The next sync attempt would display a misleading message suggesting another device was active and then force a nine-minute wait. The sync engine now detects this self-locked state and shows an accurate explanation in the VS Code status bar. The maximum wait in this scenario was also reduced to six minutes. A full fix — where the client proactively releases its own stale lock — was deliberately deferred pending a backend endpoint that can verify lock ownership before releasing, to avoid any risk of interrupting an active sync on another device.\n\nA separate but related gap was also closed: the lock ownership token acquired during credential fetch was never being forwarded to the server when the client notified it that a push had completed. The server had no way to verify the caller held the lock it was trying to release. Both the normal sync path and the first-time repository binding path were updated to carry this token all the way through to the notification call. The server now rejects requests with a missing or malformed token with a hard error, and the client treats that response as a programming fault to be logged rather than a condition to retry.\n\nThe test suite was substantially expanded to cover all of these new code paths. A significant part of the work involved reverting earlier attempts to improve coverage by simplifying production code — those simplifications introduced real correctness risks, including a sorting change that would have caused permanent merge conflicts across devices. The final approach kept all production logic intact, wrote tests that exercise genuine branches, and added documented annotations on the small number of defensive paths that cannot be reliably triggered in an automated test environment.",
+	"diffStats": {
+		"filesChanged": 22,
+		"insertions": 1008,
+		"deletions": 30
+	},
+	"children": [
+		{
+			"version": 4,
+			"commitHash": "67d0cb833adf6af09c83b359ec29b609460c99de",
+			"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+			"commitAuthor": "foster.han",
+			"commitDate": "2026-05-22T06:08:14.000Z",
+			"branch": "device-to-device-sync",
+			"generatedAt": "2026-05-22T06:31:44.225Z",
+			"commitType": "amend",
+			"commitSource": "plugin",
+			"llm": {
+				"model": "claude-sonnet-4-6",
+				"inputTokens": 7776,
+				"outputTokens": 2081,
+				"apiLatencyMs": 51605,
+				"stopReason": "end_turn",
+				"source": "anthropic-config"
+			},
+			"transcriptEntries": 4,
+			"conversationTurns": 2,
+			"diffStats": {
+				"filesChanged": 22,
+				"insertions": 1008,
+				"deletions": 30
+			},
+			"children": [
+				{
+					"version": 4,
+					"commitHash": "a4aa3718755236271b9987bb9426218b38b7d91d",
+					"commitMessage": "Add self-locked 423 detection, tighten retry schedule, and expand test coverage",
+					"commitAuthor": "foster.han",
+					"commitDate": "2026-05-22T06:08:14.000Z",
+					"branch": "device-to-device-sync",
+					"generatedAt": "2026-05-22T06:09:17.454Z",
+					"commitType": "commit",
+					"commitSource": "plugin",
+					"transcriptEntries": 25,
+					"conversationTurns": 12,
+					"llm": {
+						"model": "claude-sonnet-4-6",
+						"inputTokens": 35463,
+						"outputTokens": 1442,
+						"apiLatencyMs": 37302,
+						"stopReason": "end_turn",
+						"source": "anthropic-config"
+					},
+					"stats": {
+						"filesChanged": 20,
+						"insertions": 961,
+						"deletions": 14
+					},
+					"diffStats": {
+						"filesChanged": 20,
+						"insertions": 961,
+						"deletions": 14
+					}
+				}
+			]
+		}
+	],
+	"transcripts": [
+		"67d0cb833adf6af09c83b359ec29b609460c99de",
+		"a4aa3718755236271b9987bb9426218b38b7d91d"
+	]
+}

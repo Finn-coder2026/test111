@@ -1,0 +1,43 @@
+{
+	"version": 5,
+	"commitHash": "1df3e3ae7f4516fb360195a93f01048396c5f336",
+	"commitMessage": "Add stale rebase and lock-file self-heal to SyncEngine and GitClient",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-25T12:10:16.000Z",
+	"branch": "show-sync-status-in-the-same-UI",
+	"generatedAt": "2026-05-25T12:10:21.078Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 10,
+	"conversationTurns": 5,
+	"llm": {
+		"model": "unknown",
+		"inputTokens": 0,
+		"outputTokens": 0,
+		"apiLatencyMs": 0,
+		"stopReason": "error"
+	},
+	"stats": {
+		"filesChanged": 6,
+		"insertions": 437,
+		"deletions": 15
+	},
+	"topics": [],
+	"diffStats": {
+		"filesChanged": 6,
+		"insertions": 437,
+		"deletions": 15
+	},
+	"plans": [
+		{
+			"slug": "problem-today-jolli-memory-fuzzy-stallman-1df3e3ae",
+			"title": "Unify \"Jolli Memory is busy\" UI into the Branch-tab toolbar",
+			"editCount": 9,
+			"addedAt": "2026-05-25T10:14:37.127Z",
+			"updatedAt": "2026-05-25T12:10:20.848Z"
+		}
+	],
+	"transcripts": [
+		"1df3e3ae7f4516fb360195a93f01048396c5f336"
+	]
+}

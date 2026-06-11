@@ -1,0 +1,407 @@
+{
+	"version": 1,
+	"entries": [
+		{
+			"commitHash": "94ca91ce5dec2552d4227f4fb6a644098e36d744",
+			"ticketId": "JOLLI-1563",
+			"topics": [
+				{
+					"title": "Persistent self-locked 423 detection with reduced maximum wait time",
+					"decisions": "- **Separate file over extending the existing state store**: The existing sync state file is keyed by a user slug that the engine does not know until after a successful credential mint — the exact moment that is too late for diagnosing a 423. A dedicated tiny file keyed by an API key hash is readable before any mint attempt, keeping the hot retry path fast and avoiding a read-modify-write on the larger state file every round.\n- **TTL grace window over requiring a backend token echo**: Requiring the backend to echo the lock holder's token in the 423 response would be a breaking API change with a deployment window risk. The client instead treats any persisted entry older than the full retry schedule duration as expired, so a worst-case crashed-mid-push entry stays self-attributed through exactly one full backoff cycle and then auto-expires, preventing a stale record from mislabeling an unrelated peer-held lock hours later.\n- **Self-release ruled out as unsafe**: The backend lock has no per-token epoch, so a release call cannot distinguish the current device's lock from one that has since expired and been claimed by a different device on the same account. Releasing blindly could interrupt an active sync on another machine and cause data loss. The shorter wait and accurate messaging carry zero risk of cross-device interference.\n- **Capture self-lock state once per retry loop, not per attempt**: Reading the persisted state once at the start of the loop and holding it for all retries prevents a concurrent process's write from flipping the classification mid-flight. A concurrent mint on the same machine during the backoff window will not update the label, which is acceptable given that concurrent same-machine syncs are already prevented by the local process lock.\n- **Backoff schedule of 1m / 3m / 5m over fixed short intervals**: The original implementation used six retries at five-second intervals. This was changed to three retries with increasing delays after recognizing that a sync round on another device typically takes longer than 30 seconds. The longer, escalating schedule avoids hammering the backend while giving the other device enough time to complete.",
+					"category": "feature",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/PendingLockStore.ts",
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/SyncTypes.ts",
+						"cli/src/sync/BackendClient.ts"
+					]
+				},
+				{
+					"title": "Server push rejection surfaces as a permanent sync failure instead of silent retry",
+					"decisions": "- **Detection order — rejection before network**: Server rejection patterns are tested before network patterns. Server-side refusals frequently close the connection mid-stream, producing socket-hangup messages that are indistinguishable from a dropped network at the string level. Checking rejection first ensures these cases are never silently retried.\n- **Terminal rather than retryable classification**: A server that has declined content due to policy will decline it again on the next round. Retrying wastes cycles and hides the real problem; the user must act — fix permissions, reduce payload, or contact an admin — before any retry can succeed.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/GitClient.ts",
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/SyncTypes.ts",
+						"vscode/src/util/StatusBarManager.ts"
+					]
+				},
+				{
+					"title": "Status bar failure display rebuilt as exhaustive per-error-code visual mapping",
+					"decisions": "- **Compile-time exhaustiveness over runtime fallback**: Encoding the visual mapping as a typed switch means adding a new terminal error code is a build error until a UI treatment is chosen. The previous if/else chain accepted new codes silently and displayed a generic label, making omissions invisible until a user reported a confusing status bar message.\n- **Splitting the union type**: Separating transient from terminal codes in the type system lets call sites express intent precisely. Replacing scattered inequality checks with a named predicate makes the classifier boundary explicit, and a future split of the transient category becomes a single-file change rather than a grep-and-replace.",
+					"category": "refactor",
+					"importance": "major",
+					"filesAffected": [
+						"vscode/src/util/StatusBarManager.ts",
+						"cli/src/sync/SyncTypes.ts",
+						"vscode/src/sync/StatusOrchestrator.ts"
+					]
+				},
+				{
+					"title": "Sync engine refuses to initialize an unrelated folder as a Memory Bank",
+					"decisions": "- **Guard on first-bind path only**: The check runs only when no `.git/` directory is present yet, leaving existing repositories unaffected. This keeps the scope minimal and avoids disrupting users who have already set up a valid Memory Bank.\n- **Error rather than confirmation prompt**: Returning an error rather than asking \"use anyway?\" keeps the engine stateless and pushes the confirmation UX to the UI layer, which can implement it without coupling the engine to a specific interaction model.",
+					"category": "security",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/SyncTypes.ts"
+					]
+				},
+				{
+					"title": "Vault marker URL case mismatch fixed to restore sync after upgrade",
+					"decisions": "- **Silent in-place migration over requiring user action**: Deleting or prompting the user to reset the marker file would have been simpler to implement but would interrupt every existing user on upgrade. Rewriting the file transparently on the first successful post-upgrade sync means users never see an error and the legacy format disappears naturally after one round.\n- **Normalize on read rather than on write only**: Applying normalization at comparison time handles markers written by any past version without needing to enumerate all historical formats. The rewrite-on-match step then collapses the legacy form so the normalization branch does not run indefinitely.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/VaultMarker.ts",
+						"cli/src/sync/SyncEngine.ts"
+					]
+				},
+				{
+					"title": "Lock ownership token forwarded with every push notification",
+					"decisions": "- **Thread existing field rather than introduce a new type**: Rather than creating a new session wrapper type or changing the credential storage shape, the fix threads the already-present token from the existing credentials object through to the one function that calls the notify endpoint. This kept the change minimal and avoided ripple effects across the VS Code and IntelliJ surfaces that bundle the same sync engine.\n- **400 treated as a client bug, not a retry trigger**: A missing or malformed token is rejected by the server with a 400 status. Retry logic was explicitly not added for this case — if it occurs it means the token was never threaded correctly, which is a programming error that should surface loudly in logs rather than be silently retried.",
+					"category": "feature",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/BackendClient.ts",
+						"cli/src/sync/SyncEngine.ts"
+					]
+				},
+				{
+					"title": "Detect and surface invalid Memory Bank folder path as a named error",
+					"decisions": "- **Strict on write, lenient on read**: The decision to throw only on the sync write path — and keep the warn-and-fallback on read paths — was deliberate. Read-only callers like the UI folder picker and migration preview can tolerate a fallback gracefully; the sync engine cannot, because silently using a different folder than the one shown in Settings is a data-integrity hazard.\n- **Named error code over generic failure**: Mapping the invalid-path condition to its own error code rather than the catch-all allows the UI to show a targeted message pointing the user at the Settings input. A generic failure gives no actionable direction and makes the condition harder to diagnose in production.",
+					"category": "feature",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/core/KBPathResolver.ts",
+						"cli/src/sync/SyncBootstrap.ts",
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/SyncTypes.ts"
+					]
+				},
+				{
+					"title": "Status orchestrator logs and classifies unexpected engine exceptions",
+					"decisions": "Routing unexpected exceptions through the same result path as classified failures ensures the status bar, round-outcome recorder, and round-finished listeners all receive consistent data. The previous bare offline state-set bypassed the detail-building path entirely, so even if a listener tried to inspect the error it would find nothing. Reusing the existing rendering path avoided introducing new branching logic.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"vscode/src/sync/StatusOrchestrator.ts",
+						"cli/src/sync/SyncEngine.ts"
+					]
+				},
+				{
+					"title": "Migration completion failure now surfaces as a visible sync error",
+					"decisions": "Surfacing the error as terminal rather than swallowing it trades a misleading green indicator for a visible red one. The backend's completion endpoint is idempotent, so the next round retries cleanly once the backend recovers — the user sees red until recovery, then green, rather than a permanently misleading green with silent repeated re-migration.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/SyncTypes.ts"
+					]
+				},
+				{
+					"title": "Intermediate symlink check added to Memory Bank directory scan",
+					"decisions": "- **Walk intermediate segments with `lstat`**: The standard `lstat` call follows symlinks on all intermediate segments and only reports symlink status for the final component, so checking only the leaf left parent segments unguarded. Walking each intermediate segment closes the time-of-check/time-of-use window entirely.\n- **Missing intermediate treated as safe**: The helper bails early on a missing intermediate segment rather than treating it as suspicious, preserving existing behavior for repos whose directories have not been created yet.",
+					"category": "security",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/MemoryBankBootstrap.ts"
+					]
+				},
+				{
+					"title": "Git URL comparison now case-insensitive for GitHub, GitLab, and Bitbucket",
+					"decisions": "- **Opt-in lowercasing per host over universal lowercasing**: Applying lowercase universally would break self-hosted Gitea or Gogs instances on case-sensitive filesystems where two differently-cased repository names are genuinely distinct. Maintaining an explicit allowlist of known case-insensitive forges is the safe default — a false negative on an unlisted forge is recoverable by the user; a false positive that merges two distinct repositories is not.\n- **Path only, not host**: The host component is always lowercased regardless of forge, since DNS is universally case-insensitive. Separating host and path normalization keeps the rules aligned with actual protocol semantics.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/VaultMarker.ts"
+					]
+				},
+				{
+					"title": "Conflict resolution loop no longer silently drops unresolved conflicts",
+					"decisions": "Removing the cap is safe because every loop iteration awaits a real user interaction — the loop cannot spin without a human click. The original cap was intended to guard against a runaway UI autoclicking the diff button, but that scenario is the UI's responsibility to prevent. Encoding a safety bound in the sync engine caused data loss for legitimate users and obscured the real problem rather than surfacing it.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/ConflictResolver.ts"
+					]
+				},
+				{
+					"title": "Replace misleading IDE panel conflict guidance with actionable file list in CLI",
+					"decisions": "Printing the file list and a concrete re-run instruction was chosen over retaining the IDE panel reference because the panel integration does not exist yet. Showing a non-functional UI destination would leave users stuck with no recovery path, while the file list gives them something they can act on immediately in any editor.",
+					"category": "ux",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/commands/SyncCommand.ts"
+					]
+				},
+				{
+					"title": "Fix missing committer identity when continuing a rebase in CI",
+					"decisions": "- **Per-invocation flags over environment variables or config files**: Injecting identity via per-invocation flags keeps the override scoped to a single git call with no side effects on the process environment, and matches the pattern already established by the `commit()` function. Consistency with the existing approach reduces the number of identity-sourcing paths that could diverge over time.\n- **Author threaded from round context rather than looked up independently**: Passing the author down from the round context through `ConflictResolver` keeps identity sourcing in one place. A second independent config-lookup path inside `rebaseContinue` could diverge from what `commit()` uses, producing inconsistent committer fields across different git operations in the same sync round.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/GitClient.ts",
+						"cli/src/sync/ConflictResolver.ts",
+						"cli/src/sync/SyncEngine.ts"
+					]
+				},
+				{
+					"title": "Vault locking protocol with real-time status feedback for concurrent multi-device sync",
+					"decisions": "- **\"Personal Space busy\" distinct from \"Sync failed\"**: Vault locking is a recoverable, expected condition when multiple devices are active. Showing the same red error indicator as a terminal failure would cause unnecessary alarm and prompt users to investigate a problem that resolves itself. A yellow warning indicator communicates \"wait and retry\" rather than \"something is broken.\"\n- **Lock ownership entirely server-side, no token passed to client for release**: An earlier design included a `lockOwnerToken` field in the credentials response and required the client to send it back to release the lock. This was removed because the backend can identify the lock owner from the API key alone, making the client-visible token unnecessary complexity with no security benefit.\n- **Callback errors must not abort retries**: The retry loop is the load-bearing mechanism for vault lock recovery; a UI handler throwing (e.g. due to a disposed VS Code extension context) must never prevent the engine from completing its retry schedule. Wrapping the callback in try/catch with a warn log keeps the UI integration decoupled from the engine's correctness guarantees.",
+					"category": "feature",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/BackendClient.ts",
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/SyncTypes.ts",
+						"vscode/src/sync/StatusOrchestrator.ts"
+					]
+				},
+				{
+					"title": "Replace cached sync tokens with fresh credentials every round and add step-level retry logic",
+					"decisions": "- **Per-round mint over cache invalidation on 404**: The alternative was to keep the cache and add detection logic that clears it when a 404 is received. The per-round approach eliminates the entire category of stale-credential bugs with far less code, and the performance cost is negligible since the default poll interval is 90 minutes. The cache-invalidation approach would have required matching multiple GitHub error message variants and handling edge cases like concurrent failures within a single round.\n- **Step-level retries rather than whole-round retries**: Retrying the entire round on failure would re-run the vault mirror operation on every attempt, which is expensive for large workspaces even though mirroring is idempotent. Retrying only the failing step keeps the recovery cost proportional to the failure and avoids redundant work.\n- **Single recovery mint per round as a hard invariant**: Allowing multiple forced re-mints within one round would risk triggering the backend's repository-creation logic more than once, potentially creating duplicate repositories. The one-recovery-mint cap ensures the backend sees at most two credential requests per round regardless of how many steps fail.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/GitClient.ts",
+						"cli/src/sync/SyncTypes.ts",
+						"cli/src/sync/BackendClient.ts"
+					]
+				},
+				{
+					"title": "Prevent sync engine from corrupting unrelated git repositories",
+					"decisions": "- **Marker inside the git metadata directory rather than the working tree**: Placing the marker inside the git metadata directory means it is never staged, committed, or pushed, and is invisible to the allow-list and symlink-sweep machinery. A working-tree marker file would need to be explicitly excluded from every sync path and could confuse users browsing their vault contents.\n- **Backfill on URL match rather than hard-fail on missing marker**: Vaults created before this change have no marker. Requiring one unconditionally would break every existing user on first sync. Silently writing the marker when the origin URL already matches is the safe upgrade path — it only trusts the URL check, which was the only guard available before.\n- **Terminal failure with no retry**: A vault mismatch is not a transient network condition. Retrying would repeatedly attempt to write to a repository the user did not intend to use as a vault. Surfacing a clear error and halting is the only safe response; the user must explicitly reconfigure their memory bank root to recover.",
+					"category": "security",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/VaultMarker.ts",
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/GitClient.ts",
+						"cli/src/sync/SyncTypes.ts"
+					]
+				}
+			]
+		},
+		{
+			"commitHash": "ef13c575b5c70c07d371ca804adc40e38bf15806"
+		},
+		{
+			"commitHash": "1df3e3ae7f4516fb360195a93f01048396c5f336"
+		},
+		{
+			"commitHash": "bf6d97600d015d0552f272921854d8bc75c53c69"
+		},
+		{
+			"commitHash": "8f5b5d4abf3fc917eff72b438f484b53e121ca7a"
+		},
+		{
+			"commitHash": "7351583f42e89d69811cf485484dcd6371374c32"
+		},
+		{
+			"commitHash": "13d7d56044000f07c04847a86d02df5bd84f310e"
+		},
+		{
+			"commitHash": "96dd13c39d29bc4ac7678d255e80ef58941dd0b4",
+			"recap": "This commit introduced device label support to the authentication login flow in the VS Code plugin and CLI. When a user signs in without an existing API key, the login URL sent to the browser now automatically includes the local machine's hostname as a device name parameter, allowing the server to associate the generated API key with a specific device. The developer investigated why the feature appeared invisible in the UI, discovering that it is intentionally transparent — the device name is embedded in the login URL rather than displayed anywhere, and only fires when no API key is already present. A lint formatting violation in the test file was also fixed as part of cleanup after rebasing onto the latest main branch.",
+			"topics": [
+				{
+					"title": "Attach device hostname to login URL when generating a new API key",
+					"decisions": "- **Silent embedding over UI input**: The device name is taken automatically from the system hostname rather than asking the user to type one. This avoids adding friction to the sign-in flow and covers the common case where users do not think about multi-device key management, at the cost of giving users no control over the label that appears on the server side.\n- **Conditional inclusion tied to key generation**: The parameter is only appended when the login URL already requests a new API key to be generated. Sending it on every login would be misleading and could cause unexpected server-side behavior for users who are re-authenticating with an existing key, so the feature is scoped tightly to the new-key path.",
+					"category": "feature",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/auth/DeviceLabel.ts",
+						"vscode/src/services/AuthService.ts"
+					]
+				},
+				{
+					"title": "Fix line-length formatting violation in authentication test file",
+					"decisions": "- **Auto-fix over manual edit**: The formatter's built-in fix command was used rather than editing the line by hand, ensuring the result exactly matches what the tool would produce and avoiding any risk of introducing a subtly different style that would fail again on the next lint run.",
+					"category": "tech-debt",
+					"importance": "minor",
+					"filesAffected": [
+						"vscode/src/services/AuthService.test.ts"
+					]
+				}
+			]
+		},
+		{
+			"commitHash": "53a899697fec6e64cc9e3760625ff74daae606c5",
+			"recap": "Two compounding bugs were fixed that together caused sync to become permanently stuck on vaults where the local folder was new but the remote repository already had data from another device. The bootstrap merge path now handles this scenario end-to-end: local files are safely stashed, the remote state is adopted, and local additions are restored — all before the normal sync round continues. Conflicting files are preserved in a stash directory the user can inspect, and a canary report surfaces them in the UI. The path is guarded by five strict trigger conditions and a second in-function race check, so a vault with any real local git history never enters the destructive checkout step.\n\nSeparately, a long-standing lock leak was closed: every sync round that minted a backend write-lock but then failed before completing a push now explicitly releases that lock before the round finishes. Previously, any failure between lock acquisition and a successful push left other devices unable to sync for up to nine minutes. The release call is placed before the local sync lock is freed, closing a secondary race that would have caused the next round to immediately collide with its own in-flight release and wait another minute before retrying.\n\nThis commit addressed two distinct reliability gaps in the sync engine. First, it introduced handling for a new backend signal — a 503 response indicating that pending web-session edits have not yet been flushed to GitHub — so the sync engine now waits and retries cooperatively rather than failing immediately, mirroring the existing behavior for vault-locked conditions. Second, it fixed a data-safety issue in the bootstrap merge path: when the initial checkout step fails partway through, files that had been temporarily relocated to a hidden staging directory are now moved back to their original locations, making the failure truly side-effect-free. Prior to this fix, a failed bootstrap would leave user files stranded in a hidden directory until a future successful run recovered them, which could cause confusion if the process exited in the interim.\n\nThis commit introduced a W3C Trace Context system across the CLI, VS Code extension, and IntelliJ plugin, allowing every log line and outbound backend request belonging to one logical operation to share a single correlation identifier. The developer worked through several design questions during the session: whether ambient context machinery was justified on each platform, which layer should own trace identifier generation, and whether identifiers should ever leave the local environment and reach external services like GitHub. A key decision was removing a field that had been persisting trace identifiers into git history via the orphan branch, since those identifiers could never be used for analysis once stored there. The session also resolved a layering inconsistency where a generic session utility had been given responsibility for stamping trace identifiers onto queue entries — that responsibility was moved back to the hook layer where it belongs. The final design gives the CLI full ambient scoping across multi-step operations, while the VS Code extension and IntelliJ plugin each generate a fresh identifier per standalone request.",
+			"topics": [
+				{
+					"title": "Backend write-lock released on every sync round failure, not just success",
+					"decisions": "- **Release before local sync lock, not after**: Releasing the backend lock first means the next sync round cannot start until the HTTP release call settles. This adds roughly 100-500ms to round teardown but eliminates a race where the next round's mint arrives at the backend before the release completes, causing a spurious \"vault locked by another device\" error and a long retry wait. The extra latency was judged a much cheaper trade than the user-visible stall.\n- **Mutate the holder inside the mint wrapper, not at call sites**: Centralizing the mutation in the single function that calls the backend mint API means any future call site added anywhere in the round automatically updates the holder correctly. The alternative — mutating at each call site — would require every future developer to remember the pattern and would silently break the guarantee if a new call site was missed.\n- **Deferred migration completion clears the release flag immediately**: When a first-bind migration completion is deferred to a later round, the holder's release flag is cleared at the exact moment deferral is established, not at the retry branch. This prevents the finally block from releasing a lock that the deferred retry in the same round (or the next round's completion attempt) still needs. Releasing early would force a re-mint cycle and lose the idempotency benefit of the completion flow.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/BackendClient.ts",
+						"cli/src/sync/SyncEngine.ts"
+					]
+				},
+				{
+					"title": "Bootstrap merge for fresh local vault colliding with populated remote",
+					"decisions": "- **Strict trigger conditions over broad heuristics**: The bootstrap path performs a destructive `git checkout -B` that would wipe real local history if misfired. The five conditions (unborn HEAD, remote branch fetched, dirty working tree, no local branch refs, no git stash) are designed so that any signal of real local history causes the path to abort and fall back to offline. The plan explicitly states \"better to miss-trigger and let the user intervene than to wrong-trigger and destroy data.\"\n- **Remote wins on conflict, local preserved in stash**: A union merge of aggregate JSON files is the ideal outcome for known structured types, but implementing correct per-kind merge logic for every aggregate type adds significant complexity and test surface. The v1 policy — remote wins in the working tree, local byte-for-byte preserved in the stash directory — is already zero-data-loss and unblocks the sticky failure immediately. The union merge improvement is deferred to a follow-up.\n- **Pre-flight race reassertion inside the merge function**: Even after the trigger check passes, another process could commit or create a branch before the destructive checkout runs. A second check of the two most dangerous conditions (HEAD born, local branches present) inside the merge function itself means the worst outcome of a race is one offline round, not data loss. The redundant I/O cost is negligible compared to the safety guarantee.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/BootstrapMerge.ts",
+						"cli/src/sync/SyncEngine.ts",
+						"cli/src/sync/VaultPathClassifier.ts"
+					]
+				},
+				{
+					"title": "Vault path classifier extended to recognize migration metadata files",
+					"decisions": "Fixing the classifier as a standalone change rather than working around the gap in each individual sync path keeps the fix precise and prevents the same file from being misclassified in future sync paths added later. A workaround at the staging call site would have left the classifier inconsistent and required every new path that touches staging to repeat the workaround.",
+					"category": "bugfix",
+					"importance": "minor",
+					"filesAffected": [
+						"cli/src/sync/VaultPathClassifier.ts"
+					]
+				},
+				{
+					"title": "Cooperative retry when backend signals web edits not yet flushed",
+					"decisions": "- **Reuse the vault-locked retry path rather than a separate mechanism**: The 503 back-off is semantically identical to the 423 vault-locked case — both are cooperative signals asking the client to wait and retry. Sharing the same retry budget and callback means no new configuration surface and consistent observable behavior for callers, at the cost of slightly conflating two distinct backend conditions under one retry budget.\n- **Enforce a 1-second minimum sleep regardless of server suggestion**: The server-suggested delay is used directly, but floored at one second. This prevents a zero or near-zero `retryAfterSeconds` value from turning the retry loop into a tight spin, which would waste resources and could mask a misbehaving backend. The trade-off is occasionally waiting slightly longer than the server intended.",
+					"category": "feature",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/BackendClient.ts",
+						"cli/src/sync/SyncEngine.ts"
+					]
+				},
+				{
+					"title": "Bootstrap failure now leaves working directory completely unchanged",
+					"decisions": "- **Restore only what the current run moved, not the entire stash directory**: A prior aborted run may have left its own files in the hidden stash directory. Restoring everything indiscriminately could interfere with that run's recovery logic, which is designed to re-consume its own stash on the next successful attempt. Scoping the rollback to the current run's file list keeps the two recovery paths independent.\n- **Use move semantics rather than copy for the restore**: Moving a file atomically removes it from the hidden directory and places it back at the canonical path in one operation. A copy-then-delete approach would leave a window where both copies exist, and if the process exited mid-copy the hidden directory would not be pruned cleanly. The move-with-copy-fallback pattern handles the rare cross-device case while keeping the common path atomic.\n- **Make failure idempotent rather than preventing failure**: The underlying reason a checkout fails — a lock held by another process, a transient IO error — is outside the sync engine's control. Rather than trying to prevent or retry the failure here, the fix ensures the failure leaves no lasting side effects, so the next sync round can attempt bootstrap again from a clean state without any special recovery logic.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/BootstrapMerge.ts"
+					]
+				},
+				{
+					"title": "Trace identifier scoping strategy differs across CLI, VS Code, and IntelliJ",
+					"decisions": "- **Ambient scope only where it earns its keep**: The VS Code extension fires three independent push calls (summary, plans, notes) from separate handlers, so wrapping each in its own scope produced a different identifier per call anyway — identical behavior to inline generation but with extra ceremony. Removing the wrappers eliminated complexity with no behavioral change.\n- **IntelliJ gets no ambient machinery at all**: IntelliJ's plugin makes synchronous, standalone requests with no multi-call operation, no trace-aware logging, and no child-process spawn. A thread-local save/restore pattern would have been pure overhead and introduced a hygiene bug on pooled threads (setting null instead of removing the entry). The right-sized mechanism is a single function call per request.\n- **One shared TypeScript module, two entry points**: Rather than duplicating the module or splitting it by platform, the developer added `newTraceparent()` as a second entry point to the existing shared module. This keeps the wire format identical across all surfaces while letting each caller use the mechanism appropriate to its context.",
+					"category": "feature",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/core/TraceContext.ts",
+						"intellij/src/main/kotlin/ai/jolli/jollimemory/core/TraceContext.kt",
+						"cli/src/Cli.ts"
+					]
+				},
+				{
+					"title": "Trace identifiers must not be persisted to shared git history",
+					"decisions": "- **Ephemeral diagnostic data does not belong in permanent shared content**: A trace identifier is meaningful only to the operator who generated it and only while the operation is recent. Storing it in a field that gets committed to git history and synced across devices turns a useful ephemeral signal into permanent noise that can never be acted on. Removing it entirely was cleaner than trying to strip it at sync time.\n- **Audit before assuming the leak is elsewhere**: The developer verified every injection point before concluding where the leak was. The hooks and sync engine were not the problem — the leak was in a data field, not a header, and it reached GitHub via the summary storage path rather than via any HTTP call.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/Types.ts",
+						"cli/src/hooks/QueueWorker.ts"
+					]
+				},
+				{
+					"title": "Trace identifier stamping moved from generic utility to hook layer",
+					"decisions": "- **Generic utilities should not know about domain-specific ambient state**: Baking a read of the ambient trace identifier into a queue helper couples an infrastructure utility to a cross-cutting concern, making it harder to test in isolation and surprising to future readers. The hook layer is the right owner because it is already the trace scope entry point — the identifier is available there by construction.\n- **Consistency between the two hooks matters more than brevity**: The post-commit hook had always stamped inline; having the rewrite hook delegate to the utility created an invisible asymmetry. Making both hooks identical in their stamping pattern removes a source of confusion when reading or modifying either hook.",
+					"category": "refactor",
+					"importance": "minor",
+					"filesAffected": [
+						"cli/src/core/SessionTracker.ts",
+						"cli/src/hooks/PostRewriteHook.ts",
+						"cli/src/hooks/PostCommitHook.ts"
+					]
+				},
+				{
+					"title": "Log formatter updated to include trace identifier tag in output lines",
+					"decisions": "- **Keep the formatter pure rather than reading ambient state internally**: Making the formatter read the ambient identifier directly would have coupled a general-purpose string-formatting function to the trace context system, breaking its testability and violating the single-responsibility principle. Passing the identifier as an explicit optional parameter preserves the existing test contract (all seven existing tests required no changes) while enabling the new behavior.",
+					"category": "feature",
+					"importance": "minor",
+					"filesAffected": [
+						"cli/src/Logger.ts"
+					]
+				}
+			]
+		},
+		{
+			"commitHash": "48a2a9b6c7fe9b6dc8b22b6c326c00777087bd70",
+			"recap": "This commit fixed a crash that occurred when a developer clicked a renamed file in the Changes panel of the Jolli Memory sidebar. The panel was requesting the file's content from the repository's history using the new filename, but the history only knows the file under its old name — so the read failed with a \"nonexistent file\" error. The fix teaches the handler to use the pre-rename filename when fetching the historical version, then diff it against the current working-tree file, matching behavior already present in the Commits panel. A second unrelated improvement was also included: a noisy warning that appeared in the terminal during memory bank sync was demoted to a quieter log level, since the paths it reported are intentionally excluded engine-internal files, not genuine errors.",
+			"topics": [
+				{
+					"title": "Renamed file in Changes panel crashes diff viewer with nonexistent file error",
+					"decisions": "- **Use old path for HEAD side only**: The fix mirrors the already-correct Commits panel handler, which uses the pre-rename path on the left (HEAD) side and the new path on the right (working tree). This is the only correct approach because git stores the file's content under its original name at HEAD — there is no blob at the new name until after the rename is committed.\n- **Copies deliberately excluded**: During investigation, it was considered whether files with copy status should receive the same treatment. After checking the actual git command used to populate the Changes panel, it was confirmed that the porcelain status format never emits a copy status — copy detection only exists in git's diff path, not the status path. Adding a copy branch would be dead code, so it was explicitly left out with a comment explaining why.\n- **Fallback to plain file open**: When a rename is detected but no source path is recorded, the handler opens the working-tree file directly rather than attempting a diff. This avoids re-triggering the same broken read while still giving the user access to the file, at the cost of not showing a diff for that edge case.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"vscode/src/Extension.ts"
+					]
+				},
+				{
+					"title": "Sync command prints misleading warning about intentionally skipped internal files",
+					"decisions": "- **Info level, not warn**: Warning and error messages always reach the terminal under the CLI's output model, while info messages are suppressed in the default silent mode. Demoting to info keeps the signal available in the debug log for engineers monitoring for genuine classifier drift, while eliminating the false alarm for end users. The symlink canary was deliberately left at warning level because a symlink at a classifier-matching path is a genuine security concern that operators must see.\n- **Message text updated alongside level change**: The old message text (\"classifier drift or foreign writer\") accurately described genuine drift but was misleading when applied to expected engine-internal content. Updating the text to acknowledge both cases prevents future confusion for anyone who does encounter the message in the debug log.",
+					"category": "bugfix",
+					"importance": "minor",
+					"filesAffected": [
+						"cli/src/sync/StageVault.ts"
+					]
+				}
+			]
+		},
+		{
+			"commitHash": "bfdddec3a7c0b07a60cb9ffa3b6d0e90c8bd971c",
+			"recap": "This commit fixed a deadlock that caused the first sync of a new memory folder to silently succeed in the UI while leaving the remote repository completely empty. The root cause was a hidden assumption in the migration gate: it used \"does a local commit exist?\" as a proxy for \"is that commit already on the remote server?\", which broke when the bootstrap-merge feature began creating local commits before pushing them. The fix replaced that proxy check with a direct ancestry query against the remote branch, so the gate now correctly defers when a commit exists locally but has not yet been uploaded. Eight existing tests were updated to reflect the corrected behavior, and a new regression test was added to cover the specific born-but-unpushed scenario that caused the deadlock.",
+			"topics": [
+				{
+					"title": "First sync deadlock: migration gate blocked push before commit reached remote",
+					"decisions": "- **Ride existing defer machinery rather than adding a new push step:** The codebase already had a defer-then-retry path where the gate could signal \"not ready yet,\" let the round's normal push step run, and then retry completion afterward. Inserting an extra push call inside the migration gate would have duplicated push logic and created ordering risks. Deferring instead keeps the fix minimal and self-contained within the existing round structure.\n- **Test the real condition, not a proxy:** The original guard tested local HEAD existence as a stand-in for remote commit availability. This is inherently fragile — any future feature that creates a local commit before pushing would silently re-introduce the same class of bug. Switching to a direct remote-ancestry check makes the guard robust to new commit-creation paths without requiring those authors to know about this invariant.\n- **Update existing tests rather than leaving them encoding broken behavior:** The eight affected tests were passing before the fix because their mocks happened to match the pre-fix code path, not because they were testing correct behavior. Leaving them unchanged would have meant the test suite actively validated the deadlock scenario as correct. Updating them to supply realistic mock values makes the suite a genuine safety net going forward.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/sync/SyncEngine.ts"
+					]
+				}
+			]
+		},
+		{
+			"commitHash": "6076482fe9d8b8e21797c2270e20e3beb86870ee",
+			"recap": "The repository index file that tracks which local folder belongs to which remote repository was accumulating duplicate entries whenever the same repository was accessed via different connection styles — one entry for the SSH address and another for the standard web address. This caused false conflict warnings and prevented the sync system from recognizing the two entries as the same repository. The fix introduces a single shared normalization step that converts all SSH-style addresses into their web equivalent before any comparison is made, and this normalization is now used consistently by both the vault identity system and the local folder resolver.\n\nOn top of collapsing future duplicates, each sync round now automatically heals legacy index files: SSH-style rows written by older versions of the plugin are rewritten to their canonical form, and any repository folders present on disk but missing from the index are added back. The healing pass is strictly additive — it never removes rows that might belong to another device sharing the same index via git. The same transport-folding logic was also ported to the IntelliJ plugin, which writes to the same Memory Bank on disk, closing the gap that would have allowed the two plugins to disagree on which local folder a repository belongs to.",
+			"topics": [
+				{
+					"title": "Fix duplicate repo entries when SSH and HTTPS remotes point to same repository",
+					"decisions": "- **Single canonical form chosen over transport-agnostic stripping**: Rather than reducing all URLs to a bare `host/owner/repo` string, SSH forms are folded into the HTTPS form. This preserves the largest share of already-stored entries unchanged (most users clone via HTTPS), minimizing the number of rows that need rewriting on upgrade and keeping the stored values human-readable and round-trippable.\n- **Shared function placed in the core layer, not the sync layer**: Both the local folder resolver and the vault identity system needed the same folding logic, but the sync layer already imports from core — not the reverse. Putting the function in core lets both consumers import it without creating a circular dependency, and makes the \"one answer\" guarantee enforceable at the type level rather than by convention.\n- **Additive-only reconcile with ambiguity skip**: The reconcile pass never removes rows, because the index is shared across devices via git and a row absent on this machine may belong to a peer. Identities backed by more than one local folder are skipped entirely rather than guessed at, deferring to the per-repo sync round that has authoritative path information — a wrong guess here would split the Memory Bank in exactly the way the fix is trying to prevent.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/core/KBPathResolver.ts",
+						"cli/src/sync/RepoIdentity.ts",
+						"cli/src/sync/RepoMapping.ts",
+						"cli/src/sync/SyncEngine.ts",
+						"intellij/src/main/kotlin/ai/jolli/jollimemory/core/KBPathResolver.kt"
+					]
+				},
+				{
+					"title": "Fix local Memory Bank folder split when user switches between SSH and HTTPS clone",
+					"decisions": "- **IntelliJ port required alongside the TypeScript change**: Both the VS Code and IntelliJ plugins resolve local folders against the same on-disk Memory Bank. If only one plugin folded SSH to HTTPS, a user with both installed could still end up with split folders depending on which IDE ran first. The Kotlin implementation was added in the same commit with an explicit lockstep comment to make the coupling visible to future maintainers.\n- **Existing split folders are not auto-merged**: Users who already have a `repo` and `repo-2` folder from a previous transport switch will have new writes routed back to the original folder, but the old secondary folder's contents are left in place. Automatically merging them would risk data loss and requires a separate migration strategy — the fix stops the bleeding without attempting recovery.",
+					"category": "bugfix",
+					"importance": "major",
+					"filesAffected": [
+						"cli/src/core/KBPathResolver.ts",
+						"intellij/src/main/kotlin/ai/jolli/jollimemory/core/KBPathResolver.kt"
+					]
+				},
+				{
+					"title": "Hide auto-sync toggle in Settings panel until feature is ready",
+					"decisions": "Hiding rather than removing the DOM element was chosen to protect users who had already saved an enabled state. The settings save script reads the checkbox value directly from the DOM; removing the element would cause it to write `false` on the next save, quietly disabling auto-sync for anyone who had turned it on.",
+					"category": "ux",
+					"importance": "minor",
+					"filesAffected": [
+						"vscode/src/views/SettingsHtmlBuilder.ts"
+					]
+				}
+			]
+		}
+	]
+}

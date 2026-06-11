@@ -1,0 +1,72 @@
+{
+	"version": 5,
+	"commitHash": "3a2cca6004a80386c2c37fa8709d82f39e85c138",
+	"commitMessage": "Refactor sync to use GitClient, MemoryBankBootstrap, and LegacyMigration replacing GitVaultClient and VaultMirror",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-05-20T04:55:22.000Z",
+	"branch": "device-to-device-sync",
+	"generatedAt": "2026-05-20T04:56:24.081Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 14,
+	"conversationTurns": 7,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 24737,
+		"outputTokens": 1294,
+		"apiLatencyMs": 31444,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"stats": {
+		"filesChanged": 21,
+		"insertions": 1074,
+		"deletions": 1346
+	},
+	"topics": [
+		{
+			"title": "Replace separate vault clone with Memory Bank folder as git working tree",
+			"trigger": "The sync system kept two copies of every file: the user's actual Memory Bank folder and a hidden git clone used for syncing. This doubled disk usage, caused recurring bugs around stale state and pruning, and added unnecessary complexity. The developer decided to eliminate the mirror entirely and use the Memory Bank folder directly as the git repository.",
+			"response": "- `VaultMirror.ts` was deleted and its responsibilities split: `MemoryBankBootstrap.ts` handles the lightweight per-round setup (writing `.gitignore`, untracking paths when transcript sync is toggled off), while `LegacyMigration.ts` handles the one-time database-to-git content migration for users upgrading from the old backend. The `SyncEngine` main loop was rewired to call these two new components instead of the old mirror step.\n- `GitVaultClient.ts` was renamed to `GitClient.ts` with its constructor option renamed from `vaultRoot` to `memoryBankRoot`, and two new methods were added: `initRemote` (runs `git init` plus sets the remote origin, used when the Memory Bank folder exists but has no git history yet) and `untrackPathGlob` (stages cached deletions without touching disk files, used when transcript sync is turned off).\n- `RoundContext` was simplified by removing the `userSlug` and `folderRoot` fields, which were artifacts of the old vault-path derivation logic and had no remaining consumers after the mirror was removed.",
+			"decisions": "- **Keep the Memory Bank folder as the git root rather than a hidden clone**: The hidden clone approach was chosen originally to avoid touching users' existing folders and to isolate git operations from iCloud/Dropbox sync. However, it caused the majority of recent bugs (stale prune, dirty state, orphan rebase issues) and doubled disk usage. The developer accepted the trade-off of a more invasive setup in exchange for a dramatically simpler sync path, explicitly deciding not to worry about data migration or backward compatibility for this change.\n- **Split migration logic into a dedicated module rather than inlining it**: The one-time database-to-git migration has fundamentally different semantics from the per-round bootstrap (it runs once, writes to a `legacy/` subdirectory, and is skipped if already done). Keeping it in a separate file makes the per-round code path easier to reason about and avoids the bootstrap class accumulating unrelated responsibilities over time.\n- **Rename git wrapper to drop \"vault\" branding**: With no separate vault clone, calling the git wrapper a \"vault client\" was misleading. Renaming to a generic term makes the component's role clearer and avoids confusion for future contributors who would otherwise wonder what distinguished a \"vault\" git operation from a regular one.",
+			"todo": "Acceptance test bodies (four files) still assert the old mirror-based behavior and path layout from before this architectural change. These need to be rewritten to match the new design where the Memory Bank folder is the git working tree — this was explicitly deferred as a separate task.",
+			"filesAffected": [
+				"cli/src/sync/GitClient.ts",
+				"cli/src/sync/LegacyMigration.ts",
+				"cli/src/sync/SyncEngine.ts",
+				"cli/src/sync/SyncBootstrap.ts"
+			],
+			"category": "refactor",
+			"importance": "major"
+		},
+		{
+			"title": "Fix manual sync button doing nothing when auto-sync is disabled",
+			"trigger": "A user who had turned off automatic syncing clicked the sync button in the sidebar and nothing happened — no sync occurred and no error was shown. The button appeared to be completely unresponsive.",
+			"response": "The engine creation logic in `SyncBootstrap.ts` was returning null (treating the user as unauthenticated) whenever the auto-sync setting was off, regardless of whether the user was signed in. The fix removes the auto-sync flag check from engine creation entirely, so the engine is built whenever a valid API key is present. The auto-sync flag now only controls whether the background polling timer is started, which is its intended scope per the existing design documentation.",
+			"decisions": "- **Gate engine creation on sign-in only, not on auto-sync preference**: The auto-sync setting was always intended to control only the polling scheduler, not the availability of on-demand sync. Conflating the two meant that the manual sync command — which should work independently of the polling preference — was silently broken for a common user configuration. Separating these two concerns restores the expected behavior without any new complexity.",
+			"filesAffected": [
+				"cli/src/sync/SyncBootstrap.ts"
+			],
+			"category": "bugfix",
+			"importance": "major"
+		}
+	],
+	"recap": "This commit completed a major architectural shift in how Jolli Memory synchronizes local notes to GitHub. Previously, the sync system maintained a separate hidden git repository (a \"vault clone\") that mirrored the user's Memory Bank folder, requiring a two-copy approach that introduced complexity and bugs. The developer replaced this with a simpler design where the Memory Bank folder itself becomes the git working tree directly. Along the way, several supporting components were renamed to reflect the new model: the git wrapper lost its \"vault\" branding, the mirror logic was split into a lightweight bootstrap helper and a separate one-time legacy migration module. A user-facing bug was also fixed where clicking the manual sync button had no effect for users who had disabled automatic syncing — the engine was incorrectly gating on the auto-sync setting rather than just requiring a sign-in.",
+	"diffStats": {
+		"filesChanged": 21,
+		"insertions": 1074,
+		"deletions": 1346
+	},
+	"plans": [
+		{
+			"slug": "plan-personal-memory-bank-jolly-breeze-3a2cca60",
+			"title": "Personal Memory Bank — CLI / VSCode Plugin 端实施 Plan",
+			"editCount": 11,
+			"addedAt": "2026-05-20T03:19:59.600Z",
+			"updatedAt": "2026-05-20T04:55:54.203Z"
+		}
+	],
+	"transcripts": [
+		"3a2cca6004a80386c2c37fa8709d82f39e85c138"
+	]
+}

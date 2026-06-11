@@ -1,0 +1,175 @@
+{
+	"version": 1,
+	"commitHash": "89b7d59bbc3d345d4318261455945b29315ea4b6",
+	"commitMessage": "Add git-backed spaces: doc_edits buffer, flush scheduler, and migration service",
+	"commitDate": "2026-06-07T12:33:38.000Z",
+	"planSlug": "fizzy-snacking-toucan-89b7d59b",
+	"originalSlug": "fizzy-snacking-toucan",
+	"summary": "The developer implemented the git-backed Company/JolliMemory spaces feature (Phase 1–3 of the refactor plan), adding a durable `doc_edits` buffer, a 30-minute flush scheduler, a git-backed content provider, migration and reconciliation services, and hybrid search — all flag-gated behind `GIT_BACKED_SPACES_ENABLED` to ship dark during transition.",
+	"steps": [
+		{
+			"id": "Phase 1 Step 1",
+			"description": "Create `backend/src/util/GitExec.ts` (no behavior change)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 1 Step 2",
+			"description": "Refactor `PublicGitClone.ts` to use `GitExec` (signatures unchanged for callers)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 1 Step 3",
+			"description": "Rewrite only `readPrivateGithubRepo` in `GitSpaceIndexer.ts`",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 1 Step 4",
+			"description": "Leave REST paths untouched (conscious Phase-1 boundary)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 1 Step 5",
+			"description": "Optional single-line dedup: have `JolliVaultGitMirror.ts` import `authHeaderArg` from `GitExec`",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 2 Step 1",
+			"description": "GitExec additions: `env?` option and `runGitWithStdin`",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 2 Step 2",
+			"description": "JolliVaultGitMirror changes: route all git calls through `runGit`/`runGitWithStdin`",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 3 Step 1",
+			"description": "Create `backend/src/util/GitRepo.ts` (new) with shared read/query operations",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 3 Step 2",
+			"description": "Domain-file changes: `PublicGitClone`, `JolliVaultGitMirror`, `GitSpaceIndexer` delegate to `GitRepo`",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Phase 3 Step 3",
+			"description": "Update call sites of `getOrClone`/`listFiles`/`readFile` in agent tools (~8 source files + tests)",
+			"status": "not_started",
+			"note": null
+		},
+		{
+			"id": "Git-backed Phase 1 Step 1",
+			"description": "Add `doc_edits` table and `DocEditsDao` for durable edit buffer",
+			"status": "completed",
+			"note": "Implemented via migration `2026-06-02-0000-git-backed-spaces-ownership-and-doc-edits.ts`, model `DocEdits.ts`, and DAO `DocEditsDao.ts`. Snapshot-precise buffer clear (Topic 1) is implemented in `deleteCommitted` which matches only rows whose `(docId, updatedAt)` pair is unchanged since flush start — this prevents silent loss of lock-free edits arriving mid-flush. Postgres table chosen over Redis queue for durability across restarts (Topic 1)."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 2",
+			"description": "Create `SpaceFlushScheduler` with 30-minute idle debounce",
+			"status": "completed",
+			"note": "Implemented in `SpaceFlushScheduler.ts` with `FLUSH_IDLE_MS = 30 * 60 * 1000`. Reuses `VaultWriteFlusher` push engine (`buildChangeSet`, `chunkChanges`, `pushChunkWithRetry`) to avoid duplicating git mechanics (Topic 2). Single Redis NX lock per space slug instead of vault's two-party sync-lock store (Topic 2). Includes startup recovery via `recoverPending` to re-arm timers after restart without losing buffered edits."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 3",
+			"description": "Create `GitBackedSpaceContentProvider` for git-backed read/write path",
+			"status": "completed",
+			"note": "Implemented in `GitBackedSpaceContentProvider.ts`. Buffers rename/move content rather than committing immediately (Topic 3) — structural changes update `docs` and re-buffer content, letting the flush handle git. Joins `docs.id` and `sort_order` by path via `applyDocsIdentity` (Topic 3) so git files stay clean. Throws `GitBackedNotYetImplementedError` for `updateDescendantPathsByPrefix` and `deleteAllDocs` (flagged in Topic 3 as deferred). Change detection marks all articles as updated (conservative, flagged for commit-sha drift optimization in Topic 3)."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 4",
+			"description": "Create `SpaceGitMigrationService` to convert spaces to git-backed",
+			"status": "completed",
+			"note": "Implemented in `SpaceGitMigrationService.ts`. Stamps `ownership_class` last, after verifying baseline commit on mirror (Topic 4) — prevents premature factory routing. Keeps `docs.content` intact for rollback (Topic 4). No frontmatter doc id in serialized files (Topic 4) — identity maintained via `docs` table and path join. Exports all published docs as `.md` blobs in one baseline commit via `serializeDocToBlob` (in `VaultDocSerializer.ts`)."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 5",
+			"description": "Create `SpaceGitReconcile` for git-to-database sync on external pushes",
+			"status": "completed",
+			"note": "Implemented in `SpaceGitReconcile.ts` with pure `planReconcileOps` and `applyReconcileOps` functions. Planner and executor kept separate (Topic 5) so the diff-to-ops mapping is testable and reusable by read-path enrichment, migration baseline, and push webhook. Copies treated as new documents at destination (Topic 5) — matches git semantics and avoids ambiguity."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 6",
+			"description": "Create `SpaceSearchService` with hybrid git grep + in-flight edit scanning",
+			"status": "completed",
+			"note": "Implemented in `SpaceSearchService.ts` and `DocEditsOverlaySource.ts`. Interim hybrid approach (Topic 6) combining `git grep` over mirror at HEAD (zero REST, no separate index) and substring scan of `doc_edits` buffer for in-flight matches. Accepts limitations (no relevance ranking, no stemming) over complexity of full-text index. Upgrade path to RAG/semantic search preserved (Topic 6)."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 7",
+			"description": "Create `SpaceRepoAccess` gate for validating repo binding before git operations",
+			"status": "completed",
+			"note": "Implemented in `SpaceRepoAccess.ts`. Single access gate (Topic 7) that validates space exists, is git-backed, caller has permission, and derives mirror path + repo name from persisted binding (never from request input) — structural guarantee against path traversal (Topic 7). Mints repo-scoped token keyed by repo name (slug), not full name."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 8",
+			"description": "Add `ownership_class` + `git_repo` + `git_root_path` columns to `spaces` table",
+			"status": "completed",
+			"note": "Implemented in migration and `Space.ts` model. Backfill for personal vault spaces (migration idempotent via `ownership_class IS NULL` check). Flag-gated dual-discriminator routing in factory (Topic 3) — `ownership_class` checked only when `GIT_BACKED_SPACES_ENABLED` is true, falls back to legacy discriminators otherwise, allowing safe transition."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 9",
+			"description": "Update `SpaceContentProviderFactory` to route git-backed spaces to new provider",
+			"status": "completed",
+			"note": "Implemented in `SpaceContentProviderFactory.ts`. Routes non-personal `ownership_class='jolli'` spaces to `GitBackedSpaceContentProvider` when flag is on; falls through to legacy routing when flag is off (dual-discriminator transition, Topic 3). Wires up `scheduleFlush` callback to arm the debounce timer on writes."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 10",
+			"description": "Wire space creation endpoint to provision git repo and stamp binding",
+			"status": "completed",
+			"note": "Implemented in `SpaceRouter.ts` POST `/spaces` endpoint. Validates backing choice up front (rejects `customer` as 501 not-yet-implemented). Silently degrades `jolli` choice to legacy DB when flag is off (ships dark). Calls `migrateSpaceToGit` for fresh `jolli` spaces, surfaces git failures with space id so caller can retry or delete. Audit log updated to use final space state."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 11",
+			"description": "Update `JolliVaultProvisioningService` to support space-level repo provisioning",
+			"status": "completed",
+			"note": "Refactored to extract `ensureRepoForSpace` (used by both personal vault and Company/JM migration). Personal vault entry point now delegates to the shared method. Logs updated to reflect both paths (personal + git-backed space)."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 12",
+			"description": "Create `VaultDocMapping` and `VaultDocSerializer` helpers for shared mirror-row mapping",
+			"status": "completed",
+			"note": "Implemented in `VaultDocMapping.ts` and `VaultDocSerializer.ts`. Extracted from personal-vault provider so Company/JM provider maps mirror rows identically (DRY). `gitPathForDoc` appends `.md`/`.mdx` extension; `serializeDocToBlob` wraps content with minimal YAML frontmatter title (no doc id, per Topic 4). Shared by migration baseline, read path, and future push webhook."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 13",
+			"description": "Create `GitBackedSpaceFlusher` to drain buffer and push commits",
+			"status": "completed",
+			"note": "Implemented in `GitBackedSpaceFlusher.ts`. Stateless orphan reconcile on every flush (Topic 2) — diffs alive `docs` tree against mirror to find deletes/renames/moves without per-op tracking. Builds folder placeholder mutations (`.jolli-folder` invariant). Reuses `VaultWriteFlusher` push engine for stale-parent retry and chunking. Snapshot-precise clear via `deleteCommitted` (only committed paths cleared, failed mutations left for retry)."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 14",
+			"description": "Update `VaultMirrorContentSource` to accept repo override for Company/JM spaces",
+			"status": "completed",
+			"note": "Modified `listVaultMirrorDocs` and `createVaultMirrorRepoReader` to accept optional `repoFullName` and `rootPath` overrides. Defaults to personal-vault binding so existing callers unchanged; Company/JM spaces pass `space.gitRepo` and their root path. Single mirror-read core serves both paths (Topic 3)."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 15",
+			"description": "Add `doc_edits` to database mock and test fixtures",
+			"status": "completed",
+			"note": "Updated `Database.mock.ts` and test fixtures to include `docEditsDao`. Stubs `listBySpace`, `getByDocId`, `upsert`, `listSpaceIdsWithEdits`, `deleteCommitted`, `deleteByDocId` so tests can run without a real database."
+		},
+		{
+			"id": "Git-backed Phase 1 Step 16",
+			"description": "Add comprehensive tests for all new services and DAOs",
+			"status": "completed",
+			"note": "Test files created: `DocEditsDao.test.ts`, `SpaceGitMigrationService.test.ts`, `SpaceSearchService.test.ts`, `GitBackedSpaceContentProvider.test.ts`, `GitBackedSpaceFlusher.test.ts`, `SpaceFlushScheduler.test.ts`, `SpaceGitReconcile.test.ts`, `SpaceRepoAccess.test.ts`, `DocEditsOverlaySource.test.ts`, `VaultDocSerializer.test.ts`, migration test. All test the snapshot-precise buffer clear, debounce coalescing, orphan reconcile, and access control gate logic."
+		}
+	],
+	"llm": {
+		"model": "claude-haiku-4-5-20251001",
+		"inputTokens": 69190,
+		"outputTokens": 3463,
+		"apiLatencyMs": 34650,
+		"stopReason": "end_turn",
+		"source": "anthropic-config"
+	}
+}

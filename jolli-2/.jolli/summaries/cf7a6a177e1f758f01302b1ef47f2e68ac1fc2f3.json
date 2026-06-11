@@ -1,0 +1,48 @@
+{
+	"version": 5,
+	"commitHash": "cf7a6a177e1f758f01302b1ef47f2e68ac1fc2f3",
+	"commitMessage": "Add v0.99.2 prompt template patch with updated prompt versions",
+	"commitAuthor": "foster.han",
+	"commitDate": "2026-06-02T02:27:10.000Z",
+	"branch": "add-prompt-template-v3",
+	"generatedAt": "2026-06-02T02:27:27.313Z",
+	"commitType": "commit",
+	"commitSource": "plugin",
+	"transcriptEntries": 2,
+	"conversationTurns": 1,
+	"llm": {
+		"model": "claude-sonnet-4-6",
+		"inputTokens": 11522,
+		"outputTokens": 614,
+		"apiLatencyMs": 16743,
+		"stopReason": null,
+		"source": "jolli-proxy"
+	},
+	"stats": {
+		"filesChanged": 2,
+		"insertions": 120,
+		"deletions": 1
+	},
+	"topics": [
+		{
+			"title": "Add version 0.99.2 prompt template patch with updated prompt versions",
+			"trigger": "The team needed to ship updated prompt definitions for the 0.99.2 CLI release, capturing revised rules and version bumps for several core generation actions so that deployed CLI instances can pull the latest prompt behavior.",
+			"response": "- Added `manager/src/lib/prompts/patches/0.99.2-cli-prompt-template.json` containing five prompt definitions exported at CLI version 0.99.2. The `commit-message` and `e2e-test` prompts were bumped to version 2; `plan-progress` and `squash-consolidate` were also bumped to version 2; `recap` remains at version 1.\n- The `e2e-test` prompt gained explicit scenario count caps (max 3 for 1-3 testable topics, max 8 for 4+ topics) and a clarification that minor topics are pre-filtered upstream and should not be re-filtered by the prompt itself.\n- The `squash-consolidate` prompt added an explicit chronological ordering guarantee for source commits and tightened the recap placement rule so the recap is always emitted after all topic blocks, enabling literal lookback for major/minor classification.",
+			"decisions": "- **Patch file per CLI version**: Prompt updates are shipped as versioned patch files rather than overwriting a single canonical file. This preserves a full history of prompt evolution and allows older CLI versions to continue resolving their expected prompt text without being broken by newer rule changes.\n- **Version bump strategy**: Only prompts with substantive rule changes received version increments, keeping the version number meaningful as a signal of behavioral change rather than incrementing it on every release regardless of content.",
+			"filesAffected": [
+				"manager/src/lib/prompts/patches/0.99.2-cli-prompt-template.json"
+			],
+			"category": "feature",
+			"importance": "major"
+		}
+	],
+	"recap": "This commit introduced a new prompt template patch file for version 0.99.2 of the Jolli CLI, bundling updated versions of five core prompt actions: commit message generation, end-to-end test scenario generation, plan progress evaluation, quick recap writing, and squash consolidation. Several of these prompts received version bumps alongside substantive rule additions — most notably the end-to-end test prompt, which gained scenario count caps and more explicit filtering rules, and the squash consolidation prompt, which added ordering guarantees for source commits and tightened recap generation logic. The patch was created on a dedicated feature branch pulled from the latest main, with existing uncommitted changes carried forward into the new branch.",
+	"diffStats": {
+		"filesChanged": 2,
+		"insertions": 120,
+		"deletions": 1
+	},
+	"transcripts": [
+		"cf7a6a177e1f758f01302b1ef47f2e68ac1fc2f3"
+	]
+}
